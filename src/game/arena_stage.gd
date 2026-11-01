@@ -325,8 +325,9 @@ func _bench_people() -> void:
 			l.font_size = 96
 			l.pixel_size = 0.0028
 			l.modulate = c2 if c1.get_luminance() < 0.75 else Color("#16181d")
-			l.position = Vector3(0, 0.84, -0.17)
-			l.rotation = Vector3(0.12, PI, 0)
+			l.double_sided = false
+			l.position = Vector3(0, 0.86, -0.1)
+			l.rotation = Vector3(-0.28, PI, 0)
 			l.shaded = true
 			body.add_child(l)
 		# Betreuer stehen vor der Bank an der Bande.

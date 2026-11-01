@@ -390,7 +390,7 @@ func _shot_fans(t: float, _dt: float) -> void:
 	cam.set_dof(false)
 	# Tele quer durch die Halle auf die Galerie, dorthin, wo die Leute des Schützen sitzen.
 	var x := m.stage.fan_spot(goal_team) + lerpf(-1.2, 1.2, t)
-	cam.aim(Vector3(x * 0.6, 1.5, -5.0), Vector3(x, 4.5, 15.0), 17.0, 0.1)
+	cam.aim(Vector3(x * 0.6, 1.5, -7.0), Vector3(x, 4.75, 15.2), 11.0, 0.1)
 
 func _goal_replay() -> void:
 	if not replays_on() or not replay.has_frames():

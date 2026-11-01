@@ -214,6 +214,12 @@ def door(mb, x, n_side="far", w=1.1):
 
 for x in (-9.5, 11.0):
     door(walls, x)
+for x in (-16.5, 16.0):
+    z = HZ - 0.02
+    walls.quad((x + 1.18, 0, z), (x - 1.18, 0, z), (x - 1.18, 2.32, z), (x + 1.18, 2.32, z), "door_frame", (0, 0, -1))
+    z -= 0.02
+    walls.quad((x + 1.1, 0, z), (x + 0.02, 0, z), (x + 0.02, 2.24, z), (x + 1.1, 2.24, z), "door_leaf", (0, 0, -1))
+    walls.quad((x - 0.02, 0, z), (x - 1.1, 0, z), (x - 1.1, 2.24, z), (x - 0.02, 2.24, z), "door_leaf", (0, 0, -1))
 # Helle Nischen über dem Prallschutz, wie die Lüftungsfelder im Vorbild
 for i in range(13):
     x = -22.0 + i * 3.667
@@ -335,6 +341,11 @@ sign(11.0, 14.6, 7.0, 8.2, Z_S, 3)
 sign(-16.0, -12.4, 7.0, 8.2, Z_S, 5)
 sign(-5.0, 5.0, 3.6, 6.1, 0, 3, wall_x=-HX + 0.03)
 sign(-8.0, -3.0, 5.0, 6.2, 0, 5, wall_x=HX - 0.03)
+# Tücher am Geländer und Türen unter der Galerie
+for x0, x1, row in ((-14.5, -11.5, 3), (-4.5, -1.5, 0), (6.5, 9.5, 1), (15.0, 18.0, 5)):
+    v0, v1 = row / 6, (row + 1) / 6
+    Z_R = HZ + 0.02
+    signs.quad((x1, GAL_Y + 0.12, Z_R), (x0, GAL_Y + 0.12, Z_R), (x0, GAL_Y + 0.87, Z_R), (x1, GAL_Y + 0.87, Z_R), "hall_signs", (0, 0, -1), ((0, v1), (1, v1), (1, v0), (0, v0)))
 signs.build(MATS, merge=False)
 
 # Vereinsfahnen: Motiv aus dem Banner-Atlas, die Halle setzt zur Laufzeit das Heimteam ein.
