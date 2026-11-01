@@ -29,6 +29,7 @@ var crowd_mm: MultiMesh
 var crowd_mat: ShaderMaterial
 var crowd_full := 0
 var seat_list: Array = []
+var kit_alt := false  ## Gast trägt Ausweichfarben, gesetzt vom Spiel.
 var excite := 0.15
 var cheer := [0.0, 0.0]
 var cheer_hold := [0.0, 0.0]
@@ -296,67 +297,101 @@ func _crowd() -> void:
 
 # ---------------------------------------------------------------- Bank
 
-## Ersatzspieler und Betreuer als feste Figuren. Sie sitzen zwischen Bande und Kamera, darum tragen sie Rückennummern.
+## Ersatzspieler und Betreuer als feste Figuren aus bench_figures.glb, mit denselben Materialien wie die Spielfiguren.
 func _bench_people() -> void:
-	if home.is_empty():
-		return
 	var scene: Node3D = load("res://assets/models/bench_figures.glb").instantiate()
-	var sit := _find_mesh(scene, "bench_sit")
-	var stand := _find_mesh(scene, "bench_stand")
+	_spare_sticks(scene)
+	if home.is_empty():
+		scene.free()
+		return
 	var seats: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/bench_seats.json"))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
 	for team in 2:
 		var t: Dictionary = home if team == 0 else away
+		var alt := kit_alt and team == 1
+		var woman := int(t.get("league", 0)) == 2448
 		var free: Array = seats.filter(func(e: Array) -> bool: return int(e[0]) == team)
 		var people: Array = t.get("bench", [])
-		var coach := {"jersey": Color("#1b1d24"), "shorts": Color("#17181d"), "socks": Color("#17181d")}
-		var c1 := Color(t.c1)
-		var c2 := Color(t.c2)
-		var kit := {"jersey": c1, "shorts": c2.darkened(0.05), "socks": c1}
 		for i in mini(people.size(), 7):
 			var e: Array = free.pop_at(rng.randi() % free.size())
-			var body := _bench_body(sit, kit, rng)
+			var q: Dictionary = people[i]
+			var look := PlayerKit.look_of(String(q.get("name", "")), woman, false)
+			var body := _bench_figure(scene, "sit", "f" if woman else "m", look,
+				PlayerKit.kit_material(t, alt, false, int(q.get("num", 0)), String(q.get("last", ""))), PlayerKit.body_material(look, t, alt))
 			body.position = Vector3(e[1], 0.0, e[3])
 			body.rotation.y = float(e[4]) + rng.randf_range(-0.12, 0.12)
-			add_child(body)
-			var l := Label3D.new()
-			l.text = str(people[i].num)
-			l.font_size = 96
-			l.pixel_size = 0.0028
-			l.modulate = c2 if c1.get_luminance() < 0.75 else Color("#16181d")
-			l.double_sided = false
-			l.position = Vector3(0, 0.86, -0.1)
-			l.rotation = Vector3(-0.28, PI, 0)
-			l.shaded = true
-			body.add_child(l)
-		# Betreuer stehen vor der Bank an der Bande.
-		for x: float in [6.6, 10.0]:
-			var body := _bench_body(stand, coach, rng)
-			body.position = Vector3((-1.0 if team == 0 else 1.0) * (x + rng.randf_range(-0.7, 0.7)), 0.0, 10.5)
-			body.rotation.y = PI + rng.randf_range(-0.5, 0.5)
-			add_child(body)
+			if woman:
+				body.scale = Vector3.ONE * 0.95
+		# Betreuer stehen in dunkler Kleidung vor der Bank an der Bande.
+		for k in 2:
+			var look := PlayerKit.look_of("Betreuer %d %s" % [k, str(t.get("id", ""))], false, false)
+			var coach := _bench_figure(scene, "stand", "m", look, _coach_material(), PlayerKit.body_material(look, {}, false))
+			coach.position = Vector3((-1.0 if team == 0 else 1.0) * ([6.6, 10.0][k] + rng.randf_range(-0.7, 0.7)), 0.0, 10.5)
+			coach.rotation.y = PI + rng.randf_range(-0.5, 0.5)
 	scene.free()
 
-func _bench_body(src: MeshInstance3D, colors: Dictionary, rng: RandomNumberGenerator) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	mi.mesh = src.mesh
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var skins := ["#e8b98f", "#d9a877", "#c28f65", "#8d5a3a"]
-	var hairs := ["#2a1d14", "#5a3a1e", "#a97c3f", "#141414"]
-	var all := {"skin": Color(skins[rng.randi() % skins.size()]), "hair": Color(hairs[rng.randi() % hairs.size()]),
-		"shoes": Color("#e9e9ee") if rng.randf() < 0.5 else Color("#1b1b20")}
-	all.merge(colors)
-	for i in mi.mesh.get_surface_count():
-		var m := mi.mesh.surface_get_material(i)
-		if m == null:
+func _coach_material() -> ShaderMaterial:
+	var dark := Color("#1a1c22")
+	var m := PlayerKit.kit_material({"c1": "#1a1c22", "c2": "#14151a", "id": "betreuer"}, false, false, 0, "")
+	for key: String in ["col_main", "col_second", "col_short", "col_short2", "col_edge"]:
+		m.set_shader_parameter(key, dark)
+	m.set_shader_parameter("plain", 1.0)
+	return m
+
+## Eine Figur aus Körper, Kopf und Frisur des Spielers.
+func _bench_figure(scene: Node3D, pose: String, sex: String, look: Dictionary, kit: Material, skin: Material) -> Node3D:
+	var root := Node3D.new()
+	add_child(root)
+	var mats := {"kit": kit, "body": skin, "head": PlayerKit.head_material(look)}
+	for part: String in ["%s_%s" % [pose, sex], pose + "_head", "%s_hair_%s" % [pose, look.style]]:
+		var src := _exact_mesh(scene, part)
+		if src == null:
 			continue
-		var key := m.resource_name.to_lower().get_slice(".", 0)
-		if all.has(key):
-			var d: BaseMaterial3D = m.duplicate()
-			d.albedo_color = all[key]
-			mi.set_surface_override_material(i, d)
-	return mi
+		var mi := MeshInstance3D.new()
+		mi.mesh = src.mesh
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(mi)
+		for i in mi.mesh.get_surface_count():
+			var m := mi.mesh.surface_get_material(i)
+			var key := m.resource_name.to_lower().get_slice(".", 0) if m != null else ""
+			if mats.has(key):
+				mi.set_surface_override_material(i, mats[key])
+		if part.ends_with("_head"):
+			for k: String in look.morph:
+				var bi := mi.find_blend_shape_by_name(k)
+				if bi >= 0:
+					mi.set_blend_shape_value(bi, look.morph[k])
+	return root
+
+func _exact_mesh(n: Node, wanted: String) -> MeshInstance3D:
+	if n is MeshInstance3D and String(n.name) == wanted:
+		return n
+	for c in n.get_children():
+		var r := _exact_mesh(c, wanted)
+		if r != null:
+			return r
+	return null
+
+## Ersatzschläger lehnen an der Bande: Schaufel auf dem Boden, Schaft auf der Bandenkante.
+func _spare_sticks(scene: Node3D) -> void:
+	var src := _exact_mesh(scene, "stick")
+	if src == null:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 23
+	for k in 8:
+		var look := PlayerKit.look_of("Ersatz %d" % k, false, false)
+		var mi := MeshInstance3D.new()
+		mi.mesh = src.mesh
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.material_override = PlayerKit.body_material(look, {}, false)
+		var x := (-1.0 if k % 2 == 0 else 1.0) * (4.2 + float(k / 2) * 2.6 + rng.randf_range(-0.3, 0.3))
+		var foot := Vector3(x, 0.03, 10.68)
+		var y := (Vector3(x + rng.randf_range(-0.12, 0.12), 0.5, 10.03) - foot).normalized()
+		var z := Vector3.RIGHT.cross(y).normalized()
+		mi.transform = Transform3D(Basis(y.cross(z), y, z), foot)
+		add_child(mi)
 
 ## Dichteste Stelle der Galerie auf der Seite eines Teams, Wert auf der x-Achse. Für die Publikumseinstellung.
 func fan_spot(team: int) -> float:

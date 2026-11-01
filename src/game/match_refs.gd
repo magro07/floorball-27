@@ -1,83 +1,75 @@
 class_name MatchRefs
 extends Node3D
-## Zwei Schiedsrichter in gelbem Hemd und schwarzer Hose. Reine Darstellung: Sie laufen diagonal versetzt
-## auf beiden Längsseiten mit dem Ball, die Simulation kennt sie nicht.
+## Zwei Schiedsrichter als PlayerVisual ohne Schläger. Reine Darstellung: Sie laufen diagonal versetzt auf
+## beiden Längsseiten mit dem Ball, stehen beim Bully am Punkt und zeigen Entscheidungen mit den r_*-Clips.
 
-const SPEED := 6.2
+const SPEED := 5.4
 const LINE_Z := 8.6
+const NEAR_Z := 9.3    ## Dicht an der Bank, sonst steht er der Sendekamera halb im Bild.
 
 var sim: MatchSim
-var refs: Array[Node3D] = []
-var anims: Array[AnimationPlayer] = []
-var pos: Array[Vector2] = [Vector2(-3, -LINE_Z), Vector2(3, LINE_Z)]
-var yaw: Array[float] = [0.0, PI]
+var refs: Array[PlayerVisual] = []
+var pos: Array[Vector2] = [Vector2(-3, -LINE_Z), Vector2(3, NEAR_Z)]
+var facing: Array[float] = [0.0, 0.0]
+var sign_left: Array[float] = [0.0, 0.0]  ## Restdauer des laufenden Zeichens
 
 func setup(s: MatchSim) -> void:
 	sim = s
-	var scene: PackedScene = load("res://assets/models/player.glb")
-	var colors := {"jersey": Color("#f1d21c"), "shorts": Color("#101114"), "socks": Color("#101114"), "skin": Color("#e0ae84"), "hair": Color("#3a2a1c"), "shoes": Color("#16171b")}
 	for i in 2:
-		var m: Node3D = scene.instantiate()
-		add_child(m)
-		_dress(m, colors)
-		var a := _anim(m)
-		refs.append(m)
-		anims.append(a)
-		if a != null:
-			a.play("idle")
-			a.seek(float(i) * 0.4, true)
-		m.position = Vector3(pos[i].x, 0, pos[i].y)
+		var v := PlayerVisual.new()
+		add_child(v)
+		v.setup_referee(i)
+		v.pose_at(pos[i], 0.0)
+		refs.append(v)
 
-func _dress(n: Node, colors: Dictionary) -> void:
-	if n is MeshInstance3D:
-		var mi: MeshInstance3D = n
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		for i in mi.mesh.get_surface_count():
-			var src := mi.mesh.surface_get_material(i)
-			if src == null:
-				continue
-			var key := src.resource_name.to_lower().get_slice(".", 0)
-			if key.begins_with("stick"):
-				var none := StandardMaterial3D.new()
-				none.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-				none.albedo_color = Color(0, 0, 0, 0)
-				mi.set_surface_override_material(i, none)
-			elif colors.has(key):
-				var d: BaseMaterial3D = src.duplicate()
-				d.albedo_color = colors[key]
-				mi.set_surface_override_material(i, d)
-	for c in n.get_children():
-		_dress(c, colors)
+## Zeichen des Schiedsrichters, der näher am Geschehen steht; der andere bleibt bei seinem Lauf.
+func on_event(kind: String, d: Dictionary) -> void:
+	match kind:
+		"foul":
+			_sign("r_penalty" if bool(d.get("two_min", false)) else "r_freehit", 1.5)
+		"set_piece":
+			_sign("r_freehit", 1.3)
+		"out":
+			_sign("r_whistle", 0.9)
+		"goal":
+			_sign("r_goal", 2.0)
+		"faceoff":
+			_sign("r_faceoff", 1.0)
+		"period_end", "full_time":
+			_sign("r_whistle", 1.2)
 
-func _anim(n: Node) -> AnimationPlayer:
-	if n is AnimationPlayer:
-		return n
-	for c in n.get_children():
-		var r := _anim(c)
-		if r != null:
-			return r
-	return null
-
-func update(dt: float) -> void:
+func _sign(clip: String, len: float) -> void:
 	var b := Vector2(sim.ball.pos.x, sim.ball.pos.z)
-	if sim.phase in [MatchSim.Phase.SETUP, MatchSim.Phase.FACEOFF]:
+	var i := 0 if pos[0].distance_to(b) < pos[1].distance_to(b) else 1
+	sign_left[i] = len
+	refs[i].play(clip, 1.0)
+	facing[i] = (b - pos[i]).angle()
+
+## moving: Die Simulation läuft. Sonst stehen sie auf ihrem Platz, die Figuren atmen weiter.
+func update(dt: float, moving: bool) -> void:
+	var b := Vector2(sim.ball.pos.x, sim.ball.pos.z)
+	var bully: bool = sim.phase in [MatchSim.Phase.SETUP, MatchSim.Phase.FACEOFF]
+	if bully:
 		b = sim.faceoff_pos
 	for i in 2:
 		var s := -1.0 if i == 0 else 1.0
-		var want := Vector2(clampf(b.x * 0.8 + s * 4.0, -16.5, 16.5), s * LINE_Z)
-		var d := want - pos[i]
-		var run := d.length() > 0.7
-		if run:
-			pos[i] += d.limit_length(minf(SPEED * dt, d.length()))
-		var to := (b if not run or d.length() < 3.0 else want) - pos[i]
-		if to.length() > 0.1:
-			yaw[i] = lerp_angle(yaw[i], atan2(to.x, to.y), 1.0 - exp(-7.0 * dt))
-		var m := refs[i]
-		m.position = Vector3(pos[i].x, 0, pos[i].y)
-		m.rotation.y = yaw[i]
-		var a := anims[i]
-		if a != null:
-			var clip := "run" if run else "idle"
-			if a.current_animation != clip and a.has_animation(clip):
-				a.play(clip, 0.2)
-			a.speed_scale = 1.1 if run else 1.0
+		var want := Vector2(clampf(b.x * 0.8 + s * 4.0, -16.5, 16.5), -LINE_Z if i == 0 else NEAR_Z)
+		# Beim Bully steht einer direkt neben dem Punkt.
+		if bully and i == 0:
+			want = b + Vector2(0.4, -2.2)
+		var v := refs[i]
+		var was := sign_left[i]
+		sign_left[i] = maxf(0.0, was - dt)
+		if was > 0.0:
+			if sign_left[i] <= 0.0:
+				v.play("r_idle", 1.0)
+		elif moving:
+			var d := want - pos[i]
+			if d.length() > 0.6:
+				pos[i] += d.limit_length(minf(SPEED * dt, d.length()))
+			var to := (want if d.length() > 3.0 else b) - pos[i]
+			if to.length() > 0.1:
+				facing[i] = to.angle()
+			v.play("r_run" if d.length() > 0.6 else "r_idle", 1.0)
+		v.pose_at(pos[i], facing[i])
+		v.advance(dt)

@@ -11,6 +11,7 @@ var post_at := -1.0
 var quit_at := 0.0
 var from_t := 0.0
 var bench := 0.0
+var eye := PackedFloat64Array()  ## Feste Kamera ex,ey,ez,tx,ty,tz,fov für Nahaufnahmen
 var skip_intro := false
 var penalty := false
 var stat := false
@@ -51,6 +52,11 @@ func _enter_tree() -> void:
 			quit_at = float(a.substr(7))
 		elif a.begins_with("--from="):
 			from_t = float(a.substr(7))
+		elif a.begins_with("--teams="):
+			var ids := a.substr(8).split_floats(",")
+			m.cfg = Game.make_match_cfg(int(ids[0]), int(ids[1]), [false, false], {"period_sec": 60.0})
+		elif a.begins_with("--eye="):
+			eye = a.substr(6).split_floats(",")
 		elif a.begins_with("--bench="):
 			bench = float(a.substr(8))
 		elif a.begins_with("--win="):
@@ -122,6 +128,8 @@ func _process(dt: float) -> void:
 		Input.parse_input_event(up)
 		await get_tree().process_frame
 		m.demo = true
+	if eye.size() == 7:
+		m.cam.aim(Vector3(eye[0], eye[1], eye[2]), Vector3(eye[3], eye[4], eye[5]), eye[6], 0.1)
 	var s := m.director.scene
 	if every > 0.0 and t >= from_t and (t >= next_shot or s != scene):
 		next_shot = t + every
