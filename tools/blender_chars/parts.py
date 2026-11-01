@@ -501,6 +501,15 @@ def shoe(s):
 # ---------------------------------------------------------------------------
 # Schlaeger: ovaler Schaft mit Griffband, Schaufel mit Hakenform und Durchbruechen
 # ---------------------------------------------------------------------------
+def blade_hook(u):
+    """Krümmung zur Vorhand in Metern, an der Spitze die erlaubten 30 mm."""
+    return 0.030 * max(u, 0) ** 2.2 - 0.004 * math.sin(max(u, 0) * math.pi)
+
+
+POCKET_S = 0.205      # Abstand Taschenmitte vom Schaftende entlang der Schaufel
+POCKET_D = 0.006
+
+
 def stick_mesh(R):
     """R: 4x4 Ruhe-Matrix des Knochens stick. Rueckgabe: Schaft- und Schaufel-Teil."""
     R = np.array(R)
@@ -523,16 +532,20 @@ def stick_mesh(R):
     o = np.array((0, STICK_LEN_GRIP, 0.0)) - h * 0.012
     cols, rows = 13, 4
     su = np.linspace(-0.018, BLADE_LEN, cols + 1)
+    # Tasche fuer den Zorro: Mulde in der Spitze auf der Vorhand, 6 mm tief
+    PS, PV = POCKET_S, 0.0
     def pos(i, j, th):
         s = su[i]
         u = s / BLADE_LEN
-        hh = 0.070 + 0.014 * math.sin(min(max(u, 0), 1) * math.pi * 0.8)
-        hh *= (0.70 + 0.30 * _sm(-0.02, 0.05, s)) * (1 - 0.42 * _sm(0.90, 1.0, u))
+        hh = 0.064 + 0.012 * math.sin(min(max(u, 0), 1) * math.pi * 0.8)
+        hh *= (0.72 + 0.28 * _sm(-0.02, 0.05, s)) * (1 - 0.40 * _sm(0.90, 1.0, u))
         v = j / rows - 0.5
         vshift = -0.5 * 0.074
         sx = s + (j - rows / 2) * 0.008
         p = o + b * sx + h * (v * hh + vshift)
-        w = 0.024 * max(u, 0) ** 2 - 0.005 * math.sin(max(u, 0) * math.pi)  # Haken zur Vorhand
+        w = blade_hook(u)
+        d2 = ((s - PS) / 0.040) ** 2 + (v / 0.42) ** 2
+        w -= POCKET_D * math.exp(-d2)
         return p + x_ax * (w + th)
     def is_hole(i, j):
         if j == 0 or j == rows - 1 or i < 2 or i >= cols - 1:

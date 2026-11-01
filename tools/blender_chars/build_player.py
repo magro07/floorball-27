@@ -18,8 +18,6 @@ QUICK = "schnell" in ARGS
 def body(arm, g, mats, ao=True):
     """Ganzer Koerper ohne Kopf: g = m oder f."""
     parts = make_jersey(g) + [make_shorts(g)] + make_legs(g) + make_arms(arm, g)
-    ob_s, ob_b = stick_mesh(arm.data.bones["stick"].matrix_local)
-    parts += [ob_s, ob_b]
     for p in parts:
         print("PART %-14s %-6s %5d tris" % (p.name, p["mat"], tri_count(p)))
     ob = assemble("body_" + g, parts, arm, mats, ao=ao)
@@ -32,6 +30,11 @@ def build_mesh():
     mats = make_materials(MATERIALS)
     arm = build_armature("player_rig", with_stick=True)
     obs = [body(arm, "m", mats, ao=not QUICK)]
+    # Schlaeger als eigenes Objekt: Schiedsrichter und Bankfiguren lassen ihn weg
+    ob_s, ob_b = stick_mesh(arm.data.bones["stick"].matrix_local)
+    stick = assemble("stick", [ob_s, ob_b], arm, mats, ao=False)
+    print("TOTAL TRIS stick", tri_count(stick))
+    obs.append(stick)
     if not QUICK:
         obs.append(body(arm, "f", mats))
     ob, ears_ob, neck, n0 = make_head()

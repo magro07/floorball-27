@@ -81,7 +81,7 @@ def bone_table(with_stick=True):
 LIE_DEG = 133.0            # Winkel Schaft/Schaufel
 STICK_LEN_GRIP = 0.955     # Griff rechte Hand -> Schaftende an der Schaufel
 STICK_TOP = 0.045          # Griff rechte Hand -> oberes Schaftende
-BLADE_LEN = 0.28
+BLADE_LEN = 0.27           # IFF: hoechstens 27 cm, 7,2-8 cm hoch, Haken bis 30 mm
 BLADE_MID = 0.049         # Schaftende -> Plattenmitte (Hoehenrichtung)
 BLADE_LOW = 0.087         # Schaftende -> Unterkante der Platte
 
