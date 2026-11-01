@@ -29,6 +29,8 @@ var curve := Vector2.ZERO  ## Querbeschleunigung des Schlenzers, klingt ab
 var touched_by := "stick"  ## stick, foot, body, keeper: Wie der Ball zuletzt gespielt wurde
 var air_throw := false  ## Abwurf hat noch keinen Boden berührt (Regel 5.7.14)
 var was_pass := false  ## Letzte Berührung war ein absichtlicher Pass (Regel 5.7.17)
+var last_shot_by: SimPlayer = null  ## Für Tore nach Abprallern
+var last_shot_t := -99.0
 
 func place(p: Vector2) -> void:
 	pos = Vector3(p.x, R, p.y)

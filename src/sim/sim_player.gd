@@ -65,6 +65,7 @@ var ice_time := 0.0
 var blade_side := 1.0  ## +1 Vorhand (links), -1 Rückhand (rechts); wandert weich
 var blade_want := 1.0
 var touch_t := 0.0
+var touch_len := 0.2
 var contact_block_until := 0.0  ## Annahme verpasst: Ball rutscht durch
 var down_t := 0.0  ## Liegt am Boden (Regel 6.5.13 Bodenspiel)
 

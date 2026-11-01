@@ -172,8 +172,8 @@ func _do_shot(mv: Vector2, c: float) -> void:
 	var over := maxf(0.0, c - 1.0)
 	var y := lerpf(0.14, 0.95, clampf(c, 0.0, 1.0)) + over * 3.0
 	var dist := sel.pos.distance_to(sim.goal_center(team))
-	var slap := c > 0.72 and dist > 6.0
-	sim.shoot(sel, Vector3(side * Rink.GOAL_X, y, z), clampf(c * 0.7 + 0.35, 0.0, 1.0), slap)
+	var kind := "slap" if c > 0.72 and dist > 6.0 else ("snap" if c > 0.2 else "wrist")
+	sim.shoot(sel, Vector3(side * Rink.GOAL_X, y, z), clampf(c * 0.7 + 0.35, 0.0, 1.0), kind)
 
 func _do_pass(mv: Vector2, c: float, lob: bool, through: bool) -> void:
 	var d := mv if mv.length() > 0.2 else sel.dir()
