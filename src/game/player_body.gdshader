@@ -23,8 +23,8 @@ void fragment() {
 	col = mix(col, a * col_hair, m.g);
 	col = mix(col, col_accent * (0.45 + 0.55 * a), m.b);
 	col = mix(col, a * col_stick, m.a);
-	if (UV.y > 0.6) {
-		col *= gear_tint;
+	if (UV.y > 0.6 || (UV.x > 0.5 && UV.y > 0.25)) {
+		col *= gear_tint;  // Zubehör und beim Torwart auch die Schuhe
 	}
 	float skin = m.r;
 	float hair = m.g;

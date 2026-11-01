@@ -96,6 +96,14 @@ func blade_stats(v: PlayerVisual, clip: String) -> Array:
 func _run() -> void:
 	var root3 := Node3D.new()
 	get_root().add_child(root3)
+	if "--perf" in OS.get_cmdline_user_args():
+		await _perf(root3)
+		quit()
+		return
+	if "--lod" in OS.get_cmdline_user_args():
+		await _lod(root3)
+		quit()
+		return
 	if sheet.is_empty():
 		var v := _make(root3)
 		await process_frame
@@ -115,6 +123,42 @@ func _run() -> void:
 		return
 	await _sheet(root3)
 	quit()
+
+## Rechenzeit des Mixers für 12 Figuren in Bewegung, mit und ohne Aktion.
+func _perf(root3: Node3D) -> void:
+	var figs: Array[PlayerVisual] = []
+	for i in 12:
+		figs.append(_make(root3))
+	await process_frame
+	var dt := 1.0 / 60.0
+	for label in ["Lauf", "Lauf+Aktion"]:
+		var pos: Array[Vector2] = []
+		for i in 12:
+			pos.append(Vector2(i * 3, 0))
+			figs[i].set("_have_last", false)
+		var t0 := Time.get_ticks_usec()
+		for f in 300:
+			for i in 12:
+				var v := figs[i]
+				pos[i] += Vector2.from_angle(float(i)) * (1.5 + i * 0.5) * dt
+				v.pose_at(pos[i], float(i))
+				v.play("zorro_carry" if label != "Lauf" and f % 2 == 0 else "zorro_carry" if label != "Lauf" else "dribble", 1.0)
+				v.advance(dt)
+		var ms := float(Time.get_ticks_usec() - t0) / 1000.0 / 300.0
+		print("%s: %.2f ms je Bild für 12 Figuren" % [label, ms])
+
+## Dreiecke je Entfernung im echten Renderer.
+func _lod(root3: Node3D) -> void:
+	var v := _make(root3)
+	var cam := Camera3D.new()
+	cam.fov = 40
+	root3.add_child(cam)
+	await process_frame
+	for d in [3.0, 8.0, 15.0, 25.0, 40.0, 60.0]:
+		cam.look_at_from_position(Vector3(0, 1.5, d), Vector3(0, 1, 0), Vector3.UP)
+		for _i in 4:
+			await RenderingServer.frame_post_draw
+		print("Abstand %4.0f m: %d Dreiecke, %d Draw Calls" % [d, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
 
 func _sheet(root3: Node3D) -> void:
 	var vp := SubViewport.new()

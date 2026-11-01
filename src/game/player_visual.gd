@@ -49,6 +49,7 @@ func setup(p: SimPlayer, team: Dictionary, kit_alt: bool) -> void:
 	}
 	_dress(model, mats, look, woman)
 	_variant = PlayerKit.stable_hash(p.name_)
+	_pony_on = look.style in PONY_STYLES and not p.is_keeper()
 	_mode = 1 if p.is_keeper() else 0
 	if woman:
 		model.scale = Vector3.ONE * 0.95
@@ -166,6 +167,8 @@ func _bind_rig(kind: String) -> void:
 		_out_rot[i] = _rest_rot[i]
 		_out_pos[i] = _rest_pos[i]
 	_blade_bone = _skel.find_bone("stick_blade")
+	if _skel.find_bone("pony_1") >= 0:
+		_pony_bones = PackedInt32Array([_skel.find_bone("pony_1"), _skel.find_bone("pony_2")])
 	_spine_bones = PackedInt32Array([_skel.find_bone("spine"), _skel.find_bone("chest"), _skel.find_bone("neck"), _skel.find_bone("head")])
 
 static func _build_rig(skel: Skeleton3D, player: AnimationPlayer) -> Dictionary:
@@ -228,6 +231,7 @@ const ACTION_CLIP := {"shot": "wrist", "wrist": "wrist", "snap": "sweep", "sweep
 	"slide_block": "block", "stumble": "hit_stumble", "fall": "fall", "faceoff": "faceoff"}
 const KEEPER_CLIP := {"g_throw": "g_throw", "g_roll": "g_roll", "g_getup": "g_getup", "g_post": "g_post"}
 ## Clips, die auch die Beine bestimmen, egal wie schnell die Figur ist.
+const PONY_STYLES := ["ponytail", "braid"]
 const FULL_BODY := ["tackle", "block", "hit_stumble", "fall", "spin", "tunnel", "faceoff", "celebrate", "celebrate2",
 	"celebrate3", "celebrate4", "burst", "brake", "cut_L", "cut_R", "r_whistle", "r_goal", "r_freehit", "r_penalty", "r_faceoff"]
 ## Spieler: Tempo der Laufclips und Schrittlänge eines Doppelschritts in Metern.
@@ -237,6 +241,7 @@ const FREE := ["idle", "walk", "jog", "run", "sprint"]
 const BALL := ["d_idle", "d_walk", "dribble", "d_run", "d_sprint"]
 const LOCO := ["idle", "walk", "jog", "run", "sprint", "d_idle", "d_walk", "dribble", "d_run", "d_sprint", "r_idle", "r_walk", "r_run"]
 const POCKET_R := 0.036 + 0.004  ## Ballradius plus halbe Schaufeldicke
+const PONY_SIGN := 1.0
 const POCKET_S := 0.07  ## Taschenmitte, gemessen ab Schaufelmitte zur Spitze
 
 var _rig: Dictionary
@@ -281,6 +286,11 @@ var _want_action := ""
 var _want_rate := 1.0
 var _mode := 0  ## 0 Feldspieler, 1 Torwart, 2 Schiedsrichter
 var _look := 0.0  ## Oberkörperdrehung zum Ball in Radiant
+var _pony_on := false
+var _pony_bones := PackedInt32Array()
+var _pony := 0.0  ## Feder des Pferdeschwanzes: Auslenkung nach hinten
+var _pony_v := 0.0
+var _pony_side := 0.0
 
 func desired_anim(has_ball: bool) -> Array:
 	var p := sim_player
@@ -302,6 +312,8 @@ func desired_anim(has_ball: bool) -> Array:
 		return ["g_idle", 1.0]
 	if p.action == "celebrate":
 		return ["celebrate", 1.0]
+	if p.action == "" and bool(_opt(p, "ot_armed", false)):
+		return ["ot_ready", 1.0]
 	var clip: String = ACTION_CLIP.get(p.action, "")
 	if clip == "" and p.action != "" and _has_clip(p.action):
 		clip = p.action
@@ -627,6 +639,23 @@ func _apply() -> void:
 		for k in 4:
 			var b := _spine_bones[k]
 			_skel.set_bone_pose_rotation(b, _out_rot[b] * Quaternion(Vector3.UP, _look * w[k]))
+
+	if _pony_on and _pony_bones.size() == 2:
+		_pony_step()
+
+## Pferdeschwanz: Federt nach hinten mit dem Tempo, wippt mit dem Schritt, schwingt in Kurven aus.
+func _pony_step() -> void:
+	var dt := get_process_delta_time()
+	if dt <= 0.0:
+		return
+	var sp := _vel.length()
+	var want := clampf(sp * 0.13, 0.0, 0.95) + 0.10 * sp / 7.0 * sin(_phase * TAU * 2.0)
+	_pony_v += ((want - _pony) * 90.0 - _pony_v * 11.0) * dt
+	_pony += _pony_v * dt
+	_pony_side = lerpf(_pony_side, clampf(-_acc_local.x * 0.05, -0.5, 0.5), 1.0 - exp(-8.0 * dt))
+	var q := Quaternion(Vector3.RIGHT, PONY_SIGN * _pony) * Quaternion(Vector3.FORWARD, _pony_side)
+	_skel.set_bone_pose_rotation(_pony_bones[0], _out_rot[_pony_bones[0]] * q)
+	_skel.set_bone_pose_rotation(_pony_bones[1], _out_rot[_pony_bones[1]] * Quaternion(Vector3.RIGHT, PONY_SIGN * _pony * 0.5))
 
 ## Weltposition des Balls an der Schaufel. ball_pos ist die Simulationsposition: Sie entscheidet die
 ## Seite der Schaufel und die Stelle entlang der Schaufel. Im Zorro liegt der Ball in der Tasche.

@@ -26,6 +26,8 @@ float panel_v(float z) {
 	return PANEL_V + (z - Z0) * KS;
 }
 
+uniform float plain = 0.0;  // Schiedsrichter: einfarbiges Hemd, dunkle Stutzen, kein Wappen, kein Druck
+
 void vertex() {
 	ao = COLOR.r;
 }
@@ -42,7 +44,9 @@ void fragment() {
 	float w = dot(z, design);
 	bool shorts = vup < 0.40 && UV.x > 0.5;
 	vec3 col = shorts ? mix(col_short, col_short2, w) : mix(col_main, col_second, w);
-	if (vup > PANEL_V) {
+	if (plain > 0.5) {
+		col = shorts || (UV.x < 0.25 && vup < 0.22) ? col_short : col_main;
+	} else if (vup > PANEL_V) {
 		if (UV.x < 0.5) {
 			// Wappen links auf der Brust, kleine Nummer rechts
 			vec2 c = vec2(0.25 + 0.088 * KS, panel_v(1.348));

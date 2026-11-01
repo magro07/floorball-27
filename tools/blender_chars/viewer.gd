@@ -15,6 +15,7 @@ var dist := 3.6
 var height := 1.0
 var look_y := 0.95
 var keeper := false
+var ref := false
 var many := PackedInt32Array()
 
 func _init():
@@ -26,6 +27,7 @@ func _init():
 			"out": out = kv[1]
 			"team": team_i = int(kv[1])
 			"i": player_i = int(kv[1])
+			"ref": ref = true
 			"is": many = PackedInt32Array(Array(kv[1].split_floats(",")))
 			"clip": clips = kv[1].split(",")
 			"t": times = Array(kv[1].split_floats(","))
@@ -88,7 +90,10 @@ func _run() -> void:
 		p.role = (k % 6) as SimPlayer.Role
 		var w := PlayerVisual.new()
 		root3.add_child(w)
-		w.setup(p, team, false)
+		if ref:
+			w.setup_referee(k)
+		else:
+			w.setup(p, team, false)
 		w.position = Vector3.ZERO
 		w.visible = false
 		figs.append(w)

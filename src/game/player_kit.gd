@@ -124,7 +124,7 @@ static func referee_material() -> ShaderMaterial:
 	m.set_shader_parameter("col_short", b)
 	m.set_shader_parameter("col_short2", b)
 	m.set_shader_parameter("col_edge", b)
-	m.set_shader_parameter("design", Vector4(1, 0, 0, 0))
+	m.set_shader_parameter("plain", 1.0)
 	return m
 
 static func kit_material(team: Dictionary, kit_alt: bool, keeper: bool, number: int, last: String) -> ShaderMaterial:

@@ -341,6 +341,8 @@ def add_shots(rig):
     o3 = merge(o2, T(-6, 46), hip=(-0.01, -0.13, 0.785), **S((0.40, -0.70), (-0.08, -0.43, 0.75)), fL=foot(0.32, 0.14, 26, 44, z=0.05))
     o4 = merge(o3, T(-28, 35), hip=(-0.07, -0.20, 0.82), fL=foot(0.28, 0.07, 50, 40, z=0.10),
                **A((-0.10, -1.04, 0.44), (-0.16, -0.48, 0.92), (-0.7, -0.6, 0.3), gL=0.25))
+    # Bereitstellung fuer den Direktschuss: Stock hinten, Blick zum Pass
+    rig.bake("ot_ready-loop", lambda i, t: merge(o0, sR=(0.01, -0.26, 0.86 + 0.012 * math.sin(2 * math.pi * t))), 30, loop=True)
     clip_keys(rig, "one_timer", [(0, o0), (5, o1), (9, o2), (11, o3), (15, o4), (21, merge(o4, sH=(-0.14, -1.02, 0.47))), (32, READY)], 32)
 
     # --- backhand: Ball rechts, linke Schulter zum Ziel, Schaufelruecken schiebt

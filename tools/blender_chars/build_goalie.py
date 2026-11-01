@@ -16,34 +16,40 @@ QUICK = "schnell" in ARGS
 
 def make_mask(head):
     """Helmschale aus dem Kopf aufgeblasen, Gesichtsfeld offen, davor das Gitter."""
-    me = head.data.copy()
-    ob = bpy.data.objects.new("shell", me)
-    bpy.context.scene.collection.objects.link(ob)
+    na, ne = 26, 11
+    V, F, keep = [], [], {}
+    for i in range(na):
+        a = -180 + 360 * i / na
+        for j in range(ne + 1):
+            e = -46 + 132 * j / ne
+            p, _ = scalp_point(a, e, 0.017)
+            V.append(p)
+    def idx(i, j):
+        return (i % na) * (ne + 1) + j
+    for i in range(na):
+        for j in range(ne):
+            c = V[idx(i, j)] * 0.25 + V[idx(i + 1, j)] * 0.25 + V[idx(i, j + 1)] * 0.25 + V[idx(i + 1, j + 1)] * 0.25
+            face = c[1] < -0.035 and 1.585 < c[2] < 1.725 and abs(c[0]) < 0.075
+            neck = c[2] < 1.585 and c[1] > -0.045
+            if not face and not neck and c[2] > 1.55:
+                F.append((idx(i, j), idx(i + 1, j), idx(i + 1, j + 1), idx(i, j + 1)))
+    pole = len(V)
+    V.append(scalp_point(0, 90, 0.017)[0])
+    for i in range(na):
+        F.append((idx(i, ne), idx(i + 1, ne), pole))
+    ob = new_obj("shell", np.array(V), F)
+    me = ob.data
+    bm = bmesh.new(); bm.from_mesh(me)
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(me); bm.free()
+    me.update()
     V, N = verts(ob), normals(ob)
-    V = V + N * 0.017
-    set_verts(ob, V)
-    s = ob.modifiers.new("s", "SMOOTH"); s.iterations = 30; s.factor = 0.6
-    apply_mod(ob, s)
-    V = verts(ob)
-    op = (V[:, 1] < -0.035) & (V[:, 2] > 1.585) & (V[:, 2] < 1.725) & (np.abs(V[:, 0]) < 0.066)
-    low = V[:, 2] < 1.555
-    neck = (V[:, 2] < 1.60) & (V[:, 1] > -0.03)
-    bm = bmesh.new()
-    bm.from_mesh(me)
-    bm.verts.ensure_lookup_table()
-    bmesh.ops.delete(bm, geom=[v for v in bm.verts if op[v.index] or low[v.index] or neck[v.index]], context="VERTS")
-    bm.to_mesh(me)
-    bm.free()
-    me.update()
-    bm = bmesh.new()
-    bm.from_mesh(me)
-    bnd = [v for v in bm.verts if v.is_boundary]
-    for _ in range(25):
-        bmesh.ops.smooth_vert(bm, verts=bnd, factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
-    bm.to_mesh(me)
-    bm.free()
-    me.update()
-    decimate(ob, 420)
+    if ((V - V.mean(0)) * N).sum() < 0:
+        bm = bmesh.new(); bm.from_mesh(me)
+        bmesh.ops.reverse_faces(bm, faces=bm.faces)
+        bm.to_mesh(me); bm.free()
+        me.update()
     rim(ob, depth=0.012, inset=0.006)
     # Gitter
     bars = []
