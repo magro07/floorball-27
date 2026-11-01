@@ -4,7 +4,6 @@ extends RefCounted
 ## Eine Parade ist kein Würfel: Sie gelingt, wenn Körper oder Arm den Ball rechtzeitig erreichen.
 
 const HOLD_MAX := 3.0  ## Regel 5.7.16
-const AUTO_THROW := 2.7
 
 var sim: MatchSim
 
@@ -34,9 +33,8 @@ func _stance(k: SimPlayer, t: int, dt: float) -> void:
 	var rel := b - Vector2(gx, 0)
 	var want: Vector2
 	if rel.x * side > -0.15:
-		# Ball hinter der Torlinie: Pfosten dicht machen.
-		var z := signf(b.y) if absf(b.y) > 0.1 else (signf(k.pos.y) if k.pos.y != 0.0 else 1.0)
-		want = Vector2(gx - side * 0.3, z * 0.66)
+		# Ball hinter der Torlinie: Seite mitgehen, der Pfosten wird erst bei Gefahr ganz zugestellt.
+		want = Vector2(gx - side * 0.5, clampf(b.y * 0.3, -0.25, 0.25))
 	else:
 		# Auf der Winkelhalbierenden: Weit weg vor dem Tor, nah am Tor tief gegen Finten.
 		var dist := rel.length()
@@ -49,6 +47,15 @@ func _stance(k: SimPlayer, t: int, dt: float) -> void:
 	if k.keeper_commit_t > 0.0:
 		k.keeper_commit_t -= dt
 		want = k.pos + k.keeper_commit * 2.0
+	if k.keeper_seal != 0.0:
+		# Pfosten abdichten: Bein an den Pfosten, Schulter ans Gestänge.
+		if sim.time >= k.keeper_seal_at:
+			want = Vector2(gx - side * 0.2, k.keeper_seal * (Rink.GOAL_HW - 0.1))
+			if k.action != "g_seal" and k.action != "save":
+				k.start_action("g_seal", 0.8)
+				sim.event.emit("keeper_seal", {"player": k, "side": k.keeper_seal})
+		if sim.time > k.keeper_seal_at + 1.0:
+			k.keeper_seal = 0.0
 	var inc := sim.incoming_on(side)
 	if inc.x > 0.0:
 		if k.keeper_react > 0.0:
@@ -73,6 +80,50 @@ func _begin_dive(k: SimPlayer, inc: Vector3, side: int) -> void:
 	k.keeper_dive = "g_save_%s_%s" % ["low" if low else "high", "L" if left else "R"]
 	k.start_action("save", 0.6)
 
+## Bauer: Der Torwart erkennt den Lauf um den Pfosten und stellt ihn zu. Dauert je nach Können.
+func on_bauer(p: SimPlayer, post: Vector2) -> void:
+	var k := sim.keeper(1 - p.team)
+	if not k.active or k.pulled or k.human_control:
+		return
+	var q := quality(k)
+	k.keeper_seal = signf(post.y)
+	k.keeper_seal_at = sim.time + lerpf(0.38, 0.2, q) + sim.rng.randf() * 0.1
+	sim.event.emit("bauer_read", {"player": k})
+
+## Zorro hinter dem Tor: Schaufel taucht am Pfosten auf, der Torwart geht hin.
+func on_zorro(p: SimPlayer, s: float) -> void:
+	var k := sim.keeper(1 - p.team)
+	if not k.active or k.pulled or k.human_control or k.keeper_seal != 0.0:
+		return
+	k.keeper_seal = s
+	k.keeper_seal_at = sim.time + lerpf(0.5, 0.25, quality(k)) + sim.rng.randf() * 0.12
+
+## Finte: Schwache Torhüter glauben sie und rutschen, gute warten. Nah am Tor wirkt sie stärker.
+func on_feint(p: SimPlayer, dirn: Vector2) -> void:
+	var k := sim.keeper(1 - p.team)
+	if not k.active or k.pulled or k.human_control:
+		return
+	var d := k.pos.distance_to(p.pos)
+	if d > 10.0:
+		return
+	var c := 0.7 - 0.55 * quality(k) + 0.35 * p.skill(p.dribble_stat) - 0.04 * maxf(d - 4.0, 0.0)
+	if sim.rng.randf() < c:
+		k.keeper_commit = dirn if dirn != Vector2.ZERO else Vector2(0, -signf(p.pos.y - k.pos.y) * 1.0)
+		k.keeper_commit_t = 0.32
+		k.keeper_read += sim.rng.randf_range(-0.1, 0.1)
+		sim.event.emit("keeper_bites", {"player": k, "shooter": p})
+
+## Mensch im Tor: Hechten zur Seite. Trifft die Seite, ist die Parade sicherer, sonst ist das Tor offen.
+func human_dive(k: SimPlayer, lateral: float) -> void:
+	if k.action == "save" or sim.ball.owner == k:
+		return
+	k.keeper_commit = Vector2(0, lateral)
+	k.keeper_commit_t = 0.3
+	k.keeper_track = true
+	k.keeper_t0 = sim.time - 0.05
+	k.keeper_dive = "g_save_low_%s" % ("L" if lateral * -sim.attack_side(k.team) > 0.0 else "R")
+	k.start_action("save", 0.55)
+
 ## Schuss abgefeuert: Reaktionszeit und Lesefehler stehen fest.
 func on_shot(team: int, shooter: SimPlayer, kind: String) -> void:
 	var k := sim.keeper(team)
@@ -81,6 +132,8 @@ func on_shot(team: int, shooter: SimPlayer, kind: String) -> void:
 	var q := quality(k)
 	var screen := _screen(k, Vector2(sim.ball.pos.x, sim.ball.pos.z))
 	var read: float = ShotModel.TYPES.get(kind, {}).get("read", 0.0)
+	if sim.time < shooter.fake_until:
+		read += 0.06
 	k.keeper_react = maxf(0.05, lerpf(0.2, 0.09, q) + screen * 0.13 + read + sim.rng.randf() * 0.02)
 	k.keeper_read = sim.rng.randfn(0.0, lerpf(0.13, 0.04, q)) * (1.0 + screen)
 	k.keeper_track = false
@@ -114,6 +167,11 @@ func check_save(prev: Vector3) -> bool:
 		var side: int = -sim.attack_side(t)
 		if b.vel.x * side <= 0.5:
 			continue
+		# Nahschuss und Bauer: Der Körper steht im Weg, unabhängig von der Ebene.
+		var close := Vector2(b.pos.x, b.pos.z).distance_to(k.pos)
+		if close < (0.42 if k.keeper_seal != 0.0 else 0.34) and b.pos.y < 0.8 and b.vel.length() > 4.0:
+			_save(k, b.pos.z, b.pos.y, side, b.vel.length(), 0.5)
+			return true
 		var px := k.pos.x + side * 0.1
 		if (prev.x - px) * side < 0.0 and (b.pos.x - px) * side >= 0.0:
 			var f := (px - prev.x) / (b.pos.x - prev.x)
@@ -143,7 +201,7 @@ func _covers(k: SimPlayer, z: float, y: float, side: int) -> bool:
 		return false
 	var moved := 0.0
 	if k.keeper_track:
-		moved = clampf((sim.time - k.keeper_t0) * lerpf(3.4, 5.4, q), 0.0, arm)
+		moved = clampf((sim.time - k.keeper_t0) * lerpf(2.4, 3.9, q), 0.0, arm)
 	var reach := body + moved
 	if lat > reach:
 		return false
@@ -157,6 +215,8 @@ func _covers(k: SimPlayer, z: float, y: float, side: int) -> bool:
 func _save(k: SimPlayer, z: float, y: float, side: int, sp: float, margin: float) -> void:
 	var b := sim.ball
 	var q := quality(k)
+	k.keeper_seal = 0.0
+	sim.ps_dead = true
 	if b.shot_by != null and b.shot_by.team != k.team:
 		sim.saves[k.team] += 1
 		k.save_count += 1
@@ -233,6 +293,7 @@ func catch_ball(k: SimPlayer) -> void:
 	b.was_pass = false
 	b.touched_by = "keeper"
 	b.vel = Vector3.ZERO
+	sim.ps_dead = true
 	k.keeper_hold = 0.0
 	k.keeper_track = false
 	sim.event.emit("save", {"player": k, "caught": true})
@@ -245,8 +306,10 @@ func _holding(k: SimPlayer, _dt: float) -> void:
 	if k.action != "" and k.action != "save":
 		return
 	if k.human_control:
-		if k.keeper_hold >= AUTO_THROW:
-			auto_release(k)
+		if k.keeper_hold >= HOLD_MAX:
+			k.keeper_hold = 0.0
+			sim.referee.foul("torwart_drei_sekunden", k, sim.nearest_opp_player(k), k.pos)
+			sim.ball.owner = null
 		return
 	var skill: float = sim.ai[k.team].skill()
 	if k.keeper_hold < lerpf(1.7, 0.75, skill):

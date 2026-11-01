@@ -70,6 +70,9 @@ func _on_event(tr: Dictionary, k: String, d: Dictionary) -> void:
 	elif k == "shot":
 		var key := "kind_" + str(d.get("kind", "?"))
 		tr[key] = tr.get(key, 0) + 1
+	elif k == "move":
+		var key := "move_" + str(d.get("kind", "?"))
+		tr[key] = tr.get(key, 0) + 1
 
 ## Verhalten: Festhängen, Bande, Drehen auf der Stelle.
 func _behaviour(s: MatchSim, tr: Dictionary) -> void:

@@ -10,12 +10,17 @@ const STICK_REACH := 1.05  ## Reichweite der Schaufel ab Körpermitte
 const KNEE := 0.52  ## Ball darüber darf nicht mit Stock oder Fuß gespielt werden (Regel 5.7.4)
 const HIP := 0.95
 
-## Aktionsnamen, die beim Schuss anders heißen; Darstellung darf auf die rechte Seite ausweichen.
+## Clip, auf den die Darstellung ausweicht, solange eine Aktion keinen eigenen hat.
 const ACTION_FALLBACK := {
-	"snap": "shot", "backhand": "shot", "onetimer": "shot", "feint": "shot", "deke": "pass",
-	"pass_bh": "pass", "g_slide": "save", "g_roll": "g_throw", "g_getup": "", "receive": "",
-	"slide_block": "block", "fall": "stumble", "hop_out": "",
+	"wrist": "shot", "sweep": "shot", "backhand": "shot", "one_timer": "shot", "shot_fake": "shot",
+	"zorro_lift": "pass", "zorro_carry": "dribble", "zorro_shot": "shot", "tunnel": "pass", "spin": "dribble",
+	"drag": "pass", "bauer": "pass", "pass_bh": "pass", "g_slide": "save", "g_seal": "save", "g_roll": "g_throw",
+	"g_getup": "", "receive": "", "slide_block": "block", "fall": "stumble", "hop_out": "",
 }
+const SHOTS := ["wrist", "sweep", "slap", "backhand", "one_timer", "zorro_shot", "bauer"]
+const MOVES := ["shot_fake", "zorro_lift", "zorro_shot", "tunnel", "spin", "drag", "bauer"]
+const BLOCKING := ["wrist", "sweep", "slap", "backhand", "one_timer", "zorro_shot", "shot_fake", "zorro_lift",
+	"tunnel", "spin", "drag", "bauer", "pass", "pass_bh", "tackle", "stumble", "fall", "block", "slide_block", "receive"]
 
 var team := 0
 var role := Role.C
@@ -42,9 +47,10 @@ var cmd_sprint := false
 var cmd_face := Vector2.ZERO
 var human_control := false
 
-## "", pass, pass_bh, shot, snap, slap, backhand, onetimer, feint, deke, tackle, block,
-## slide_block, stumble, fall, receive, celebrate, faceoff, hop_out,
-## Torwart: save, g_slide, g_throw, g_roll, g_getup
+## Schüsse: wrist, sweep, slap, one_timer, backhand, zorro_shot, bauer
+## Moves: shot_fake, zorro_lift, zorro_carry, zorro_shot, tunnel, spin, drag, bauer
+## Sonst: "", pass, pass_bh, tackle, block, slide_block, stumble, fall, receive, celebrate, faceoff, hop_out
+## Torwart: save, g_slide, g_seal, g_throw, g_roll, g_getup
 var action := ""
 var action_t := 0.0
 var action_len := 0.0
@@ -69,6 +75,22 @@ var touch_len := 0.2
 var contact_block_until := 0.0  ## Annahme verpasst: Ball rutscht durch
 var down_t := 0.0  ## Liegt am Boden (Regel 6.5.13 Bodenspiel)
 
+# Moves
+var stick_h := 0.3  ## Höhe der Schaufel in Metern, für Regeln und Darstellung
+var move_steer := Vector2.ZERO  ## Ein laufender Move lenkt den Körper
+var move_cd := 0.0
+var move_side := 1.0
+var move_start := Vector3.ZERO
+var move_ok := true
+var beat_t := 0.0  ## Überlaufen: Füße falsch, kein Zugriff
+var fake_until := 0.0  ## Schussfinte wirkt noch
+var zorro_hold := false  ## Eingabe hält den Ball auf der Schaufel
+var zorro_grip := 0.0  ## 1 sicher, 0 Ball fällt
+var zorro_h := 0.3  ## Ballhöhe auf der Schaufel
+var zorro_phase := 0.0  ## Pendel der S- oder Z-Bewegung
+var zorro_head := 0.0
+var bauer_post := Vector2.ZERO
+
 # Direktschuss
 var ot_armed := false
 var ot_aim := Vector3.ZERO
@@ -78,6 +100,9 @@ var ot_quality := 0.6
 # Lauf- und Wechselzustand
 var spot := Vector2.ZERO  ## Zielpunkt der Taktik
 var line_slot := -1  ## Position in der Reihe
+var benched := false  ## Sitzt auf der Bank
+var penalty_running := true  ## Dritte Strafe wartet, bis eine andere abgelaufen ist (Regel 603.3)
+var free_fouls := 0
 var leaving := false  ## Läuft zur Bank
 var replacement: SimPlayer = null
 var run_until := 0.0  ## Laufweg nach Pass (Doppelpass)
@@ -93,6 +118,8 @@ var keeper_read := 0.0  ## Lesefehler in Metern
 var keeper_t0 := 0.0  ## Reaktionsbeginn
 var keeper_commit := Vector2.ZERO  ## Täuschung geglaubt: Rutscht in diese Richtung
 var keeper_commit_t := 0.0
+var keeper_seal := 0.0  ## Pfosten zustellen: Seite (+1/-1), 0 = nicht
+var keeper_seal_at := 0.0  ## Reaktionszeit bis zum Abdichten
 var pulled := false
 
 func is_keeper() -> bool:
@@ -135,12 +162,16 @@ func cancel_action() -> void:
 	action = ""
 	release_at = -1.0
 	release_fn = Callable()
+	move_steer = Vector2.ZERO
 
 func busy() -> bool:
-	return action in ["shot", "snap", "slap", "backhand", "onetimer", "feint", "deke", "pass", "pass_bh", "tackle", "stumble", "fall", "block", "slide_block", "receive"]
+	return action in BLOCKING
 
 func shooting() -> bool:
-	return action in ["shot", "snap", "slap", "backhand", "onetimer"]
+	return action in SHOTS
+
+func in_zorro() -> bool:
+	return action == "zorro_lift" or action == "zorro_carry" or action == "zorro_shot"
 
 ## Weltpunkt der Schaufel: Vorhand links, Rückhand vor dem rechten Fuß.
 func blade_point() -> Vector2:
@@ -156,6 +187,8 @@ func blade_point_at(t: float, side: float) -> Vector2:
 
 func step(dt: float, ball_owner: bool) -> void:
 	cooldown = maxf(0.0, cooldown - dt)
+	move_cd = maxf(0.0, move_cd - dt)
+	beat_t = maxf(0.0, beat_t - dt)
 	_tick_action(dt)
 	if down_t > 0.0:
 		down_t = maxf(0.0, down_t - dt)
@@ -176,20 +209,36 @@ func _tick_action(dt: float) -> void:
 		release_fn = Callable()
 	if action_t >= action_len and action != "celebrate" and action != "faceoff":
 		action = ""
+		move_steer = Vector2.ZERO
+		stick_h = 0.3
 
 func _action_factor() -> float:
 	match action:
-		"shot", "backhand":
+		"wrist", "backhand":
 			return 0.6
-		"snap":
+		"sweep":
 			return 0.5
 		"slap":
 			return 0.25
-		"onetimer":
+		"one_timer":
 			return 0.35
-		"pass", "pass_bh", "feint", "receive":
+		"pass", "pass_bh", "receive":
 			return 0.75
-		"deke":
+		"shot_fake":
+			return 0.9
+		"zorro_lift":
+			return 0.65
+		"zorro_carry":
+			return 0.85
+		"zorro_shot":
+			return 0.55
+		"tunnel":
+			return 0.6
+		"spin":
+			return 0.8
+		"drag":
+			return 1.05
+		"bauer":
 			return 0.9
 		"stumble":
 			return 0.1
@@ -214,6 +263,8 @@ func _stance_factor(want_dir: Vector2) -> float:
 
 func _run(dt: float, ball_owner: bool) -> void:
 	var stick := cmd_move.limit_length(1.0)
+	if move_steer != Vector2.ZERO:
+		stick = move_steer.limit_length(1.0)
 	var top := top_speed()
 	var want := stick * top
 	if want.length() > 0.05:
@@ -221,6 +272,8 @@ func _run(dt: float, ball_owner: bool) -> void:
 	if ball_owner:
 		want *= 0.8 + 0.17 * dribble_stat
 	want *= _action_factor()
+	if beat_t > 0.0:
+		want *= 0.55
 	if action == "tackle":
 		want = want.limit_length(3.5) + dir() * 2.5 * (1.0 - action_t / maxf(action_len, 0.01))
 	if locked:
@@ -237,6 +290,8 @@ func _run(dt: float, ball_owner: bool) -> void:
 	var lateral := (8.0 + 4.0 * agil) * bulk * lerpf(0.82, 1.0, f)
 	if ball_owner:
 		lateral *= 0.86
+	if action == "bauer":
+		lateral *= 2.4  # Enge Kurve um den Pfosten
 	if sp < 0.4:
 		vel = vel.move_toward(want, maxf(acc, brake * 0.6) * dt)
 	else:
@@ -252,6 +307,9 @@ func _run(dt: float, ball_owner: bool) -> void:
 	_tire(dt)
 
 func _turn(dt: float, ball_owner: bool) -> void:
+	if action == "spin":
+		facing = wrapf(facing + move_side * TAU / maxf(action_len, 0.1) * dt, -PI, PI)
+		return
 	var sp := vel.length()
 	var look := cmd_face if cmd_face.length() > 0.1 else (vel if sp > 0.4 else Vector2.ZERO)
 	if look == Vector2.ZERO:
@@ -281,13 +339,13 @@ func _step_keeper(dt: float) -> void:
 	var q := skill(keeper_stat)
 	var top := lerpf(2.6, 3.4, q)
 	var a := lerpf(13.0, 20.0, q)
-	if action == "save" or action == "g_slide":
+	if action == "save" or action == "g_slide" or action == "g_seal":
 		top = lerpf(4.4, 5.8, q)
 		a = 34.0
 	elif pulled:
 		top = 6.0
 		a = 14.0
-	if down_t > 0.0 and action != "save" and action != "g_slide":
+	if down_t > 0.0 and action != "save" and action != "g_slide" and action != "g_seal":
 		top *= 0.35
 	var want := cmd_move.limit_length(1.0) * top
 	vel = vel.move_toward(want, a * dt)

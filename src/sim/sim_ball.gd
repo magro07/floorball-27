@@ -31,6 +31,8 @@ var air_throw := false  ## Abwurf hat noch keinen Boden berührt (Regel 5.7.14)
 var was_pass := false  ## Letzte Berührung war ein absichtlicher Pass (Regel 5.7.17)
 var last_shot_by: SimPlayer = null  ## Für Tore nach Abprallern
 var last_shot_t := -99.0
+var touch_block: SimPlayer = null  ## Ausführender eines Standards darf nicht zweimal berühren
+var touch_block_until := 0.0
 
 func place(p: Vector2) -> void:
 	pos = Vector3(p.x, R, p.y)
@@ -42,6 +44,7 @@ func place(p: Vector2) -> void:
 	curve = Vector2.ZERO
 	air_throw = false
 	was_pass = false
+	touch_block = null
 
 func step(dt: float) -> void:
 	var h := dt / SUBSTEPS

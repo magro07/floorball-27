@@ -10,6 +10,7 @@ const AIM := [0.32, 0.17, 0.08, 0.04]  ## Streuung beim Anvisieren in Metern
 const DISCIPLINE := [0.25, 0.6, 0.85, 1.0]  ## Wie streng das System gehalten wird
 const SHOOT_BAR := [0.4, 0.46, 0.5, 0.52]  ## Schüsse unter dieser Chance lässt die Stufe bleiben
 const OT_SKILL := [0.25, 0.5, 0.72, 0.9]  ## Treffsicherheit bei Direktschüssen
+const MOVE_USE := [0.25, 0.7, 1.1, 1.5]  ## Wie gern die Stufe Moves zeigt
 
 static var PERMS: Dictionary = {}
 
@@ -45,10 +46,13 @@ func is_cpu() -> bool:
 func skill() -> float:
 	return clampf(idx / 3.0, 0.0, 1.0)
 
+func discipline() -> float:
+	return DISCIPLINE[idx]
+
 func update(dt: float) -> void:
 	d = sim.attack_side(team)
 	if sim.phase == MatchSim.Phase.SHOOTOUT or sim.phase == MatchSim.Phase.PENALTY_SHOT:
-		_shootout(dt)
+		_penalty(dt)
 		return
 	var set_piece := sim.phase == MatchSim.Phase.SET_PIECE
 	if set_piece:
@@ -89,7 +93,7 @@ func _style() -> String:
 	if idx == 0:
 		return "chaos"
 	var margin: int = sim.score[team] - sim.score[1 - team]
-	var late := sim.period >= MatchSim.PERIODS and sim.clock < MatchSim.PERIOD_GAME_SEC * 0.3
+	var late := sim.period >= MatchSim.PERIODS and sim.clock > MatchSim.PERIOD_GAME_SEC * 0.7
 	if late and margin < 0:
 		return "press"
 	if late and margin > 0:
@@ -356,6 +360,8 @@ func _off_ball(p: SimPlayer, have: bool, owner: SimPlayer, set_piece: bool) -> v
 		var to_shooter := p.pos.distance_to(owner.pos)
 		if to_shooter < 4.0 and to_shooter > 0.8 and sim.rng.randf() < lerpf(0.04, 0.2, skill()):
 			sim.block(p)
+		elif idx <= 1 and to_shooter < 3.0 and p.pos.x * d < -9.0 and sim.rng.randf() < 0.012:
+			sim.slide_block(p)  # Hingeworfen: Regel 605.13 droht
 
 ## Läuft mit weichem Abbremsen, weicht dem Tor aus, hält Abstand zu Mitspielern und Bande.
 func _go(p: SimPlayer, target: Vector2, pace: float, urgent: bool, face_ball: bool) -> void:
@@ -561,6 +567,13 @@ func _carrier(p: SimPlayer, dt: float) -> void:
 		dribble_goal = _dribble_target(p)
 	carrier_think -= dt
 	var pressed := _nearest_opp(p.pos)
+	if p.action == "zorro_carry":
+		_zorro(p, pressed)
+		return
+	if p.action == "bauer":
+		return
+	if _try_move(p, pressed, dt):
+		return
 	if carrier_think <= 0.0 and not p.busy():
 		carrier_think = DECIDE[idx] + sim.rng.randf() * 0.1
 		if _decide(p, pressed):
@@ -588,6 +601,76 @@ func _avoid_wall_only(p: SimPlayer, mv: Vector2) -> Vector2:
 			if vn < 0.0:
 				mv -= n * vn * 1.2
 	return mv.limit_length(1.0)
+
+# ---------------------------------------------------------------- Moves
+
+## Gegner vor dem Ballführer in Reichweite.
+func _front(p: SimPlayer, reach: float) -> SimPlayer:
+	var best: SimPlayer = null
+	var best_d := reach
+	var f := p.vel.normalized() if p.vel.length() > 1.0 else p.dir()
+	for q: SimPlayer in sim.ice[1 - team]:
+		var to := q.pos - p.pos
+		var l := to.length()
+		if l < best_d and l > 0.01 and to.normalized().dot(f) > 0.55:
+			best_d = l
+			best = q
+	return best
+
+## Moves nach Fertigkeit und Lage. Je Sekunde in passender Lage steigt die Chance.
+func _try_move(p: SimPlayer, pressed: float, dt: float) -> bool:
+	if not sim.moves.can(p):
+		return false
+	var m := p.skill(p.dribble_stat)
+	var use: float = MOVE_USE[idx] * lerpf(0.2, 1.0, m)
+	var bu := p.pos.x * d
+	var rate := sim.rng.randf() / maxf(dt, 0.001)
+	# Bauer und Zorro: Von hinter dem Tor heraus.
+	if sim.moves.can_bauer(p) and pressed > 1.0 and rate < 3.0 * use and m > 0.25:
+		return sim.moves.bauer(p)
+	if bu > 15.2 and absf(p.pos.y) < 4.5 and pressed > 1.7 and m > 0.45 and idx >= 1 and rate < 1.0 * use * m:
+		if sim.moves.zorro_lift(p):
+			return true
+	var f := _front(p, 2.7)
+	if f != null and rate < 4.0 * use:
+		var dist := f.pos.distance_to(p.pos)
+		var free_left := Rink.wall(p.pos + p.left() * 2.0, 0.8).z <= 0.0
+		var free_right := Rink.wall(p.pos - p.left() * 2.0, 0.8).z <= 0.0
+		var side := 1.0 if (f.pos - p.pos).dot(p.left()) < 0.0 else -1.0
+		if (side > 0.0 and not free_left) or (side < 0.0 and not free_right):
+			side = -side
+		var pick := sim.rng.randf()
+		if dist < 1.5 and m > 0.45 and pick < 0.4:
+			return sim.moves.spin(p)
+		if dist < 1.9 and m > 0.4 and p.vel.length() < 5.0 and pick < 0.7:
+			return sim.moves.tunnel(p, side)
+		if dist > 1.1:
+			return sim.moves.drag(p, side)
+	# Schussfinte: Ein Blocker steht im Weg, dahinter wartet die Chance.
+	if shot_value(p.pos) > 0.3 and bu > 5.0 and rate < 1.6 * use:
+		var block := _front(p, 4.5)
+		if block != null:
+			return sim.moves.shot_fake(p, _pick_target(p))
+	return false
+
+## Zorro tragen: Klassisch um das Tor herum, Abschluss von der Torlinie.
+func _zorro(p: SimPlayer, pressed: float) -> void:
+	var s := signf(p.pos.y * 1.0) if absf(p.pos.y) > 0.2 else 1.0
+	var spot := Vector2(d * 17.35, s * 1.35)
+	var to := Rink.route(p.pos, spot) - p.pos
+	p.cmd_move = to.normalized() * clampf(to.length() * 1.2, 0.35, 0.85)
+	p.cmd_sprint = false
+	p.cmd_face = sim.goal_center(team) - p.pos
+	p.look_at = sim.goal_center(team)
+	var near := p.pos.distance_to(spot) < 0.55
+	var front := p.pos.x * d < Rink.GOAL_X - 1.0 and shot_value(p.pos) > 0.5
+	if near or p.zorro_grip < 0.25 or pressed < 1.0 or (front and p.action_t > 1.2):
+		var y := lerpf(0.75, 1.02, sim.rng.randf())
+		var z := -s * sim.rng.randf_range(0.1, 0.45) if near else _pick_target(p).z
+		if not sim.moves.zorro_shot(p, Vector3(d * Rink.GOAL_X, y, z), 0.8):
+			p.zorro_hold = false
+	elif p.action_t > 3.2:
+		p.zorro_hold = false
 
 ## Entscheidung am Ball: Schuss, Pass oder weiter. Liefert true, wenn eine Aktion ausgelöst wurde.
 func _decide(p: SimPlayer, pressed: float) -> bool:
@@ -758,21 +841,29 @@ func _take_shot(p: SimPlayer) -> void:
 	var target := _pick_target(p)
 	var dist := p.pos.distance_to(sim.goal_center(team))
 	var opp := _nearest_opp(p.pos)
-	var kind := "snap"
 	var to := Vector2(target.x, target.z) - p.pos
 	var right := -to.normalized().dot(p.left())
-	if dist > 9.5 and opp > 3.2 and p.vel.length() < 5.5 and sim.rng.randf() < 0.45:
+	var power := 0.78 + sim.rng.randf() * 0.22
+	var kind := "sweep"
+	if dist > 8.0 and opp > 2.8 and p.vel.length() < 6.0 and sim.rng.randf() < 0.55:
 		kind = "slap"
+		# Mit Gegnern in der Nähe bleibt der Rückschwung unter Hüfthöhe (Regel 507.3).
+		if idx >= 1 or sim.rng.randf() < 0.5:
+			power = minf(power, ShotModel.SLAP_SAFE)
 	elif right > 0.7 and dist < 8.0:
 		kind = "backhand"
-	elif opp < 1.7 or dist < 5.0:
+	elif opp < 1.7 or dist < 5.0 or sim.rng.randf() < 0.35:
 		kind = "wrist"
-	sim.shoot(p, target, 0.78 + sim.rng.randf() * 0.22, kind)
+	sim.shoot(p, target, power, kind)
 
 func _dribble_target(p: SimPlayer) -> Vector2:
 	var goal := sim.goal_center(team)
 	var bu := p.pos.x * d
 	var aim := _w(minf(bu + 9.0, 11.5), clampf(p.pos.y * d * 0.5, -3.5, 3.5))
+	var wrap := p.skill(p.dribble_stat) * skill()
+	if bu > 12.5 and bu < 15.5 and absf(p.pos.y) > 1.6 and absf(p.pos.y) < 6.5 and _nearest_opp(p.pos) > 1.8 and sim.rng.randf() < 0.45 * wrap:
+		# Hinter das Tor: Von dort kommen Bauer und Zorro.
+		return _w(18.3, signf(p.pos.y * d) * 1.1)
 	if bu > 13.5:
 		# Aus der Ecke heraus in den Slot, auf der Torseite des Käfigs.
 		aim = _w(11.0, -signf(p.pos.y * d) * 2.5 if absf(p.pos.y) < 3.0 else p.pos.y * d * 0.45)
@@ -822,15 +913,77 @@ func _set_piece(dt: float) -> void:
 		set_wait = 0.0
 		_make_pass(taker, r)
 
-func _shootout(_dt: float) -> void:
-	if sim.so_team != team or sim.so_taker == null or sim.so_taker.human_control:
+## Standard läuft zu lange: Einfach zum Nächsten spielen.
+func force_set_piece(taker: SimPlayer) -> void:
+	for x: SimPlayer in sim.ice[team]:
+		if x != taker:
+			sim.pass_to_point(taker, x.pos, 0.5, false, x)
+			return
+
+# ---------------------------------------------------------------- Strafschuss
+
+var ps_plan := ""
+var ps_stage := 0
+var ps_for: SimPlayer = null
+var ps_swing := 1.0
+var ps_range := 7.0
+
+## Schützenplan nach Fertigkeit: Direkter Abschluss, Finte, Drag oder Spin. Nie Zorro (Regel 508.4).
+func _penalty(_dt: float) -> void:
+	if sim.ps_team != team or sim.ps_taker == null or sim.ps_taker.human_control:
 		return
-	var p := sim.so_taker
+	var p := sim.ps_taker
+	if ps_for != p or sim.phase_t < 0.1:
+		ps_for = p
+		ps_stage = 0
+		var m := p.skill(p.dribble_stat)
+		var r := sim.rng.randf()
+		ps_plan = "schuss"
+		if r < 0.25 + 0.4 * m:
+			ps_plan = "drag"
+		elif r < 0.45 + 0.5 * m:
+			ps_plan = "finte"
+		elif r < 0.5 + 0.5 * m:
+			ps_plan = "spin"
+		ps_swing = 1.0 if sim.rng.randf() < 0.5 else -1.0
+		ps_range = lerpf(6.5, 8.5, sim.rng.randf())
 	if sim.ball.owner != p:
-		p.cmd_move = Vector2.ZERO
+		p.cmd_move = (_ball2() - p.pos).normalized() if not sim.ps_dead else Vector2.ZERO
 		return
-	var dist := sim.goal_center(team).distance_to(p.pos)
-	var feint := sin(sim.time * 2.1) * clampf(dist / 10.0, 0.0, 1.0)
-	p.cmd_move = Vector2(sim.attack_side(team), feint * 0.7).normalized()
-	if dist < lerpf(5.0, 7.0, sim.rng.randf()) and not p.busy():
+	var g := sim.goal_center(team)
+	var dist := g.distance_to(p.pos)
+	# Immer zum Tor, leichte Kurve: So bleibt die Regel 508.4 gewahrt.
+	var aim := g + Vector2(-d * 1.5, ps_swing * clampf(dist * 0.28, 0.0, 2.2))
+	p.cmd_move = (aim - p.pos).normalized()
+	p.cmd_sprint = dist > 12.0 and p.stamina > 0.2
+	p.cmd_face = Vector2.ZERO
+	if p.busy():
+		return
+	match ps_plan:
+		"schuss":
+			if dist < ps_range:
+				_take_shot(p)
+		"drag":
+			if ps_stage == 0 and dist < 5.6:
+				ps_stage = 1
+				sim.moves.drag(p, ps_swing * d)
+			elif ps_stage == 1:
+				_take_shot(p)
+		"finte":
+			if ps_stage == 0 and dist < 9.0:
+				ps_stage = 1
+				sim.moves.shot_fake(p, _pick_target(p))
+			elif ps_stage == 1 and dist < 6.0:
+				ps_stage = 2
+				if sim.rng.randf() < 0.5:
+					sim.moves.drag(p, ps_swing * d)
+			elif ps_stage == 2:
+				_take_shot(p)
+		"spin":
+			if ps_stage == 0 and dist < 6.0:
+				ps_stage = 1
+				sim.moves.spin(p)
+			elif ps_stage == 1:
+				_take_shot(p)
+	if dist < 2.6 and not p.busy():
 		_take_shot(p)
