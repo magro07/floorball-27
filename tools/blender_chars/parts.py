@@ -201,7 +201,7 @@ def lock(root, dirs, length, width, flat=0.55, seg=4, n=4, rng=None):
     dv = [np.array(d, float) / np.linalg.norm(d) for d in dirs]
     for i in range(seg + 1):
         t = i / seg
-        w = width * (1 - t ** 1.7) * (0.75 + 0.5 * math.sin(min(t * 2.4, 1) * math.pi * 0.5)) + 0.0006
+        w = width * (1 - t ** 3.2) * (0.8 + 0.35 * math.sin(min(t * 2.4, 1) * math.pi * 0.5)) + 0.0012
         secs.append((*p, w, w * flat, w * flat, 2.0))
         k = t * (len(dv) - 1)
         a = min(int(k), len(dv) - 2)
@@ -279,6 +279,51 @@ def hair_locks(style, count, length, width, seed, el=(25, 86), az=(-180, 180), l
     return locks_ob(specs, rect=rect)
 
 
+def hair_curtain(length, thick, seed, a0=38.0, na=26, ne=5):
+    """Offenes Haar als geschlossene Schale um Seiten und Hinterkopf, vorn frei fuer das Gesicht."""
+    rng = np.random.default_rng(seed)
+    az = np.linspace(a0, 360 - a0, na + 1)
+    C = np.array((0, 0.006, 1.682))
+    V, Fc, UV = [], [], []
+    rag = rng.normal(size=na + 1) * 0.016
+    rows = ne + 1
+    for side in (0, 1):                    # aussen, innen
+        for i, a in enumerate(az):
+            aa = a if a <= 180 else a - 360
+            p0, _ = scalp_point(aa, 22, 0.004)
+            r0 = np.hypot(*(p0 - C)[:2])
+            dirxy = (p0 - C)[:2] / r0
+            front = _sm(90, 45, abs(aa))
+            L = length * (1 - 0.34 * front) + rag[i]
+            for j in range(rows):
+                t = j / ne
+                r = r0 + 0.012 * math.sin(math.pi * min(t * 1.3, 1)) - 0.012 * t * t - (thick if side else 0)
+                z = p0[2] + 0.02 - L * t
+                V.append((C[0] + dirxy[0] * r, C[1] + dirxy[1] * r, z))
+                UV.append((0.1 + 0.8 * (i % 4) / 4, t))
+    n = na + 1
+    def vid(side, i, j):
+        return side * n * rows + i * rows + j
+    for i in range(na):
+        for j in range(ne):
+            Fc.append((vid(0, i, j), vid(0, i, j + 1), vid(0, i + 1, j + 1), vid(0, i + 1, j)))
+            Fc.append((vid(1, i, j), vid(1, i + 1, j), vid(1, i + 1, j + 1), vid(1, i, j + 1)))
+        Fc.append((vid(0, i, ne), vid(1, i, ne), vid(1, i + 1, ne), vid(0, i + 1, ne)))
+    for j in range(ne):
+        Fc.append((vid(0, 0, j), vid(1, 0, j), vid(1, 0, j + 1), vid(0, 0, j + 1)))
+        Fc.append((vid(0, na, j), vid(0, na, j + 1), vid(1, na, j + 1), vid(1, na, j)))
+    ob = new_obj("curtain", np.array(V), Fc)
+    bm = bmesh.new(); bm.from_mesh(ob.data)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(ob.data); bm.free()
+    r = UV_HAIR
+    uv = ob.data.uv_layers.new(name="UVMap")
+    for li, l in enumerate(ob.data.loops):
+        uu, vv = UV[l.vertex_index]
+        uv.data[li].uv = (r[0] + (r[2] - r[0]) * uu, r[1] + (r[3] - r[1]) * vv)
+    return ob
+
+
 def ponytail():
     """Pferdeschwanz: haengt an pony_1/pony_2, Schwung kommt zur Laufzeit dazu."""
     R = PONY_ROOT
@@ -305,25 +350,25 @@ def make_hair(style):
     if style == "buzz":
         return []
     if style == "crop":
-        parts = [hair_cap(0.0062, seed=4), hair_locks("crop", 34, 0.045, 0.012, 11, el=(32, 88))]
+        parts = [hair_cap(0.0095, seed=4, top=0.006), hair_locks("crop", 13, 0.040, 0.024, 11, el=(36, 86), flat=0.62)]
     elif style == "spike":
-        parts = [hair_cap(0.0055, seed=5), hair_locks("spike", 36, 0.040, 0.0115, 12, el=(38, 88))]
+        parts = [hair_cap(0.0085, seed=5, top=0.006), hair_locks("spike", 16, 0.042, 0.021, 12, el=(42, 88), flat=0.8)]
     elif style == "quiff":
-        parts = [hair_cap(0.0060, line_shift=-0.002, seed=6), hair_locks("quiff", 40, 0.062, 0.0125, 13, el=(30, 88))]
+        parts = [hair_cap(0.0090, line_shift=-0.002, seed=6, top=0.006), hair_locks("quiff", 15, 0.060, 0.026, 13, el=(38, 88), flat=0.62)]
     elif style == "side":
-        parts = [hair_cap(0.0075, seed=7), hair_locks("side", 34, 0.070, 0.0135, 14, el=(30, 88), az=(-120, 110))]
+        parts = [hair_cap(0.0105, seed=7, top=0.008), hair_locks("side", 13, 0.070, 0.027, 14, el=(38, 88), az=(-120, 110), flat=0.55)]
     elif style == "messy":
-        parts = [hair_cap(0.0085, line_shift=-0.004, seed=8), hair_locks("messy", 46, 0.070, 0.0135, 15, el=(18, 86))]
+        parts = [hair_cap(0.0115, line_shift=-0.004, seed=8, top=0.008), hair_locks("messy", 18, 0.058, 0.027, 15, el=(26, 86), flat=0.66)]
     elif style == "ponytail":
-        parts = [hair_cap(0.0058, seed=9), hair_locks("back", 26, 0.075, 0.0125, 16, el=(26, 88), az=(-125, 125)), ponytail()]
+        parts = [hair_cap(0.0090, seed=9), ponytail()]
     elif style == "bun":
-        parts = [hair_cap(0.0058, seed=10), hair_locks("back", 24, 0.075, 0.0125, 17, el=(26, 88), az=(-125, 125)), bun()]
+        parts = [hair_cap(0.0090, seed=10), bun()]
     elif style == "bob":
-        parts = [hair_cap(0.0085, line_shift=-0.003, seed=11), hair_locks("long", 40, 0.150, 0.021, 18, el=(8, 74), az=(-158, 158), flat=0.34)]
+        parts = [hair_cap(0.0125, line_shift=-0.003, seed=11, top=0.008), hair_curtain(0.135, 0.013, 18)]
     elif style == "long":
-        parts = [hair_cap(0.0080, line_shift=-0.003, seed=12), hair_locks("long", 40, 0.235, 0.024, 19, el=(6, 72), az=(-164, 164), flat=0.30)]
+        parts = [hair_cap(0.0115, line_shift=-0.003, seed=12, top=0.008), hair_curtain(0.235, 0.012, 19)]
     elif style == "braid":
-        parts = [hair_cap(0.0058, seed=13), hair_locks("back", 24, 0.075, 0.0125, 20, el=(26, 88), az=(-125, 125)), braid()]
+        parts = [hair_cap(0.0090, seed=13), braid()]
     out = []
     for p in parts:
         if "mat" not in p:

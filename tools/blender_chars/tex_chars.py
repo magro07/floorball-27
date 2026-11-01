@@ -137,6 +137,10 @@ def kit_textures(n=1024):
     ch = z - (1.27 - 0.62 * np.abs(s))
     d3 = ((ch > -0.05) & (ch < 0.035)) * 1.0
     d3 = np.maximum(d3, sm(0.214, 0.222, np.abs(s)))
+    # An der Schulternaht treffen Vorder- und Rueckenteil: Muster enden davor, sonst zackt die Kante
+    top = 1 - sm(1.405, 1.425, z)
+    d1 = d1 * top
+    d3 = d3 * top
     for k, d in enumerate((d0, d1, d2, d3)):
         Z[..., k] = np.where(tor, d, Z[..., k])
     # Aermel

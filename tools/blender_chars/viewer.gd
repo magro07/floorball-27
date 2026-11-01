@@ -15,6 +15,7 @@ var dist := 3.6
 var height := 1.0
 var look_y := 0.95
 var keeper := false
+var many := PackedInt32Array()
 
 func _init():
 	for a in OS.get_cmdline_user_args():
@@ -25,6 +26,7 @@ func _init():
 			"out": out = kv[1]
 			"team": team_i = int(kv[1])
 			"i": player_i = int(kv[1])
+			"is": many = PackedInt32Array(Array(kv[1].split_floats(",")))
 			"clip": clips = kv[1].split(",")
 			"t": times = Array(kv[1].split_floats(","))
 			"cam": cams = kv[1].split(",")
@@ -74,39 +76,48 @@ func _run() -> void:
 	pm.material = fm
 	fl.mesh = pm
 	root3.add_child(fl)
-	var p := SimPlayer.new()
-	var plist: Array = team.players
-	var pd: Dictionary = plist[player_i]
-	p.name_ = pd.name
-	p.number = pd.num
-	p.role = player_i as SimPlayer.Role
-	var v := PlayerVisual.new()
-	root3.add_child(v)
-	v.setup(p, team, false)
-	v.position = Vector3.ZERO
+	if many.is_empty():
+		many = PackedInt32Array([player_i])
+	var figs: Array[PlayerVisual] = []
+	for k in many:
+		var p := SimPlayer.new()
+		var plist: Array = team.players
+		var pd: Dictionary = plist[k % plist.size()]
+		p.name_ = pd.name
+		p.number = pd.num
+		p.role = (k % 6) as SimPlayer.Role
+		var w := PlayerVisual.new()
+		root3.add_child(w)
+		w.setup(p, team, false)
+		w.position = Vector3.ZERO
+		w.visible = false
+		figs.append(w)
 	var cam := Camera3D.new()
 	cam.fov = 26
 	root3.add_child(cam)
 	var images := []
 	await process_frame
-	for c: String in clips:
-		for t: float in times:
-			v.viewer_pose(c, t)
-			for cm: String in cams:
-				var d := Vector3(0, 0.05, 1)
-				match cm:
-					"quarter": d = Vector3(0.75, 0.08, 0.7)
-					"quarter2": d = Vector3(-0.75, 0.08, 0.7)
-					"side": d = Vector3(1, 0.05, 0)
-					"side2": d = Vector3(-1, 0.05, 0)
-					"back": d = Vector3(0, 0.08, -1)
-					"top": d = Vector3(0.3, 1.0, 0.4)
-				d = d.normalized()
-				var tgt := Vector3(0, look_y, 0)
-				cam.look_at_from_position(tgt + d * dist, tgt, Vector3.UP if absf(d.y) < 0.95 else Vector3.FORWARD)
-				for _i in 4:
-					await RenderingServer.frame_post_draw
-				images.append(vp.get_texture().get_image())
+	for v in figs:
+		v.visible = true
+		for c: String in clips:
+			for t: float in times:
+				v.viewer_pose(c, t)
+				for cm: String in cams:
+					var d := Vector3(0, 0.05, 1)
+					match cm:
+						"quarter": d = Vector3(0.75, 0.08, 0.7)
+						"quarter2": d = Vector3(-0.75, 0.08, 0.7)
+						"side": d = Vector3(1, 0.05, 0)
+						"side2": d = Vector3(-1, 0.05, 0)
+						"back": d = Vector3(0, 0.08, -1)
+						"top": d = Vector3(0.3, 1.0, 0.4)
+					d = d.normalized()
+					var tgt := Vector3(0, look_y, 0)
+					cam.look_at_from_position(tgt + d * dist, tgt, Vector3.UP if absf(d.y) < 0.95 else Vector3.FORWARD)
+					for _i in 4:
+						await RenderingServer.frame_post_draw
+					images.append(vp.get_texture().get_image())
+		v.visible = false
 	var n := images.size()
 	var cc := mini(cols, n)
 	var rows := ceili(float(n) / cc)
