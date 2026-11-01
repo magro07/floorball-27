@@ -9,8 +9,8 @@ const TV_FOV := 42.0
 const TV_Y := 5.5
 const TV_Z := 13.42
 const TV_NEAR := 0.3
-const SAFE_X := 0.84      ## Sicherer Bildbereich für den Ball, Anteil der halben Bildbreite.
-const SAFE_Y := 0.80
+const SAFE_X := 0.78      ## Sicherer Bildbereich für den Ball, Anteil der halben Bildbreite.
+const SAFE_Y := 0.72
 
 ## Kritisch gedämpfte Feder, exakt gelöst und damit unabhängig von der Bildrate.
 class Spring:
@@ -160,7 +160,7 @@ func _chance() -> float:
 func _rig_tv(f: Vector3) -> void:
 	var c := chance_s.x.x
 	want_eye = Vector3(0, TV_Y, TV_Z)
-	want_look = Vector3(clampf(f.x * 0.92, -15.5, 15.5), 0.2, f.z * 0.42 - 1.0)
+	want_look = Vector3(clampf(f.x * 0.92, -15.5, 15.5), 0.2, f.z * (0.8 if f.z > 0.0 else 0.35) - 1.0)
 	want_fov = lerpf(TV_FOV, TV_FOV * 0.8, c)
 	want_near = TV_NEAR
 	tau_eye = 0.75
@@ -170,7 +170,7 @@ func _rig_tv(f: Vector3) -> void:
 func _rig_low(f: Vector3) -> void:
 	var c := chance_s.x.x
 	want_eye = Vector3(clampf(f.x * 0.85, -15.5, 15.5), 3.5, 12.9 + minf(f.z, 0.0) * 0.1)
-	want_look = Vector3(clampf(f.x, -18.0, 18.0), 0.45, f.z * 0.78 - 0.3)
+	want_look = Vector3(clampf(f.x, -18.0, 18.0), 0.45, f.z * (0.9 if f.z > 0.0 else 0.7) - 0.3)
 	want_fov = lerpf(52.0, 44.0, c)
 	want_near = 0.3
 	tau_eye = 0.6
@@ -183,7 +183,7 @@ func _rig_end(f: Vector3, dt: float) -> void:
 	var want := 0.0 if d > 0.0 else PI
 	var err := wrapf(want - orbit, -PI, PI)
 	# Winkel-Feder: Eine halbe Drehung dauert rund drei Sekunden und führt seitlich um das Spiel.
-	var w := 2.0 / 1.15
+	var w := 2.0 / 1.5
 	var j := (orbit_v - err * w) * dt
 	var ex := exp(-w * dt)
 	var e2 := (-err + j) * ex
@@ -231,7 +231,7 @@ func _rig_penalty(_dt: float) -> void:
 
 func _apply(dt: float) -> void:
 	# Je näher der Ball dem Bildrand kommt, desto straffer zieht die Führung nach.
-	var rush := clampf((_ball_edge() - 0.5) / 0.32, 0.0, 1.0)
+	var rush := smoothstep(0.45, 0.85, _ball_edge())
 	var e := eye_s.step(want_eye, lerpf(tau_eye, tau_eye * 0.45, rush), dt)
 	var l := look_s.step(want_look, lerpf(tau_look, 0.1, rush), dt)
 	var f := zoom_s.step(Vector3(want_fov + rush * 3.0, 0, 0), 0.7, dt).x
@@ -243,7 +243,7 @@ func _apply(dt: float) -> void:
 	fov = f
 	position = e + j + drift
 	look_at(l, Vector3.UP)
-	_keep_ball(l)
+	_keep_ball(l, dt)
 
 func _half_extents() -> Vector2:
 	var hv := tan(deg_to_rad(fov) * 0.5)
@@ -262,17 +262,19 @@ func _ball_edge() -> float:
 	var s := _ball_screen()
 	return maxf(absf(s.x), absf(s.y))
 
-## Harte Grenze: Der Ball verlässt nie den sicheren Bildbereich. Stetig, weil der Ball stetig fliegt.
-func _keep_ball(l: Vector3) -> void:
+## Weiche Grenze: Zieht den Ball in den sicheren Bereich zurück, ohne dass der Schwenk einen Ruck bekommt.
+func _keep_ball(l: Vector3, dt: float) -> void:
+	var r := global_transform.affine_inverse() * sim.ball.pos
+	if r.z > -1.0:
+		return
 	var s := _ball_screen()
 	var ox := signf(s.x) * maxf(0.0, absf(s.x) - SAFE_X)
 	var oy := signf(s.y) * maxf(0.0, absf(s.y) - SAFE_Y)
 	if ox == 0.0 and oy == 0.0:
 		return
-	var r := global_transform.affine_inverse() * sim.ball.pos
 	var h := _half_extents()
-	var d := -r.z
-	var shift := global_transform.basis.x * ox * h.x * d + global_transform.basis.y * oy * h.y * d
+	var k := 1.0 - exp(-dt * 26.0) if dt > 0.0 else 1.0
+	var shift := global_transform.basis.x * ox * h.x * -r.z * k + global_transform.basis.y * oy * h.y * -r.z * k
 	look_s.x += shift
 	look_at(l + shift, Vector3.UP)
 

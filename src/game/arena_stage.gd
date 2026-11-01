@@ -423,6 +423,8 @@ func apply_quality(q: int) -> void:
 	RenderingServer.directional_soft_shadow_filter_set_quality(c.soft)
 	RenderingServer.positional_soft_shadow_filter_set_quality(c.soft)
 	key_light.shadow_blur = 1.0 if quality == 0 else 2.6
+	# Hallenlicht wirft kaum Schatten: Stufe 0 spart sie ganz, die Kontaktschatten bleiben.
+	key_light.shadow_enabled = quality > 0
 	probe.visible = c.probe
 	if crowd_mm != null:
 		crowd_mm.visible_instance_count = int(crowd_full * c.crowd)
@@ -442,5 +444,5 @@ func _fit_render_scale() -> void:
 	var vp := get_viewport()
 	var h := maxf(float(vp.size.y), 1.0)
 	var s := clampf(float(QUALITY[quality].height) / h, 0.33, 1.0)
-	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if s < 0.999 else Viewport.SCALING_3D_MODE_BILINEAR
+	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if s < 0.999 and quality > 0 else Viewport.SCALING_3D_MODE_BILINEAR
 	vp.scaling_3d_scale = s
