@@ -15,7 +15,7 @@ const ACTION_FALLBACK := {
 	"wrist": "shot", "sweep": "shot", "backhand": "shot", "one_timer": "shot", "shot_fake": "shot",
 	"zorro_lift": "pass", "zorro_carry": "dribble", "zorro_shot": "shot", "tunnel": "pass", "spin": "dribble",
 	"drag": "pass", "bauer": "pass", "pass_bh": "pass", "g_slide": "save", "g_post": "save", "g_roll": "g_throw",
-	"g_getup": "", "receive": "", "slide_block": "block", "fall": "stumble", "hop_out": "",
+	"g_getup": "", "g_kick": "", "receive": "", "slide_block": "block", "fall": "stumble", "hop_out": "",
 }
 const SHOTS := ["wrist", "sweep", "slap", "backhand", "one_timer", "zorro_shot", "bauer"]
 const MOVES := ["shot_fake", "zorro_lift", "zorro_shot", "tunnel", "spin", "drag", "bauer"]
@@ -51,7 +51,7 @@ var human_control := false
 ## Schüsse: wrist, sweep, slap, one_timer, backhand, zorro_shot, bauer
 ## Moves: shot_fake, zorro_lift, zorro_carry, zorro_shot, tunnel, spin, drag, bauer
 ## Sonst: "", pass, pass_bh, tackle, block, slide_block, stumble, fall, receive, celebrate, faceoff, hop_out
-## Torwart: save, g_slide, g_post, g_throw, g_roll, g_getup
+## Torwart: save, g_slide, g_post, g_throw, g_roll, g_getup, g_kick
 var action := ""
 var action_t := 0.0
 var action_len := 0.0
@@ -127,6 +127,9 @@ var keeper_read := 0.0  ## Lesefehler in Metern
 var keeper_t0 := 0.0  ## Reaktionsbeginn
 var keeper_commit := Vector2.ZERO  ## Täuschung geglaubt: Rutscht in diese Richtung
 var keeper_commit_t := 0.0
+var keeper_contact := 0.0  ## Spielzeit, zu der der Schuss erwartet wird: Danach richtet sich der Clip
+var keeper_down := ""  ## Seite L oder R, wenn er nach der Parade vom Boden aufstehen muss
+var keeper_low_catch := false  ## Ball vom Boden aufgenommen
 var keeper_seal := 0.0  ## Pfosten zustellen: Seite (+1/-1), 0 = nicht
 var keeper_seal_at := 0.0  ## Reaktionszeit bis zum Abdichten
 var pulled := false

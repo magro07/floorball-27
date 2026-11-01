@@ -4,6 +4,7 @@ extends RefCounted
 ## Eine Parade ist kein Würfel: Sie gelingt, wenn Körper oder Arm den Ball rechtzeitig erreichen.
 
 const HOLD_MAX := 3.0  ## Regel 5.7.16
+const BODY_WIDTH := 0.2  ## Ball in dieser Breite trifft den Rumpf
 
 var sim: MatchSim
 
@@ -28,6 +29,8 @@ func tick(dt: float) -> void:
 
 func _stance(k: SimPlayer, t: int, dt: float) -> void:
 	var side: int = -sim.attack_side(t)
+	if k.action == "" and k.keeper_down != "":
+		k.start_action("g_getup", 0.62)
 	var gx := side * Rink.GOAL_X
 	var ball := sim.ball
 	var b := Vector2(ball.pos.x, ball.pos.z)
@@ -75,11 +78,24 @@ func _stance(k: SimPlayer, t: int, dt: float) -> void:
 	k.cmd_face = b - k.pos
 	k.look_at = b
 
+## Clip nach Höhe und Abstand am erwarteten Treffpunkt. Auf den Körper geht er nicht zur Seite.
 func _begin_dive(k: SimPlayer, inc: Vector3, side: int) -> void:
-	var low := inc.z < 0.45
-	var left := (inc.y - k.pos.y) * side > 0.0
-	k.keeper_dive = "g_save_%s_%s" % ["low" if low else "high", "L" if left else "R"]
-	k.start_action("save", 0.6)
+	var lat := inc.y + k.keeper_read - k.pos.y
+	var s := "L" if lat * side > 0.0 else "R"
+	if absf(lat) < BODY_WIDTH and inc.z < 1.0:
+		k.keeper_dive = "g_save_body"
+		k.keeper_down = ""
+	elif inc.z < 0.3:
+		k.keeper_dive = "g_save_low_" + s
+		k.keeper_down = s
+	elif inc.z < 0.8:
+		k.keeper_dive = "g_save_mid_" + s
+		k.keeper_down = s
+	else:
+		k.keeper_dive = "g_save_high_" + s
+		k.keeper_down = ""
+	k.keeper_contact = sim.time + inc.x
+	k.start_action("save", maxf(0.6, inc.x + 0.4))
 
 ## Bauer: Der Torwart erkennt den Lauf um den Pfosten und stellt ihn zu. Dauert je nach Können.
 func on_bauer(p: SimPlayer, post: Vector2) -> void:
@@ -131,7 +147,9 @@ func human_dive(k: SimPlayer, lateral: float) -> void:
 	k.keeper_commit_t = 0.3
 	k.keeper_track = true
 	k.keeper_t0 = sim.time - 0.05
-	k.keeper_dive = "g_save_low_%s" % ("L" if lateral * -sim.attack_side(k.team) > 0.0 else "R")
+	k.keeper_down = "L" if lateral * -sim.attack_side(k.team) > 0.0 else "R"
+	k.keeper_dive = "g_save_low_%s" % k.keeper_down
+	k.keeper_contact = sim.time + 0.27
 	k.start_action("save", 0.55)
 
 ## Schuss abgefeuert: Reaktionszeit und Lesefehler stehen fest.
@@ -282,6 +300,7 @@ func _kick_clear(k: SimPlayer, side: int) -> void:
 	b.was_pass = false
 	b.touched_by = "foot"
 	b.no_pick_until = sim.time + 0.2
+	k.start_action("g_kick", 0.5)
 
 ## Pflückt dem Angreifer den Ball vom Stock, wenn er ihn zu nah an den Torwart führt.
 func smother(o: SimPlayer, dt: float) -> bool:
@@ -299,6 +318,7 @@ func smother(o: SimPlayer, dt: float) -> bool:
 
 func catch_ball(k: SimPlayer) -> void:
 	var b := sim.ball
+	k.keeper_low_catch = b.pos.y < 0.35
 	b.owner = k
 	b.last_touch = k
 	b.shot_by = null

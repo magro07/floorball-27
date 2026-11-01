@@ -205,6 +205,8 @@ func _bind_rig(kind: String) -> void:
 	if _skel.find_bone("pony_1") >= 0:
 		_pony_bones = PackedInt32Array([_skel.find_bone("pony_1"), _skel.find_bone("pony_2")])
 	_spine_bones = PackedInt32Array([_skel.find_bone("spine"), _skel.find_bone("chest"), _skel.find_bone("neck"), _skel.find_bone("head")])
+	_hand_l = _skel.find_bone("hand_L")
+	_hand_r = _skel.find_bone("hand_R")
 
 static func _build_rig(skel: Skeleton3D, player: AnimationPlayer) -> Dictionary:
 	var n := skel.get_bone_count()
@@ -264,7 +266,13 @@ const ACTION_CLIP := {"shot": "wrist", "wrist": "wrist", "snap": "sweep", "sweep
 	"bauer": "bauer", "zorro_lift": "zorro_lift", "zorro_carry": "zorro_carry", "zorro_shot": "zorro_shot",
 	"pass": "pass", "pass_bh": "pass_bh", "receive": "receive", "tackle": "tackle", "block": "block",
 	"slide_block": "block", "stumble": "hit_stumble", "fall": "fall", "faceoff": "faceoff"}
-const KEEPER_CLIP := {"g_throw": "g_throw", "g_roll": "g_roll", "g_getup": "g_getup", "g_post": "g_post"}
+const KEEPER_CLIP := {"g_throw": "g_throw", "g_roll": "g_roll", "g_post": "g_post", "g_kick": "g_kick"}
+## Bis zu diesem Zeitpunkt des Clips hat der Torwart den Ball erreicht.
+const KEEPER_HIT := 0.27
+const KEEPER_LOOPS := ["g_idle", "g_relax", "g_shuffle", "g_shuffle_L", "g_shuffle_R", "g_hold"]
+const RELAX_FAR := 15.0  ## Ball weiter weg: Der Torwart nimmt sich zurück
+const RELAX_NEAR := 12.5
+const REACH_R := 1.7  ## Ab dieser Entfernung greift die Hand zum Ball
 ## Direkt gesetzte Namen (Einlauf, Wiederholung) auf die Clips von Torwart und Schiedsrichter abbilden.
 const KEEPER_ALIAS := {"idle": "g_idle", "walk": "g_run", "jog": "g_run", "run": "g_run", "sprint": "g_run",
 	"dribble": "g_run", "celebrate": "g_celebrate"}
@@ -326,6 +334,11 @@ var _want_rate := 1.0
 var _mode := 0  ## 0 Feldspieler, 1 Torwart, 2 Schiedsrichter
 var _jubel := ""  ## Eigener Jubel der Figur
 var _look := 0.0  ## Oberkörperdrehung zum Ball in Radiant
+var _keeper_far := false  ## Ball weit weg, Torwart entspannt
+var _reach_w := 0.0  ## Gewicht der Hand zum Ball
+var keeper_ball := Vector3.INF  ## Dargestellter Ball, für den Griff des Torwarts
+var _hand_l := -1
+var _hand_r := -1
 var _pony_on := false
 var _pony_bones := PackedInt32Array()
 var _pony := 0.0  ## Feder des Pferdeschwanzes: Auslenkung nach hinten
@@ -338,7 +351,9 @@ func desired_anim(has_ball: bool) -> Array:
 	if p.is_keeper():
 		match p.action:
 			"save":
-				return [p.keeper_dive, 1.0]
+				return [p.keeper_dive, _save_rate(p)]
+			"g_getup":
+				return ["g_getup_" + p.keeper_down, 1.0]
 			"celebrate":
 				return ["g_celebrate", 1.0]
 			"g_slide":
@@ -346,10 +361,14 @@ func desired_anim(has_ball: bool) -> Array:
 		if KEEPER_CLIP.has(p.action) and _has_clip(KEEPER_CLIP[p.action]):
 			return [KEEPER_CLIP[p.action], 1.0]
 		if has_ball:
-			return ["g_catch", 1.0]
-		if v > 0.4:
-			return ["g_shuffle", clampf(v / 2.0, 0.6, 1.4)]
-		return ["g_idle", 1.0]
+			if p.keeper_hold > 0.8:
+				return ["g_hold", 1.0]
+			return ["g_catch_low" if p.keeper_low_catch else "g_catch", 1.0]
+		if v > (0.3 if cur_anim.begins_with("g_shuffle") else 0.6):
+			return [_keeper_shuffle(p), clampf(v / 1.6, 0.6, 1.5)]
+		var far := p.look_at.distance_to(p.pos)
+		_keeper_far = far > (RELAX_NEAR if _keeper_far else RELAX_FAR)
+		return ["g_relax" if _keeper_far else "g_idle", 1.0]
 	if p.action == "celebrate":
 		return ["celebrate", 1.0]
 	if p.action == "" and bool(_opt(p, "ot_armed", false)):
@@ -368,6 +387,21 @@ func desired_anim(has_ball: bool) -> Array:
 	if has_ball:
 		return [_loco_name(BALL, v), 1.0]
 	return [_loco_name(FREE, v), 1.0]
+
+## Seitwärts führt das äußere Bein, vor und zurück bleibt es beim Knierutschen.
+func _keeper_shuffle(p: SimPlayer) -> String:
+	var f := Vector2(sin(_yaw), cos(_yaw))
+	var w := Vector2(p.vel.x, p.vel.y)
+	var lateral := w.dot(Vector2(f.y, -f.x))
+	if absf(lateral) < w.length() * 0.6:
+		return "g_shuffle"
+	return "g_shuffle_L" if lateral > 0.0 else "g_shuffle_R"
+
+## Die Parade trifft, wenn der Ball ankommt: kurzer Schuss schneller, weiter Schuss ruhiger.
+func _save_rate(p: SimPlayer) -> float:
+	if cur_anim == p.keeper_dive or p.action_len <= 0.4:
+		return _act_rate
+	return clampf(KEEPER_HIT / maxf(p.action_len - 0.4, 0.05), 0.6, 2.2)
 
 func _loco_name(names: Array, v: float) -> String:
 	for i in range(SPEEDS.size() - 1, -1, -1):
@@ -416,6 +450,7 @@ func play(name_: String, speed: float) -> void:
 	if not _clips.has(name_):
 		return
 	var c: Clip = _clips[name_]
+	var calm: bool = _mode == 1 and KEEPER_LOOPS.has(name_) and KEEPER_LOOPS.has(cur_anim)
 	cur_anim = name_
 	_transient = false
 	_act = c
@@ -424,7 +459,7 @@ func play(name_: String, speed: float) -> void:
 	if speed > RATE_MAX and HITS.has(name_):
 		_act_rate = RATE_MAX
 		_act_t = maxf(float(HITS[name_]) * (1.0 - RATE_MAX / speed), 0.0)
-	_start_fade(0.09)
+	_start_fade(0.24 if calm else 0.06 if name_.begins_with("g_save") else 0.09)
 
 func _clip_speed(name_: String) -> float:
 	match name_:
@@ -491,7 +526,7 @@ func _measure(dt: float) -> void:
 	rotation.y = _yaw
 	var want := Vector2(clampf(_acc_local.y * 0.016, -0.2, 0.24), clampf(-_acc_local.x * 0.018, -0.24, 0.24))
 	if _mode == 1:
-		want = Vector2.ZERO
+		want = Vector2(0.0, want.y * 0.4)  # Kniet: Kippt nur in der Seitbewegung
 	_lean = _lean.lerp(want, 1.0 - exp(-12.0 * dt))
 	if model != null:
 		model.rotation = Vector3(_lean.x, 0, _lean.y)
@@ -665,7 +700,7 @@ func _loco_ref(speed: float, dt: float) -> void:
 func _apply() -> void:
 	# Oberkörper zum Ball, verteilt auf Wirbelsäule, Brust, Hals und Kopf
 	var look := 0.0
-	if sim_player != null and _mode == 0:
+	if sim_player != null and _mode <= 1:
 		var t: Vector2 = _opt(sim_player, "look_at", Vector2.ZERO)
 		if t != Vector2.ZERO:
 			var d := t - Vector2(position.x, position.z)
@@ -688,6 +723,64 @@ func _apply() -> void:
 
 	if _pony_on and _pony_bones.size() == 2:
 		_pony_step()
+	if _mode == 1:
+		_keeper_reach()
+
+## Der Clip gibt die Richtung, die letzte Strecke zum Ball geht die nähere Hand selbst.
+func _keeper_reach() -> void:
+	var dt := get_process_delta_time()
+	var saving: bool = sim_player != null and sim_player.action == "save" and keeper_ball != Vector3.INF
+	var dist := keeper_ball.distance_to(global_position + Vector3.UP * 0.7) if saving else 99.0
+	_reach_w = move_toward(_reach_w, 1.0 if dist < REACH_R else 0.0, dt * (9.0 if dist < REACH_R else 3.5))
+	if _reach_w <= 0.01 or keeper_ball == Vector3.INF or _hand_l < 0 or _hand_r < 0:
+		return
+	var inv := _skel.global_transform.affine_inverse()
+	var to := inv * keeper_ball
+	var l := _skel.get_bone_global_pose(_hand_l).origin
+	var r := _skel.get_bone_global_pose(_hand_r).origin
+	_arm_ik("L" if l.distance_to(to) < r.distance_to(to) else "R", to, _reach_w)
+
+## Zweigelenk-Lösung im Skelettraum. Der Ellbogen bleibt auf der Seite, die der Clip vorgibt.
+func _arm_ik(tag: String, to: Vector3, w: float) -> void:
+	var up := _skel.find_bone("upper_arm_" + tag)
+	var fo := _skel.find_bone("forearm_" + tag)
+	var ha := _skel.find_bone("hand_" + tag)
+	if up < 0 or fo < 0 or ha < 0:
+		return
+	var gu := _skel.get_bone_global_pose(up)
+	var gf := _skel.get_bone_global_pose(fo)
+	var s := gu.origin
+	var e := gf.origin
+	var h := _skel.get_bone_global_pose(ha).origin
+	var a := s.distance_to(e)
+	var b := e.distance_to(h)
+	var dir := (to - s).normalized()
+	var d := clampf(s.distance_to(to), absf(a - b) + 0.02, a + b - 0.01)
+	var along := (a * a - b * b + d * d) / (2.0 * d)
+	var height := sqrt(maxf(a * a - along * along, 0.0))
+	var pole := e - s - dir * (e - s).dot(dir)
+	pole = pole.normalized() if pole.length() > 0.001 else Vector3.UP
+	var e2 := s + dir * along + pole * height
+	var hand2 := s + dir * d
+	var q1 := Quaternion((e - s).normalized(), (e2 - s).normalized())
+	var bu2 := Basis(q1) * gu.basis.orthonormalized()
+	var bf1 := Basis(q1) * gf.basis.orthonormalized()
+	var q2 := Quaternion((Basis(q1) * (h - e)).normalized(), (hand2 - e2).normalized())
+	var bf2 := Basis(q2) * bf1
+	var par := _skel.get_bone_parent(up)
+	var bp := _skel.get_bone_global_pose(par).basis.orthonormalized() if par >= 0 else Basis.IDENTITY
+	_skel.set_bone_pose_rotation(up, _out_rot[up].slerp((bp.inverse() * bu2).get_rotation_quaternion(), w))
+	_skel.set_bone_pose_rotation(fo, _out_rot[fo].slerp((bu2.inverse() * bf2).get_rotation_quaternion(), w))
+
+## Weltposition des gehaltenen Balls: Zwischen den Handschuhen, beim Abwurf in der Wurfhand.
+func glove_anchor(ball_pos: Vector3) -> Vector3:
+	if _skel == null or _hand_l < 0 or _hand_r < 0:
+		return ball_pos
+	var l := _skel.global_transform * _skel.get_bone_global_pose(_hand_l)
+	var r := _skel.global_transform * _skel.get_bone_global_pose(_hand_r)
+	if cur_anim == "g_throw" or cur_anim == "g_roll":
+		return r.origin + r.basis.y.normalized() * 0.1
+	return (l.origin + r.origin) * 0.5 + (l.basis.y + r.basis.y).normalized() * 0.09
 
 ## Pferdeschwanz: Federt nach hinten mit dem Tempo, wippt mit dem Schritt, schwingt in Kurven aus.
 func _pony_step() -> void:

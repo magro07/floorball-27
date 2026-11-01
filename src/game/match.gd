@@ -178,6 +178,10 @@ func _process(dt: float) -> void:
 		_sync_figures(dt)
 	if not replay.running:
 		ball.show_at(_ball_anchor(dt), dt, cam, sim.ball.spin)
+		for t in 2:
+			var ki := index_of(sim.keeper(t))
+			if ki >= 0 and visuals[ki].get("keeper_ball") != null:
+				visuals[ki].set("keeper_ball", ball.shown)
 	director.update(dt)
 	shadows.update(visuals)
 	refs.visible = not replay.running
@@ -233,10 +237,11 @@ func _ball_anchor(dt: float) -> Vector3:
 	var p := b.pos
 	var want := 0.0
 	var a := p
-	if o != null and not o.is_keeper():
+	if o != null:
 		var v := visuals[index_of(o)]
-		if v.has_method("blade_anchor"):
-			a = v.call("blade_anchor", p)
+		var fn := "glove_anchor" if o.is_keeper() else "blade_anchor"
+		if v.has_method(fn):
+			a = v.call(fn, p)
 			want = 1.0
 	blade_w = move_toward(blade_w, want, dt * 12.0)
 	return p.lerp(a, blade_w)
