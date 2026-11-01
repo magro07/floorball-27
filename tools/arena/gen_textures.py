@@ -47,7 +47,7 @@ def make_floor():
     S = 2
     W, H = FW * S, FH * S
     px = W / 48.0
-    im = Image.new("RGB", (W, H), (120, 141, 160))
+    im = Image.new("RGB", (W, H), (140, 160, 176))
     d = ImageDraw.Draw(im)
     X = lambda x: (x + 24) * px
     Z = lambda z: (z + 13.5) * px
@@ -73,13 +73,13 @@ def make_floor():
     def dot(x, z, r, col):
         d.ellipse((X(x - r), Z(z - r), X(x + r), Z(z + r)), fill=col)
 
-    GREEN, ORANGE, YELLOW, RED, DARK, LIGHT = (62, 150, 92), (214, 96, 44), (214, 190, 62), (190, 60, 58), (48, 58, 70), (112, 170, 216)
+    GREEN, ORANGE, YELLOW, RED, DARK, LIGHT = (62, 150, 92), (214, 96, 44), (214, 190, 62), (190, 60, 58), (72, 88, 104), (112, 170, 216)
     # Dunkleres Mittelfeld mit Volleyballfeld
-    rect(-10.5, -6.0, 10.5, 6.0, (54, 102, 150))
-    box(-9, -4.5, 9, 4.5, LIGHT, 0.06)
-    ln(0, -4.5, 0, 4.5, LIGHT, 0.06)
+    rect(-9.0, -5.0, 9.0, 4.0, (84, 124, 160))
+    box(-9, -5.0, 9, 4.0, LIGHT, 0.06)
+    ln(0, -5.0, 0, 4.0, LIGHT, 0.06)
     for sx in (-3, 3):
-        ln(sx, -4.5, sx, 4.5, LIGHT, 0.05)
+        ln(sx, -5.0, sx, 4.0, LIGHT, 0.05)
     # Drei Basketballfelder quer zur Halle
     for cx in (-15.0, 0.0, 15.0):
         box(cx - 6.8, -11.6, cx + 6.8, 11.6, GREEN, 0.06)
@@ -122,7 +122,7 @@ def make_floor():
     for i in range(3):
         arc(-9 + i * 9, -7.6, 3.2, 200, 340, YELLOW, 0.04)
         arc(-9 + i * 9, 7.6, 3.2, 20, 160, RED, 0.04)
-    arc(0, 0, 6.75, 0, 360, DARK, 0.05)
+    arc(0, 0, 6.75, 0, 360, DARK, 0.04)
     # Floorball-Markierung nach rink.gd: gestrichelte Mittellinie, Torraum, Torwartraum, Bully-Punkte
     W_ = (240, 242, 244)
     z = -10.0
@@ -147,7 +147,7 @@ def make_floor():
     # Bahnen des Belags, Abrieb in der Mitte, Schlieren vom Wischen
     y = (np.arange(FH, dtype=np.float32) + 0.5) / FH * 27
     seam = (np.abs((y / 2.0) % 1) < 0.003)[:, None] * 0.03
-    bright = 1 + 0.008 * lf + 0.006 * mf + 0.008 * hf - seam
+    bright = 1 + 0.014 * lf + 0.016 * mf + 0.03 * hf - seam
     rgb = rgb * bright[..., None]
     st_im = Image.new("L", (FW, FH), 0)
     ds = ImageDraw.Draw(st_im)

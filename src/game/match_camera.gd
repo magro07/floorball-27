@@ -5,12 +5,12 @@ extends Camera3D
 ## Einstellungen mit aim() und holt die Spielkamera mit snap() ohne Fahrt zurück.
 
 # Sendekamera wie im Stream: fest auf der Galerie an der Mittellinie, hinter den Bänken. Sie schwenkt nur.
-const TV_FOV := 42.0
+const TV_FOV := 44.0
 const TV_Y := 5.5
 const TV_Z := 13.42
 const TV_NEAR := 0.3
 const SAFE_X := 0.78      ## Sicherer Bildbereich für den Ball, Anteil der halben Bildbreite.
-const SAFE_Y := 0.72
+const SAFE_Y := 0.66
 
 ## Kritisch gedämpfte Feder, exakt gelöst und damit unabhängig von der Bildrate.
 class Spring:
@@ -160,7 +160,8 @@ func _chance() -> float:
 func _rig_tv(f: Vector3) -> void:
 	var c := chance_s.x.x
 	want_eye = Vector3(0, TV_Y, TV_Z)
-	want_look = Vector3(clampf(f.x * 0.92, -15.5, 15.5), 0.2, f.z * (0.8 if f.z > 0.0 else 0.35) - 1.0)
+	# Neigung bleibt ruhig wie im Stream; erst Spiel direkt vor der Bank zieht das Bild nach unten.
+	want_look = Vector3(clampf(f.x * 0.92, -15.5, 15.5), 0.2, -1.2 + maxf(f.z - 4.0, 0.0) * 0.9 + minf(f.z, 0.0) * 0.15)
 	want_fov = lerpf(TV_FOV, TV_FOV * 0.8, c)
 	want_near = TV_NEAR
 	tau_eye = 0.75
@@ -195,10 +196,12 @@ func _rig_end(f: Vector3, dt: float) -> void:
 	e.x = clampf(e.x, -23.2, 23.2)
 	e.z = clampf(e.z * 0.72, -12.0, 12.0)
 	want_eye = Vector3(e.x, 6.4 - c * 0.8, e.z)
-	want_look = f + fwd * 5.0
+	# Steht die Kamera an der Wand fast über dem Spiel, schaut sie auf das Spiel statt nach vorn.
+	var clear := Vector2(e.x - f.x, e.z - f.z).length()
+	want_look = f + fwd * 5.0 * clampf((clear - 4.0) / 5.0, 0.0, 1.0)
 	want_look.x = clampf(want_look.x, -19.0, 19.0)
 	want_look.y = 0.3
-	want_look.z *= 0.8
+	want_look.z *= lerpf(1.0, 0.8, clampf((clear - 4.0) / 5.0, 0.0, 1.0))
 	want_fov = lerpf(50.0, 44.0, c)
 	want_near = 0.6
 	tau_eye = 0.5
@@ -273,7 +276,7 @@ func _keep_ball(l: Vector3, dt: float) -> void:
 	if ox == 0.0 and oy == 0.0:
 		return
 	var h := _half_extents()
-	var k := 1.0 - exp(-dt * 26.0) if dt > 0.0 else 1.0
+	var k := 1.0 - exp(-dt * 42.0) if dt > 0.0 else 1.0
 	var shift := global_transform.basis.x * ox * h.x * -r.z * k + global_transform.basis.y * oy * h.y * -r.z * k
 	look_s.x += shift
 	look_at(l + shift, Vector3.UP)
