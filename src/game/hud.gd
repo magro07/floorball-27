@@ -94,7 +94,7 @@ func _process(dt: float) -> void:
 	bug.tick(dt)
 	third.tick(dt)
 	goal_bar.tick(dt)
-	hint.visible = goal_bar.left <= 0.0
+	hint.visible = goal_bar.left <= 0.0 and coach == null
 	if radar.visible:
 		radar.queue_redraw()
 	# Der alte Text-Balken über dem Spieler ist durch die Leiste im HudTag ersetzt.
