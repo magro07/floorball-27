@@ -273,7 +273,7 @@ func on_bounce(kind: String, strength: float) -> void:
 			Sfx.play_at("bande_hart" if hart else "bande_weich", b, db)
 		"post":
 			var db := linear_to_db(clampf(strength / 16.0, 0.12, 1.0))
-			Sfx.play_at("latte" if b.y > Rink.GOAL_H - 0.14 else "pfosten", b, db)
+			Sfx.play_at("latte" if sim.ball.wood_part == "bar" else "pfosten", b, db)
 			if strength > 6.0:
 				excite = maxf(excite, 0.6)
 				_halle("reakt_ooh", -6.0)

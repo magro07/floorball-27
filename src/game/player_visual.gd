@@ -24,7 +24,7 @@ static func _scene(keeper: bool) -> PackedScene:
 
 func setup(p: SimPlayer, team: Dictionary, kit_alt: bool) -> void:
 	sim_player = p
-	var woman := int(team.get("league", 0)) == 2448
+	var woman := int(team.get("league", 0)) == 2448 or bool(team.get("female", false))
 	var ps := _scene(p.is_keeper())
 	if ps == null:
 		var mi := MeshInstance3D.new()
@@ -40,22 +40,55 @@ func setup(p: SimPlayer, team: Dictionary, kit_alt: bool) -> void:
 		return
 	model = ps.instantiate()
 	add_child(model)
-	var look := PlayerKit.look_of(p.name_, woman, p.is_keeper())
+	var custom := _custom_look(p, team)
+	var look := PlayerKit.look_from(custom, p.name_, woman, p.is_keeper())
 	var last := _last_name(p, team)
-	var mats := {
-		"kit": PlayerKit.kit_material(team, kit_alt, p.is_keeper(), p.number, last),
-		"body": PlayerKit.body_material(look, team, kit_alt, p.is_keeper()),
-		"head": PlayerKit.head_material(look),
-	}
-	_dress(model, mats, look, woman)
+	_wear(look, team, kit_alt, p.number, last, woman, p.is_keeper())
 	_variant = PlayerKit.stable_hash(p.name_)
-	_pony_on = look.style in PONY_STYLES and not p.is_keeper()
 	_mode = 1 if p.is_keeper() else 0
-	if woman:
-		model.scale = Vector3.ONE * 0.95
 	anim = _find_anim(model)
 	if anim != null:
 		_bind_rig("goalie" if p.is_keeper() else "player")
+
+## Kleidung, Maße und Jubel aus dem Merkmals-Dictionary.
+func _wear(look: Dictionary, team: Dictionary, kit_alt: bool, number: int, last: String, woman: bool, keeper: bool, bare := false) -> void:
+	var mats := {
+		"kit": PlayerKit.kit_material(team, kit_alt, keeper, number, last),
+		"body": PlayerKit.body_material(look, team, kit_alt, keeper),
+		"head": PlayerKit.head_material(look),
+	}
+	if look.has("sock"):
+		PlayerKit.set_socks(mats.kit, look.sock)
+	if look.has("shaft"):
+		mats["stick"] = PlayerKit.stick_material(look, team, kit_alt)
+	_dress(model, mats, look, woman, bare)
+	_pony_on = look.style in PONY_STYLES and not keeper
+	var h: float = look.get("height", 1.0)
+	var w: float = 1.0 + float(look.get("build", 0.0)) * 0.1
+	model.scale = Vector3(h * w, h, h * w) * (0.95 if woman else 1.0)
+	_jubel = String(look.get("jubel", ""))
+
+## Eintrag look im Kader (eigene Figur); echte Spieler haben keinen.
+func _custom_look(p: SimPlayer, team: Dictionary) -> Dictionary:
+	for key in ["players", "bench", "spare_keepers"]:
+		for q in team.get(key, []):
+			if q is Dictionary and q.get("name", "") == p.name_:
+				return q.get("look", {})
+	return {}
+
+## Figur für die Vorschau im Editor, ohne Simulation.
+func setup_preview(custom: Dictionary, full_name: String, woman: bool, number: int, last: String, team: Dictionary, bare := false) -> void:
+	var ps := _scene(false)
+	if ps == null:
+		return
+	model = ps.instantiate()
+	add_child(model)
+	var look := PlayerKit.look_from(custom, full_name, woman, false)
+	_wear(look, team, false, number, last, woman, false, bare)
+	_variant = PlayerKit.stable_hash(full_name)
+	anim = _find_anim(model)
+	if anim != null:
+		_bind_rig("player")
 
 ## Schiedsrichter 0 oder 1: gleiche Figur ohne Schläger, steuert sich über play() mit den r_*-Clips.
 func setup_referee(i: int) -> void:
@@ -98,6 +131,8 @@ func _dress(root: Node, mats: Dictionary, look: Dictionary, woman: bool, bare :=
 			if src == null:
 				continue
 			var key := src.resource_name.to_lower().get_slice(".", 0)
+			if n == "schlaeger" and key == "body" and mats.has("stick"):
+				key = "stick"
 			if mats.has(key):
 				mi.set_surface_override_material(i, mats[key])
 		if n == "head":
@@ -289,6 +324,7 @@ var _variant := 0
 var _want_action := ""
 var _want_rate := 1.0
 var _mode := 0  ## 0 Feldspieler, 1 Torwart, 2 Schiedsrichter
+var _jubel := ""  ## Eigener Jubel der Figur
 var _look := 0.0  ## Oberkörperdrehung zum Ball in Radiant
 var _pony_on := false
 var _pony_bones := PackedInt32Array()
@@ -361,7 +397,7 @@ func play(name_: String, speed: float) -> void:
 	if anim == null or _skel == null:
 		return
 	if name_ == "celebrate" and _mode == 0:
-		name_ = ["celebrate", "celebrate2", "celebrate3", "celebrate4"][_variant % 4]
+		name_ = _jubel if _jubel != "" else ["celebrate", "celebrate2", "celebrate3", "celebrate4"][_variant % 4]
 	elif _mode == 1:
 		name_ = KEEPER_ALIAS.get(name_, name_)
 	elif _mode == 2:
@@ -646,6 +682,8 @@ func _apply() -> void:
 		var w := [0.15, 0.25, 0.25, 0.35]
 		for k in 4:
 			var b := _spine_bones[k]
+			if b < 0:
+				continue
 			_skel.set_bone_pose_rotation(b, _out_rot[b] * Quaternion(Vector3.UP, _look * w[k]))
 
 	if _pony_on and _pony_bones.size() == 2:

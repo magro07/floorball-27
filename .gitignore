@@ -5,3 +5,4 @@ __pycache__/
 tools/blender_chars/_build/
 tools/arena/_build/
 *.blend
+android/

@@ -159,7 +159,7 @@ func _next_card(left: Control) -> void:
 	r.add_child(UI.display("GEGEN", UI.SIZE_LEAD, UI.VOLT, HORIZONTAL_ALIGNMENT_CENTER))
 	r.add_child(_mini_side(away))
 	var go := PrimaryTile.new("SPIEL STARTEN", Vector2(0, 104), 58)
-	go.pressed.connect(func(): host.play_season_game(g))
+	go.pressed.connect(func(): host.prepare_season_game(g))
 	left.add_child(go)
 	first = go
 	var bt := UI.hbox(14)

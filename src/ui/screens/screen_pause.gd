@@ -37,7 +37,7 @@ func build() -> void:
 	sc.add_child(UI.display("%d : %d" % [s.score[0], s.score[1]], 110, UI.VOLT))
 	sc.add_child(UI.crest_rect(s.teams[1], 170))
 	bug.add_child(sc)
-	var t := maxf(s.clock, 0.0)
+	var t := s.game_clock()
 	var when := "Training" if s.free_play else "%d. Drittel · %02d:%02d" % [s.period, int(t) / 60, int(t) % 60]
 	bug.add_child(UI.label(when, UI.SIZE_LEAD, UI.CHALK, "SemiBold", HORIZONTAL_ALIGNMENT_CENTER))
 

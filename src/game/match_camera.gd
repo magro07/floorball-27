@@ -4,11 +4,6 @@ extends Camera3D
 ## kritisch gedämpfte Federn, darum gibt es weder Sprünge noch Ruckeln. Die Regie setzt eigene
 ## Einstellungen mit aim() und holt die Spielkamera mit snap() ohne Fahrt zurück.
 
-# Sendekamera wie im Stream: fest auf der Galerie an der Mittellinie, hinter den Bänken. Sie schwenkt nur.
-const TV_FOV := 44.0
-const TV_Y := 5.5
-const TV_Z := 13.42
-const TV_NEAR := 0.3
 const MAX_TURN := deg_to_rad(170.0)
 const MAX_TURN_ACC := deg_to_rad(1900.0)
 const SAFE_X := 0.78      ## Sicherer Bildbereich für den Ball, Anteil der halben Bildbreite.
@@ -45,10 +40,20 @@ var end_dir_t := 0.0
 var human_team := -1
 var shake := 0.0
 var sway_t := 0.0
-var want_eye := Vector3(0, TV_Y, TV_Z)
+# Sendekamera wie im Stream: fest an der Mittellinie gegenüber dem Spielgeschehen, Ort und Brennweite je Halle.
+var tv_y := 5.5
+var tv_z := 13.42
+var tv_fov := 44.0
+var tv_near := 0.3
+var tv_rail := 0.0  ## Halbe Länge der Kameraschiene; 0 = feste Kamera, sie schwenkt nur.
+var hall_hx := 24.0
+var hall_zn := 13.5
+var hall_zf := -13.5
+var hall_top := 9.5  ## Höchster Punkt, der überall im Raum frei ist.
+var want_eye := Vector3(0, 5.5, 13.42)
 var want_look := Vector3.ZERO
-var want_fov := TV_FOV
-var want_near := TV_NEAR
+var want_fov := 44.0
+var want_near := 0.3
 var tau_eye := 0.7
 var tau_look := 0.42
 var snapping := false
@@ -56,10 +61,23 @@ var last_dir := Vector3.FORWARD
 var turn_rate := 0.0
 var dof: CameraAttributesPractical
 
-func _init(s: MatchSim) -> void:
+func _init(s: MatchSim, hall: Dictionary) -> void:
 	sim = s
-	fov = TV_FOV
-	near = TV_NEAR
+	var c: Dictionary = hall.cam
+	tv_y = float(c.y)
+	tv_z = float(c.z)
+	tv_fov = float(c.fov)
+	tv_near = float(c.near)
+	tv_rail = float(c.rail)
+	hall_hx = float(hall.hx)
+	hall_zn = float(hall.zn)
+	hall_zf = float(hall.zf)
+	hall_top = float(hall.room.eave)
+	want_eye = Vector3(0, tv_y, tv_z)
+	want_fov = tv_fov
+	want_near = tv_near
+	fov = tv_fov
+	near = tv_near
 	far = 240.0
 	current = true
 	dof = CameraAttributesPractical.new()
@@ -69,7 +87,7 @@ func _init(s: MatchSim) -> void:
 	focus_s.reset(Vector3(0, 0.3, 0))
 	eye_s.reset(want_eye)
 	look_s.reset(Vector3.ZERO)
-	zoom_s.reset(Vector3(TV_FOV, 0, 0))
+	zoom_s.reset(Vector3(tv_fov, 0, 0))
 
 func kick(amount := 1.0) -> void:
 	shake = amount
@@ -163,18 +181,18 @@ func _chance() -> float:
 
 func _rig_tv(f: Vector3) -> void:
 	var c := chance_s.x.x
-	want_eye = Vector3(0, TV_Y, TV_Z)
+	want_eye = Vector3(clampf(f.x * 0.6, -tv_rail, tv_rail), tv_y, tv_z)
 	# Neigung bleibt ruhig wie im Stream; erst Spiel direkt vor der Bank zieht das Bild nach unten.
 	want_look = Vector3(clampf(f.x * 0.92, -15.5, 15.5), 0.2, -1.2 + maxf(f.z - 4.0, 0.0) * 0.9 + minf(f.z, 0.0) * 0.15)
-	want_fov = lerpf(TV_FOV, TV_FOV * 0.8, c)
-	want_near = TV_NEAR
+	want_fov = lerpf(tv_fov, tv_fov * 0.8, c)
+	want_near = tv_near
 	tau_eye = 0.75
 	tau_look = 0.42
 
 ## Nah und tiefer: Kamera über den Bänken, läuft mit dem Spiel an der Bande entlang.
 func _rig_low(f: Vector3) -> void:
 	var c := chance_s.x.x
-	want_eye = Vector3(clampf(f.x * 0.85, -15.5, 15.5), 3.5, 12.9 + minf(f.z, 0.0) * 0.1)
+	want_eye = Vector3(clampf(f.x * 0.85, -15.5, 15.5), 3.5, minf(12.9, hall_zn - 0.15) + minf(f.z, 0.0) * 0.1)
 	want_look = Vector3(clampf(f.x, -18.0, 18.0), 0.45, f.z * (0.9 if f.z > 0.0 else 0.7) - 0.3)
 	want_fov = lerpf(52.0, 44.0, c)
 	want_near = 0.3
@@ -197,9 +215,10 @@ func _rig_end(f: Vector3, dt: float) -> void:
 	var fwd := Vector3(cos(orbit), 0, sin(orbit))
 	var dist := 10.5 - c * 1.8
 	var e := f - fwd * dist
-	e.x = clampf(e.x, -23.2, 23.2)
-	e.z = clampf(e.z * 0.72, -12.0, 12.0)
-	want_eye = Vector3(e.x, 6.4 - c * 0.8, e.z)
+	var lim_x := minf(23.2, hall_hx - 0.8)
+	e.x = clampf(e.x, -lim_x, lim_x)
+	e.z = clampf(e.z * 0.72, -minf(12.0, -hall_zf - 0.8), minf(12.0, hall_zn - 0.8))
+	want_eye = Vector3(e.x, minf(6.4, hall_top - 0.8) - c * 0.8, e.z)
 	# Steht die Kamera an der Wand fast über dem Spiel, schaut sie auf das Spiel statt nach vorn.
 	var clear := Vector2(e.x - f.x, e.z - f.z).length()
 	want_look = f + fwd * 5.0 * clampf((clear - 4.0) / 5.0, 0.0, 1.0)

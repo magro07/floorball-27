@@ -44,6 +44,7 @@ func _ready() -> void:
 	_dev_tools()
 	sim = MatchSim.new(cfg)
 	stage = ArenaStage.new()
+	stage.hall_id = ArenaStage.pick_hall(cfg, sim.teams[0])
 	stage.home = sim.teams[0]
 	stage.away = sim.teams[1]
 	stage.kit_alt = _kit_clash()
@@ -55,7 +56,7 @@ func _ready() -> void:
 	refs = MatchRefs.new()
 	add_child(refs)
 	refs.setup(sim)
-	cam = MatchCamera.new(sim)
+	cam = MatchCamera.new(sim, stage.hall)
 	add_child(cam)
 	ball = BallVisual.new()
 	add_child(ball)
@@ -195,7 +196,7 @@ func _step_sim(dt: float) -> void:
 			replay.record()
 
 func _show_board() -> void:
-	var c := maxf(sim.clock, 0.0)
+	var c := sim.game_clock()
 	stage.board.show_state(sim.teams[0].abbr, sim.teams[1].abbr, sim.score[0], sim.score[1], "%02d:%02d" % [int(c) / 60, int(c) % 60], str(sim.period))
 
 func _sync_figures(dt: float) -> void:
@@ -208,6 +209,7 @@ func _sync_figures(dt: float) -> void:
 		var want := v.desired_anim(sim.ball.owner == p)
 		v.play(want[0], want[1])
 		v.advance(dt)
+	stage.sync_penalty(visuals)
 	for i in 2:
 		var on := i < humans.size() and humans[i].sel != null and humans[i].sel.active
 		marker[i].visible = on

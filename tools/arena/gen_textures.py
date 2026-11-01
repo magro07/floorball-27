@@ -3,11 +3,12 @@
 Aufruf: ~/.cache/brise-test/run.sh python3 tools/arena/gen_textures.py
 
 Schulsporthalle nach dem Vorbild der 1. FBL (docs/REFERENZ.md), alles frei erzeugt, keine Fotos.
-Bodenabbildung: Hallenboden 48 x 27 m, u = (x + 24) / 48, v = (z + 13,5) / 27.
 """
 import math, os
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont, ImageFilter
+import sys
+from PIL import Image, ImageColor, ImageDraw, ImageFont, ImageFilter
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 OUT = os.path.join(ROOT, "assets", "textures")
@@ -39,137 +40,251 @@ def save(a, name):
 
 
 # ------------------------------------------------------------------- Boden
-FW, FH = 4096, 2304     # 48 x 27 m
+# Kleine Kacheln für alle Hallen, dazu je Halle ein Linienbild (RGB Linienfarbe, Alpha Deckung).
+LINE_W = 3072
 
 
-def make_floor():
-    """Grau-blauer Sportbelag mit dem Liniengewirr einer Mehrfachhalle, darüber die Floorball-Markierung."""
-    S = 2
-    W, H = FW * S, FH * S
-    px = W / 48.0
-    im = Image.new("RGB", (W, H), (140, 160, 176))
-    d = ImageDraw.Draw(im)
-    X = lambda x: (x + 24) * px
-    Z = lambda z: (z + 13.5) * px
-
-    def rect(x0, z0, x1, z1, col):
-        d.rectangle((X(min(x0, x1)), Z(min(z0, z1)), X(max(x0, x1)), Z(max(z0, z1))), fill=col)
-
-    def ln(x0, z0, x1, z1, col, w=0.05):
-        if x0 == x1:
-            rect(x0 - w / 2, z0, x0 + w / 2, z1, col)
-        else:
-            rect(x0, z0 - w / 2, x1, z0 + w / 2, col)
-
-    def box(x0, z0, x1, z1, col, w=0.05):
-        ln(x0, z0, x1, z0, col, w)
-        ln(x0, z1, x1, z1, col, w)
-        ln(x0, z0, x0, z1, col, w)
-        ln(x1, z0, x1, z1, col, w)
-
-    def arc(cx, cz, r, a0, a1, col, w=0.05):
-        d.arc((X(cx - r), Z(cz - r), X(cx + r), Z(cz + r)), a0, a1, fill=col, width=max(2, int(w * px)))
-
-    def dot(x, z, r, col):
-        d.ellipse((X(x - r), Z(z - r), X(x + r), Z(z + r)), fill=col)
-
-    GREEN, ORANGE, YELLOW, RED, DARK, LIGHT = (62, 150, 92), (214, 96, 44), (214, 190, 62), (190, 60, 58), (72, 88, 104), (112, 170, 216)
-    # Dunkleres Mittelfeld mit Volleyballfeld
-    rect(-9.0, -5.0, 9.0, 4.0, (84, 124, 160))
-    box(-9, -5.0, 9, 4.0, LIGHT, 0.06)
-    ln(0, -5.0, 0, 4.0, LIGHT, 0.06)
-    for sx in (-3, 3):
-        ln(sx, -5.0, sx, 4.0, LIGHT, 0.05)
-    # Drei Basketballfelder quer zur Halle
-    for cx in (-15.0, 0.0, 15.0):
-        box(cx - 6.8, -11.6, cx + 6.8, 11.6, GREEN, 0.06)
-        ln(cx - 6.8, 0, cx + 6.8, 0, GREEN, 0.05)
-        arc(cx, 0, 1.8, 0, 360, GREEN, 0.05)
-        for sz, a0, a1 in ((-1, 0, 180), (1, 180, 360)):
-            cz = sz * 10.0
-            arc(cx, cz, 6.25, a0, a1, GREEN, 0.05)
-            box(cx - 2.45, sz * 11.6, cx + 2.45, sz * 5.8, GREEN, 0.05)
-            arc(cx, sz * 5.8, 1.8, 0, 360, GREEN, 0.05)
-    # Handballfeld längs: Torkreise und Freiwurflinien
-    box(-20.4, -10.3, 20.4, 10.3, RED, 0.05)
-    for sx, a0, a1 in ((-1, 270, 450), (1, 90, 270)):
-        arc(sx * 20.4, 0, 6.0, a0, a1, RED, 0.05)
-        arc(sx * 20.4, 0, 9.0, a0, a1, DARK, 0.05)
-    # Querlinien und Badmintonfelder
-    for x in (-8.2, 8.2):
-        ln(x, -13.5, x, 13.5, ORANGE, 0.09)
-    for sx in (-1, 1):
-        for sz in (-1, 1):
-            cx, cz = sx * 15.6, sz * 7.2
-            box(cx - 6.7, cz - 3.05, cx + 6.7, cz + 3.05, YELLOW, 0.04)
-            ln(cx, cz - 3.05, cx, cz + 3.05, YELLOW, 0.04)
-            ln(cx - 6.7, cz, cx + 6.7, cz, YELLOW, 0.04)
-    for z in (-9.0, 9.0):
-        ln(-24, z, 24, z, (66, 112, 170), 0.05)
-    # Weitere Felder: Hockey-Schusskreise, Volleyball quer, Futsal, Hilfslinien vom Vereinssport
-    for sx, a0, a1 in ((-1, 270, 450), (1, 90, 270)):
-        arc(sx * 21.0, 0, 4.2, a0, a1, GREEN, 0.05)
-        arc(sx * 14.4, 0, 7.5, a0, a1, (192, 196, 200), 0.04)
-    for cx in (-15.6, 15.6):
-        box(cx - 4.5, -9, cx + 4.5, 9, GREEN, 0.05)
-        ln(cx, -9, cx, 9, GREEN, 0.05)
-        ln(cx - 1.5, -9, cx - 1.5, 9, LIGHT, 0.04)
-        ln(cx + 1.5, -9, cx + 1.5, 9, LIGHT, 0.04)
-    for x in (-5.2, 5.2, -11.6, 11.6):
-        ln(x, -8.4, x, 8.4, GREEN, 0.05)
-    for z in (-3.1, 3.1):
-        ln(-14.2, z, 14.2, z, GREEN, 0.05)
-    for i in range(3):
-        arc(-9 + i * 9, -7.6, 3.2, 200, 340, YELLOW, 0.04)
-        arc(-9 + i * 9, 7.6, 3.2, 20, 160, RED, 0.04)
-    arc(0, 0, 6.75, 0, 360, DARK, 0.04)
-    # Floorball-Markierung nach rink.gd: gestrichelte Mittellinie, Torraum, Torwartraum, Bully-Punkte
-    W_ = (240, 242, 244)
-    z = -10.0
-    while z < 10.0:
-        ln(0, z, 0, min(z + 0.62, 10.0), W_, 0.07)
-        z += 1.0
-    dot(0, 0, 0.15, W_)
-    for sx in (-1, 1):
-        box(sx * 13.5, -2.5, sx * 17.5, 2.5, W_)
-        box(sx * 15.5, -1.25, sx * 17.1, 1.25, W_)
-        ln(sx * 17.15 - 0.025, -0.8, sx * 17.15 + 0.025, -0.8, W_, 0.0)
-        rect(sx * 17.125, -0.8, sx * 17.175, 0.8, W_)
-        dot(sx * 13.15, 0, 0.09, W_)
-        for sz in (-1, 1):
-            dot(sx * 17.15, sz * 8.5, 0.10, W_)
-    for sz in (-1, 1):
-        dot(0, sz * 8.5, 0.10, W_)
-    rgb = np.asarray(im.resize((FW, FH), Image.LANCZOS), np.float32) / 255.0
-    lf = noise(FH, FW, 2.2, lo=1, hi=30, seed=1)
-    mf = noise(FH, FW, 1.2, lo=30, hi=400, seed=2)
-    hf = noise(FH, FW, 0.2, lo=400, seed=3)
-    # Bahnen des Belags, Abrieb in der Mitte, Schlieren vom Wischen
-    y = (np.arange(FH, dtype=np.float32) + 0.5) / FH * 27
-    seam = (np.abs((y / 2.0) % 1) < 0.003)[:, None] * 0.03
-    bright = 1 + 0.014 * lf + 0.016 * mf + 0.03 * hf - seam
-    rgb = rgb * bright[..., None]
-    st_im = Image.new("L", (FW, FH), 0)
+def make_floor_tiles():
+    S = 1024
+    n = 1 + 0.018 * noise(S, S, 1.2, lo=8, hi=120, seed=2) + 0.03 * noise(S, S, 0.2, lo=160, seed=3)
+    st_im = Image.new("L", (S, S), 0)
     ds = ImageDraw.Draw(st_im)
     r = np.random.default_rng(9)
-    for _ in range(3200):
-        x, y0 = r.uniform(0, FW), r.uniform(0, FH)
-        a = r.uniform(0, 2 * math.pi)
-        l = r.uniform(6, 60)
+    for _ in range(420):
+        x, y0, a, l = r.uniform(0, S), r.uniform(0, S), r.uniform(0, 2 * math.pi), r.uniform(6, 70)
         ds.line((x, y0, x + l * math.cos(a), y0 + l * math.sin(a)), fill=int(r.uniform(20, 80)), width=1)
     st = np.asarray(st_im.filter(ImageFilter.GaussianBlur(0.8)), np.float32) / 255
-    rgb = rgb * (1 - 0.12 * st[..., None])
-    save(rgb, "floor_albedo.png")
-    r_ = 0.36 + 0.016 * lf + 0.018 * mf + 0.010 * hf + 0.06 * st
-    Image.fromarray(np.clip(r_ * 255, 0, 255).astype(np.uint8)).resize((2048, 1152), Image.LANCZOS).save(os.path.join(OUT, "floor_roughness.png"), optimize=True)
-    H2, W2 = 1152, 2048
-    h_ = noise(H2, W2, 0.3, lo=250, seed=21) * 0.5 + noise(H2, W2, 1.8, lo=4, hi=120, seed=22) * 0.22
+    save((n * (1 - 0.12 * st)) * 0.5, "floor_detail.png")
+    # Großflächiger Abrieb: bricht die Wiederholung der Kachel auf
+    save(0.5 + 0.17 * noise(256, 256, 2.2, lo=1, hi=30, seed=1), "floor_wear.png")
+    h_ = noise(512, 512, 0.3, lo=60, seed=21) * 0.5 + noise(512, 512, 1.8, lo=2, hi=40, seed=22) * 0.3
     dx = (np.roll(h_, -1, 1) - np.roll(h_, 1, 1)) * 0.5
     dy = (np.roll(h_, -1, 0) - np.roll(h_, 1, 0)) * 0.5
     k = 0.07
-    n = np.dstack((-dx * k, dy * k, np.ones_like(dx)))
-    n /= np.linalg.norm(n, axis=2, keepdims=True)
-    save(n * 0.5 + 0.5, "floor_normal.png")
+    nm = np.dstack((-dx * k, dy * k, np.ones_like(dx)))
+    nm /= np.linalg.norm(nm, axis=2, keepdims=True)
+    save(nm * 0.5 + 0.5, "floor_nrm.png")
+    # Parkett: Stäbe 7 cm x 56 cm auf 4 m Kachel, jede Stabfarbe etwas anders. Hälftig hell für Faktor 2 im Shader.
+    S = 1024
+    PL = 36
+    PX = 144
+    a = np.ones((S, S, 3), np.float32)
+    r = np.random.default_rng(12)
+    grain = noise(S, S, 1.2, lo=20, seed=31)
+    fine = np.sin(np.linspace(0, 300, S, dtype=np.float32))[None, :]
+    for row in range(S // PL):
+        off = r.integers(0, PX)
+        for c in range(-1, S // PX + 1):
+            x0 = c * PX + off
+            v = 1 + r.normal(0, 0.075)
+            t = np.array((1 + r.normal(0, 0.02), 1.0, 1 - r.normal(0, 0.03)), np.float32)
+            a[row * PL:(row + 1) * PL, max(0, x0):max(0, x0 + PX)] = t * v
+            if 0 <= x0 < S:
+                a[row * PL:(row + 1) * PL, x0:x0 + 1] *= 0.72
+        a[row * PL:row * PL + 1] *= 0.76
+    a = a * (1 + 0.05 * grain[..., None] + 0.018 * (fine * grain)[..., None])
+    save(a * 0.5, "mat_parquet.png")
+
+
+COL = {"gruen": (62, 150, 92), "orange": (214, 96, 44), "gelb": (214, 190, 62), "rot": (190, 60, 58), "dunkel": (72, 88, 104), "hell": (112, 170, 216), "weiss": (240, 242, 244),
+       "blau": (66, 112, 170), "schwarz": (28, 30, 34), "creme": (232, 222, 196)}
+
+
+class Lines:
+    def __init__(self, hall):
+        self.hx, self.hz = hall["hx"], max(-hall["zf"], hall["zn"])
+        self.W = LINE_W * 2
+        self.px = self.W / (self.hx * 2)
+        self.H = int(self.hz * 2 * self.px)
+        self.base = ImageColor.getrgb(hall["floor"]["base"])
+        self.im = Image.new("RGB", (self.W, self.H), self.base)
+        self.mask = Image.new("L", (self.W, self.H), 0)
+        self.d, self.m = ImageDraw.Draw(self.im), ImageDraw.Draw(self.mask)
+
+    def X(self, x): return (x + self.hx) * self.px
+    def Z(self, z): return (z + self.hz) * self.px
+
+    def rect(self, x0, z0, x1, z1, col, a=255):
+        b = (self.X(min(x0, x1)), self.Z(min(z0, z1)), self.X(max(x0, x1)), self.Z(max(z0, z1)))
+        self.d.rectangle(b, fill=col)
+        self.m.rectangle(b, fill=a)
+
+    def ln(self, x0, z0, x1, z1, col, w=0.05):
+        if x0 == x1:
+            self.rect(x0 - w / 2, z0, x0 + w / 2, z1, col)
+        else:
+            self.rect(x0, z0 - w / 2, x1, z0 + w / 2, col)
+
+    def box(self, x0, z0, x1, z1, col, w=0.05):
+        self.ln(x0, z0, x1, z0, col, w)
+        self.ln(x0, z1, x1, z1, col, w)
+        self.ln(x0, z0, x0, z1, col, w)
+        self.ln(x1, z0, x1, z1, col, w)
+
+    def arc(self, cx, cz, r, a0, a1, col, w=0.05):
+        b = (self.X(cx - r), self.Z(cz - r), self.X(cx + r), self.Z(cz + r))
+        self.d.arc(b, a0, a1, fill=col, width=max(2, int(w * self.px)))
+        self.m.arc(b, a0, a1, fill=255, width=max(2, int(w * self.px)))
+
+    def dot(self, x, z, r, col):
+        b = (self.X(x - r), self.Z(z - r), self.X(x + r), self.Z(z + r))
+        self.d.ellipse(b, fill=col)
+        self.m.ellipse(b, fill=255)
+
+    def floorball(self, col=COL["weiss"]):
+        """Markierung nach rink.gd: gestrichelte Mittellinie, Torraum, Torwartraum, Bully-Punkte."""
+        z = -10.0
+        while z < 10.0:
+            self.ln(0, z, 0, min(z + 0.62, 10.0), col, 0.07)
+            z += 1.0
+        self.dot(0, 0, 0.15, col)
+        for sx in (-1, 1):
+            self.box(sx * 13.5, -2.5, sx * 17.5, 2.5, col)
+            self.box(sx * 15.5, -1.25, sx * 17.1, 1.25, col)
+            self.rect(sx * 17.125, -0.8, sx * 17.175, 0.8, col)
+            self.dot(sx * 13.15, 0, 0.09, col)
+            for sz in (-1, 1):
+                self.dot(sx * 17.15, sz * 8.5, 0.10, col)
+        for sz in (-1, 1):
+            self.dot(0, sz * 8.5, 0.10, col)
+
+    def basket(self, cx, col, w=0.05, hz=11.6):
+        """Basketballfeld quer zur Halle."""
+        self.box(cx - 6.8, -hz, cx + 6.8, hz, col, 0.06)
+        self.ln(cx - 6.8, 0, cx + 6.8, 0, col, w)
+        self.arc(cx, 0, 1.8, 0, 360, col, w)
+        for sz, a0, a1 in ((-1, 0, 180), (1, 180, 360)):
+            self.arc(cx, sz * (hz - 1.6), 6.25, a0, a1, col, w)
+            self.box(cx - 2.45, sz * hz, cx + 2.45, sz * (hz - 5.8), col, w)
+            self.arc(cx, sz * (hz - 5.8), 1.8, 0, 360, col, w)
+
+    def handball(self, col, col2=None, x=20.0, hz=10.0):
+        self.box(-x, -hz, x, hz, col)
+        for sx, a0, a1 in ((-1, 270, 450), (1, 90, 270)):
+            self.arc(sx * x, 0, 6.0, a0, a1, col)
+            self.arc(sx * x, 0, 9.0, a0, a1, col2 or col)
+
+    def volley(self, cx, cz, col, w=0.05):
+        self.box(cx - 9, cz - 4.5, cx + 9, cz + 4.5, col, w)
+        self.ln(cx, cz - 4.5, cx, cz + 4.5, col, w)
+        for s in (-3, 3):
+            self.ln(cx + s, cz - 4.5, cx + s, cz + 4.5, col, w)
+
+    def badminton(self, cx, cz, col, w=0.04):
+        self.box(cx - 6.7, cz - 3.05, cx + 6.7, cz + 3.05, col, w)
+        self.ln(cx, cz - 3.05, cx, cz + 3.05, col, w)
+        self.ln(cx - 6.7, cz, cx + 6.7, cz, col, w)
+
+    def save(self, name):
+        H = int(self.hz * 2 * LINE_W / (self.hx * 2))
+        rgb = np.asarray(self.im.resize((LINE_W, H), Image.LANCZOS), np.uint8)
+        a = np.asarray(self.mask.resize((LINE_W, H), Image.LANCZOS), np.uint8)
+        Image.fromarray(np.dstack((rgb, a))).save(os.path.join(OUT, name), optimize=True)
+
+
+def lines_schule(l):
+    C = COL
+    # Dunkleres Mittelfeld mit Volleyballfeld wie im Vorbild
+    l.rect(-9.0, -5.0, 9.0, 4.0, (84, 124, 160))
+    l.box(-9, -5.0, 9, 4.0, C["hell"], 0.06)
+    l.ln(0, -5.0, 0, 4.0, C["hell"], 0.06)
+    for sx in (-3, 3):
+        l.ln(sx, -5.0, sx, 4.0, C["hell"], 0.05)
+    for cx in (-15.0, 0.0, 15.0):
+        l.basket(cx, C["gruen"])
+    l.box(-20.4, -10.3, 20.4, 10.3, C["rot"], 0.05)
+    for sx, a0, a1 in ((-1, 270, 450), (1, 90, 270)):
+        l.arc(sx * 20.4, 0, 6.0, a0, a1, C["rot"], 0.05)
+        l.arc(sx * 20.4, 0, 9.0, a0, a1, C["dunkel"], 0.05)
+    for x in (-8.2, 8.2):
+        l.ln(x, -13.5, x, 13.5, C["orange"], 0.09)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            l.badminton(sx * 15.6, sz * 7.2, C["gelb"])
+    for z in (-9.0, 9.0):
+        l.ln(-24, z, 24, z, C["blau"], 0.05)
+    for sx, a0, a1 in ((-1, 270, 450), (1, 90, 270)):
+        l.arc(sx * 21.0, 0, 4.2, a0, a1, C["gruen"], 0.05)
+        l.arc(sx * 14.4, 0, 7.5, a0, a1, (192, 196, 200), 0.04)
+    for cx in (-15.6, 15.6):
+        l.box(cx - 4.5, -9, cx + 4.5, 9, C["gruen"], 0.05)
+        l.ln(cx, -9, cx, 9, C["gruen"], 0.05)
+        l.ln(cx - 1.5, -9, cx - 1.5, 9, C["hell"], 0.04)
+        l.ln(cx + 1.5, -9, cx + 1.5, 9, C["hell"], 0.04)
+    for x in (-5.2, 5.2, -11.6, 11.6):
+        l.ln(x, -8.4, x, 8.4, C["gruen"], 0.05)
+    for z in (-3.1, 3.1):
+        l.ln(-14.2, z, 14.2, z, C["gruen"], 0.05)
+    for i in range(3):
+        l.arc(-9 + i * 9, -7.6, 3.2, 200, 340, C["gelb"], 0.04)
+        l.arc(-9 + i * 9, 7.6, 3.2, 20, 160, C["rot"], 0.04)
+    l.arc(0, 0, 6.75, 0, 360, C["dunkel"], 0.04)
+
+
+def lines_dreifach(l):
+    C = COL
+    # Vorhangschienen der Teilung als Querstreifen, drei Basketballfelder, Handball längs
+    for x in (-8.3, 8.3):
+        l.ln(x, -15, x, 13.6, C["schwarz"], 0.1)
+    for cx in (-16.6, 0.0, 16.6):
+        l.basket(cx, C["weiss"], hz=12.0)
+        l.volley(cx, 0, C["gelb"])
+    l.handball(C["blau"], C["blau"], x=21.0, hz=11.0)
+
+
+def lines_verein(l):
+    C = COL
+    # Eigene Vereinshalle: fast nur Floorball, abgesetztes Spielfeld
+    l.rect(-20.0, -10.0, 20.0, 10.0, (72, 88, 112))
+    l.basket(0, (106, 122, 140), hz=11.0)
+
+
+def lines_alt(l):
+    C = COL
+    # Parkett mit wenigen, stark abgenutzten Linien
+    l.basket(0, C["schwarz"], 0.05, hz=11.0)
+    l.volley(0, 0, C["rot"])
+    l.handball(C["creme"], x=20.0, hz=10.0)
+
+
+def lines_parkett(l):
+    C = COL
+    l.basket(0, C["schwarz"], hz=12.0)
+    l.volley(0, 0, C["rot"])
+    for sx in (-1, 1):
+        l.badminton(sx * 15.0, 7.0, C["gruen"])
+        l.badminton(sx * 15.0, -7.0, C["gruen"])
+
+
+def lines_rotbelag(l):
+    C = COL
+    l.handball(C["weiss"], C["weiss"], x=22.0, hz=10.6)
+    for cx in (-14.0, 14.0):
+        l.basket(cx, C["gelb"], hz=11.5)
+    l.volley(0, 0, C["blau"])
+
+
+def lines_gruenbelag(l):
+    C = COL
+    for cx in (-9.0, 9.0):
+        l.volley(cx, 0, C["gelb"])
+    l.handball(C["weiss"], x=20.0, hz=10.0)
+    l.basket(0, (214, 170, 80), hz=11.0)
+
+
+def lines_finale(l):
+    # Feiner Belag, nur Floorball
+    l.rect(-20.0, -10.0, 20.0, 10.0, (30, 56, 104))
+
+
+def make_lines():
+    import hall_specs as HS
+    for id_ in HS.HALLS:
+        h = HS.spec(id_)
+        l = Lines(h)
+        globals()["lines_" + id_](l)
+        l.floorball()
+        l.save("lines_%s.png" % id_)
 
 
 # ------------------------------------------------------------------- Bande
@@ -289,7 +404,8 @@ def make_boards():
         atlas.paste(bg, (c * PW, r * PH))
     plain = plastic(AH - 1800, AW, 77)
     atlas.paste(Image.fromarray((np.clip(plain, 0, 1) * 255).astype(np.uint8)).convert("RGBA"), (0, 1800))
-    atlas.convert("RGB").save(os.path.join(OUT, "boards_atlas.png"), optimize=True)
+    # Grauwerte: Hintergrund und Schrift färbt boards.gdshader je Halle
+    atlas.convert("L").resize((AW // 2, AH // 2), Image.LANCZOS).save(os.path.join(OUT, "boards_atlas.png"), optimize=True)
 
 
 # ------------------------------------------------------------------- Banner, LED, Würfel
@@ -349,21 +465,6 @@ def make_signs():
     atlas.save(os.path.join(OUT, "hall_signs.png"), optimize=True)
 
 
-def make_screen():
-    W, H = 1024, 576
-    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
-    t = yy / H
-    a = np.dstack((0.02 + 0.03 * t, 0.06 + 0.10 * t, 0.16 + 0.24 * t))
-    stripes = ((xx + yy * 0.5) % 110 < 46) * 0.018
-    a = a + stripes[..., None]
-    im = Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)).convert("RGBA")
-    lg = Image.open(os.path.join(OUT, "logo.png"))
-    w = 720
-    lg = lg.resize((w, int(w * lg.height / lg.width)), Image.LANCZOS)
-    im.alpha_composite(lg, ((W - w) // 2, (H - lg.height) // 2))
-    im.convert("RGB").save(os.path.join(OUT, "cube_screen.png"), optimize=True)
-
-
 # ------------------------------------------------------------------- Materialien
 def tint(col, a):
     c = np.array(col, np.float32)
@@ -374,24 +475,18 @@ def make_generic():
     S = 1024
     # Beton der Stufen
     a = 1 + 0.075 * noise(S, S, 2.0, lo=2, seed=51) + 0.035 * noise(S, S, 0.6, lo=80, seed=52)
-    save(tint((0.40, 0.41, 0.43), a), "mat_concrete.png")
-    # Hallenboden um die Bande (dunkler Gummi)
-    a = 1 + 0.10 * noise(S, S, 1.6, lo=3, seed=53) + 0.07 * noise(S, S, 0.2, lo=120, seed=54)
-    save(tint((0.20, 0.235, 0.285), a), "mat_rubber.png")
+    save(tint((0.93, 0.93, 0.93), a), "mat_concrete.png")
     # Wand oben: gestrichenes Mauerwerk, hell beige bis creme
     a = 1 + 0.008 * noise(S, S, 2.0, lo=1, hi=8, seed=55) + 0.004 * noise(S, S, 0.3, lo=100, seed=56)
     yy, xx = np.mgrid[0:S, 0:S]
     joint = ((yy % (S // 8)) < 2) | (((xx + (yy // (S // 8)) % 2 * S // 8) % (S // 4)) < 2)
-    save(tint((0.86, 0.82, 0.67), a * (1 - 0.018 * joint)), "mat_wall.png")
+    save(tint((1.0, 1.0, 1.0), a * (1 - 0.018 * joint)) * 0.98, "mat_wall.png")
     # Prallschutz unten: helle Holzplatten, vier je Kachel
     n = noise(S, S, 1.8, lo=1, seed=70)
     grain = np.sin((n * 2.5 + np.linspace(0, 60, S, dtype=np.float32)[None, :]))
     plates = ((xx % (S // 4)) < 5)
     plates = ((xx % (S // 2)) < 3)
-    save(tint((0.69, 0.65, 0.54), (1 + 0.006 * grain + 0.01 * noise(S, S, 1.2, lo=1, hi=20, seed=71)) * (1 - 0.26 * plates)), "mat_panel.png")
-    # Dach: Trapezblech
-    a = 1 + 0.05 * noise(S, S, 2.0, lo=2, seed=57) + 0.10 * np.sin(xx / S * 2 * math.pi * 12).astype(np.float32)
-    save(tint((0.13, 0.145, 0.17), a), "mat_roof.png")
+    save(tint((1.0, 1.0, 1.0), (0.97 + 0.006 * grain + 0.01 * noise(S, S, 1.2, lo=1, hi=20, seed=71)) * (1 - 0.26 * plates)), "mat_panel.png")
     # Stahl (gebürstet, Streifen in U)
     n = noise(512, 512, 1.0, lo=1, seed=58)
     n = 0.5 * n + 0.5 * n.mean(axis=1, keepdims=True) * 3
@@ -403,10 +498,42 @@ def make_generic():
     # Holz Tischplatte
     n = noise(512, 512, 1.8, lo=1, seed=60)
     grain = np.sin((n * 3 + np.linspace(0, 40, 512, dtype=np.float32)[:, None]))
-    save(tint((0.56, 0.40, 0.25), 1 + 0.10 * grain), "mat_wood.png")
-    # Teppich/Nebenfläche der Bank
-    a = 1 + 0.10 * noise(512, 512, 0.5, lo=30, seed=61)
-    save(tint((0.075, 0.27, 0.20), a), "mat_bench_mat.png")
+    save(tint((1.0, 1.0, 1.0), 0.86 + 0.10 * grain), "mat_wood.png")
+    # Klinker: drei Meter Kachel, Lagerfugen hell. Farbe kommt aus der Tönung.
+    S = 512
+    yy, xx = np.mgrid[0:S, 0:S]
+    lay, hd = S // 16, S // 8
+    row = yy // lay
+    shift = (row % 2) * hd // 2
+    col = (xx + shift) // hd
+    rng_b = np.random.default_rng(14).uniform(0.78, 1.12, (17, 17))
+    a = rng_b[row % 17, col % 17].astype(np.float32) * (1 + 0.05 * noise(S, S, 1.0, lo=20, seed=62))
+    fuge = ((yy % lay) < 3) | (((xx + shift) % hd) < 3)
+    a = np.where(fuge, 1.5, a)
+    save(tint((0.62, 0.62, 0.62), a), "mat_brick.png")
+    # Vorhang: schwere Webbahnen
+    S = 256
+    a = 0.86 + 0.03 * noise(S, S, 0.8, lo=30, seed=63)
+    a = a * (1 + 0.04 * np.sin(np.arange(S, dtype=np.float32) / S * 2 * math.pi * 24)[:, None])
+    save(tint((1, 1, 1), a), "mat_curtain.png")
+    # Frottee: Schlingen als feines, grobes Korn, Webkante mit Streifen. Dunkle Tiefen geben dem Stoff Dicke.
+    S = 256
+    a = 0.8 + 0.11 * noise(S, S, 0.25, lo=40, seed=64) + 0.05 * noise(S, S, 1.5, lo=3, hi=30, seed=65)
+    yy = np.arange(S, dtype=np.float32) / S
+    band = ((yy % 0.5) > 0.40) & ((yy % 0.5) < 0.455)
+    a = a * (1 - 0.16 * band[:, None])
+    save(tint((0.97, 0.965, 0.95), np.clip(a, 0.4, 1.1)), "mat_towel.png")
+    # Holzlamellen: helle Stäbe, dunkle Fugen; 1,2 m breite Kachel mit vier Stäben
+    W = 256
+    xx = np.arange(W, dtype=np.float32) / W
+    a = np.where((xx * 4 % 1) < 0.62, 0.95 + 0.05 * np.sin(xx * 90), 0.1)
+    a = np.repeat(a[None, :], 32, axis=0) * (1 + 0.03 * noise(32, W, 1.0, lo=2, seed=66))
+    save(tint((1, 1, 1), a), "mat_slats.png")
+    # Himmel hinter den Fenstern
+    H = 128
+    t = np.linspace(0, 1, H, dtype=np.float32)[:, None, None]
+    a = np.array((0.70, 0.84, 0.97), np.float32)[None, None, :] * (1 - t) + np.array((0.93, 0.95, 0.96), np.float32)[None, None, :] * t
+    save(np.repeat(a, 8, axis=1), "mat_sky.png")
 
 
 def make_net():
@@ -449,7 +576,7 @@ def make_fan():
 if __name__ == "__main__":
     import sys
     os.makedirs(OUT, exist_ok=True)
-    parts = {"floor": make_floor, "boards": make_boards, "banners": make_banners, 
-             "screen": make_screen, "generic": make_generic, "net": make_net, "fan": make_fan, "signs": make_signs}
+    parts = {"floor": make_floor_tiles, "lines": make_lines, "boards": make_boards, "banners": make_banners,
+             "generic": make_generic, "net": make_net, "fan": make_fan, "signs": make_signs}
     for k in (sys.argv[1:] or parts):
         parts[k]()

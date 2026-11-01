@@ -1,7 +1,7 @@
 extends Node
 ## Hauptmenü-Steuerung: Bildschirme, Halle im Hintergrund, Start und Ende der Partien.
 
-const STAGE_ASSETS := ["res://assets/models/arena.glb", "res://assets/models/goal.glb", "res://assets/models/fan.glb"]
+const STAGE_ASSETS := ["res://assets/models/halls/schule.glb", "res://assets/models/goal.glb", "res://assets/models/fan.glb"]
 
 var ui: CanvasLayer
 var root: Control
@@ -48,6 +48,9 @@ func _ready() -> void:
 			return
 		if a.begins_with("--uishot=") or a.begins_with("--uitest") or a.begins_with("--hudshot="):
 			add_child(UiSelftest.new())
+			return
+		if a == "--careertest":
+			add_child(CareerSelftest.new())
 			return
 		if a.begins_with("--human"):
 			_start_match(Game.make_match_cfg(0, 1, [true, false]), false)
@@ -200,15 +203,59 @@ func kickoff() -> void:
 			extra = {"shootout_only": true}
 		"training":
 			extra = {"free_play": true}
+	if select.mode == "season":
+		play_season_game([select.home, select.away])
+		return
+	if select.mode == "career":
+		start_match(Game.career.match_cfg())
+		return
 	var humans: Array = select.humans
-	start_match(Game.make_match_cfg(select.home, select.away, humans, extra))
+	start_match(Game.make_match_cfg(select.home, select.away, humans, _control_extra(extra, [select.home, select.away])))
 
 func start_tutorial() -> void:
 	start_match(Game.make_match_cfg(select.home, select.away, [true, false], {"free_play": true, "tutorial": true, "diff": [-1, 0]}))
 
 func play_season_game(g: Array) -> void:
 	var user := int(Game.season.team)
-	start_match(Game.make_match_cfg(g[0], g[1], [g[0] == user, g[1] == user], {"season": true}))
+	start_match(Game.make_match_cfg(g[0], g[1], [g[0] == user, g[1] == user], _control_extra({"season": true}, g)))
+
+## Vor dem Saisonspiel: dieselbe Vorbereitung wie im Schnellspiel.
+func prepare_season_game(g: Array) -> void:
+	var user := int(Game.season.team)
+	select.mode = "season"
+	select.home = g[0]
+	select.away = g[1]
+	select.humans = [g[0] == user, g[1] == user]
+	select.control = ""
+	open(ScreenMatchup.new)
+
+func prepare_career_game() -> void:
+	var g: Array = Game.season_next_game()
+	var user := int(Game.career.d.team)
+	select.mode = "career"
+	select.home = g[0]
+	select.away = g[1]
+	select.humans = [g[0] == user, g[1] == user]
+	select.control = ""
+	open(ScreenMatchup.new)
+
+## Echter Spieler als Figur des Nutzers: Name in select.control. Nur die Sperre, keine Karriere.
+func _control_extra(extra: Dictionary, g: Array) -> Dictionary:
+	var name_: String = select.get("control", "")
+	var h: Array = select.humans
+	if name_ == "" or h[0] == h[1]:
+		return extra
+	var side := 0 if h[0] else 1
+	var t := Game.team_for_match(int(g[side]))
+	var lists: Array = [t.players, t.bench]
+	for li in 2:
+		var list: Array = lists[li]
+		for i in list.size():
+			if String(list[i].name) == name_:
+				extra["career_player"] = {"side": side, "team": side, "name": name_, "num": int(list[i].num), "role": (i if li == 0 else i % 5 + 1),
+					"line": 1 if li == 0 else i / 5 + 2, "control": "figur", "real": true, "moves": [], "ice_share": 0.0}
+				return extra
+	return extra
 
 ## Ladebild statt Standbild: Paarung zeigen, dann die Halle der Partie aufbauen.
 func start_match(cfg: Dictionary) -> void:
@@ -240,13 +287,17 @@ func _end_match() -> void:
 
 func _on_match_quit() -> void:
 	var c: Dictionary = match_node.cfg
-	if c.get("season", false):
+	if c.get("career", false):
+		Game.career.forfeit(c, match_node.sim.score, match_node.sim.goal_log.duplicate())
+	elif c.get("season", false):
 		_forfeit(c, match_node.sim)
 	_end_match()
 	_load_stage(false)
 	if c.get("tutorial", false):
 		Game.set_setting("tutorial_done", true)
-	if c.get("season", false):
+	if c.get("career", false):
+		_to_career()
+	elif c.get("season", false):
 		_to_season(3)
 	else:
 		home()
@@ -264,7 +315,10 @@ func _on_match_finished(res: Dictionary) -> void:
 	_end_match()
 	_load_stage(false)
 	var c: Dictionary = res.cfg
-	if c.get("season", false):
+	if c.get("career", false):
+		Game.career.finish_match(res, goals)
+		_to_career()
+	elif c.get("season", false):
 		var s: Array = res.score
 		var sh: int = s[0]
 		var sa: int = s[1]
@@ -277,6 +331,11 @@ func _on_match_finished(res: Dictionary) -> void:
 		_to_season(3)
 	else:
 		home()
+
+func _to_career() -> void:
+	stack.clear()
+	stack.append(ScreenHome.new)
+	open(func() -> Screen: return ScreenCareer.new())
 
 func _to_season(tab: int) -> void:
 	stack.clear()

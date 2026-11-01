@@ -2,8 +2,8 @@ class_name Keycap
 extends Control
 ## Tastensymbol, das zum zuletzt benutzten Gerät passt. Xbox-Namen, bei DualSense die Formen.
 
-const KEYS := {"accept": "Enter", "back": "Esc", "prev": "Q", "next": "E", "alt": "R", "info": "F", "move": "Pfeile"}
-const PADS := {"accept": "A", "back": "B", "prev": "LB", "next": "RB", "alt": "X", "info": "Y", "move": "L"}
+const KEYS := {"accept": "Enter", "back": "Esc", "prev": "Q", "next": "E", "alt": "R", "info": "F", "move": "Pfeile", "start": "C"}
+const PADS := {"accept": "A", "back": "B", "prev": "LB", "next": "RB", "alt": "X", "info": "Y", "move": "L", "start": "Start"}
 
 var what: String
 var text := ""
