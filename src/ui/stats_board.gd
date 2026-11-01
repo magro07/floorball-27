@@ -62,6 +62,8 @@ func _score_row() -> Control:
 	var t1: Dictionary = sim.teams[1]
 	var a := UI.label(String(t0.name), UI.SIZE_H2 - 6, UI.CHALK, "Bold", HORIZONTAL_ALIGNMENT_RIGHT)
 	a.custom_minimum_size.x = 470
+	a.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	a.add_theme_constant_override("line_spacing", -6)
 	row.add_child(a)
 	row.add_child(UI.crest_rect(t0, 96))
 	var so := ""
@@ -71,6 +73,8 @@ func _score_row() -> Control:
 	row.add_child(UI.crest_rect(t1, 96))
 	var b := UI.label(String(t1.name), UI.SIZE_H2 - 6, UI.CHALK, "Bold")
 	b.custom_minimum_size.x = 470
+	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	b.add_theme_constant_override("line_spacing", -6)
 	row.add_child(b)
 	return row
 

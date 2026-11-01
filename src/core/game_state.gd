@@ -32,10 +32,17 @@ const BIND_ACTIONS := [
 	{"id": "lob", "name": "Lupfer / Blocken", "pad": true},
 	{"id": "through", "name": "Steilpass", "pad": true},
 	{"id": "switch", "name": "Spieler wechseln", "pad": true},
+	{"id": "shot_fake", "name": "Schussfinte", "pad": true, "group": "move"},
+	{"id": "zorro", "name": "Zorro", "pad": true, "group": "move"},
+	{"id": "tunnel", "name": "Tunnel", "pad": true, "group": "move"},
+	{"id": "spin", "name": "Drehung", "pad": true, "group": "move"},
+	{"id": "drag", "name": "Ball vorbeiziehen", "pad": true, "group": "move"},
+	{"id": "backhand", "name": "Rückhand", "pad": true, "group": "move"},
 ]
 const DEFAULT_KEYS := {
 	"up": KEY_W, "down": KEY_S, "left": KEY_A, "right": KEY_D, "sprint": KEY_SHIFT,
 	"pass": KEY_J, "shot": KEY_K, "lob": KEY_L, "through": KEY_U, "switch": KEY_Q,
+	"shot_fake": KEY_I, "zorro": KEY_O, "tunnel": KEY_P, "spin": KEY_N, "drag": KEY_M, "backhand": KEY_H,
 }
 ## Gamepad: Werte unter PAD_AXIS sind JoyButton, ab PAD_AXIS Achsen (PAD_AXIS + JoyAxis).
 const PAD_AXIS := 200
@@ -43,6 +50,9 @@ const AXIS_THRESHOLD := 0.4
 const DEFAULT_PADS := {
 	"sprint": PAD_AXIS + JOY_AXIS_TRIGGER_RIGHT, "pass": JOY_BUTTON_A, "shot": JOY_BUTTON_X,
 	"lob": JOY_BUTTON_B, "through": JOY_BUTTON_Y, "switch": JOY_BUTTON_LEFT_SHOULDER,
+	"shot_fake": PAD_AXIS + JOY_AXIS_TRIGGER_LEFT, "spin": JOY_BUTTON_RIGHT_SHOULDER,
+	"tunnel": JOY_BUTTON_LEFT_STICK, "drag": JOY_BUTTON_RIGHT_STICK,
+	"zorro": -1, "backhand": -1,
 }
 
 const TEAMS_PATH := "res://assets/data/teams.json"
@@ -274,7 +284,7 @@ func new_season(team_idx: int, from_table := false) -> void:
 			need[int(row.team)] = maxi(0, total - int(row.p))
 		rounds = _remaining_rounds(rounds, need)
 	season = {"version": SEASON_VERSION, "team": team_idx, "league": league, "mode": "real" if from_table else "neu",
-		"rounds": rounds, "round": 0, "table": table, "results": [], "scorers": scorers, "total_rounds": total,
+		"rounds": rounds, "round": 0, "table": table, "results": [], "scorers": scorers, "total_rounds": total, "seed": randi() % 1000000000,
 		"ids": teams.map(func(t): return String(t.id)), "stand": data_stand}
 	_skip_byes()
 	save_season()
@@ -376,22 +386,102 @@ func _simulate_round(user_result: Array, goals: Array) -> void:
 			round_res.append(user_result)
 			_book_user_goals(h, w, goals)
 			continue
-		var rh: float = teams[h].rating + 0.03
-		var rw: float = teams[w].rating
-		var gh := _poisson(rng, 4.2 * rh / rw)
-		var ga := _poisson(rng, 4.2 * rw / rh)
-		var extra := false
-		if gh == ga:
-			extra = true
-			if rng.randf() < 0.5:
-				gh += 1
-			else:
-				ga += 1
-		record_result(h, w, gh, ga, extra)
-		round_res.append([h, w, gh, ga, extra])
+		var sim := sim_game(int(season.get("seed", 1)), int(season.round), h, w)
+		var gh: int = sim.gh
+		var ga: int = sim.ga
+		record_result(h, w, gh, ga, sim.extra)
+		round_res.append([h, w, gh, ga, sim.extra])
 		_book_sim_goals(rng, h, gh)
 		_book_sim_goals(rng, w, ga)
 	season.results.append(round_res)
+
+## Ergebnis einer CPU-Partie. Hängt nur vom Samen ab: Die Zwischenstände in der Drittelpause
+## und das spätere Ergebnis stimmen dadurch überein. periods: Drittel jedes Tores je Team.
+func sim_game(seed_: int, round_idx: int, h: int, w: int) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([seed_, round_idx, h, w])
+	var rh: float = teams[h].rating + 0.03
+	var rw: float = teams[w].rating
+	var gh := _poisson(rng, 4.2 * rh / rw)
+	var ga := _poisson(rng, 4.2 * rw / rh)
+	var when := func(n: int) -> Array:
+		var out: Array = []
+		for i in n:
+			out.append(rng.randi_range(1, 3))
+		return out
+	var periods: Array = [when.call(gh), when.call(ga)]
+	var extra := gh == ga
+	if extra:
+		var side := 0 if rng.randf() < 0.5 else 1
+		periods[side].append(4)
+		gh += 1 - side
+		ga += side
+	return {"gh": gh, "ga": ga, "extra": extra, "periods": periods}
+
+## Spieltag rund um eine Partie: echte Paarungen in der Saison, sonst die übrigen Teams der Liga.
+## Liefert {"title", "games": [{"home", "away", "time", "day", "hour", "user", "sim"}]}.
+func matchday_for(cfg: Dictionary) -> Dictionary:
+	if cfg.has("matchday"):
+		return cfg.matchday
+	var ti: Array = cfg.team_idx
+	var pairs: Array = []
+	var seed_ := randi()
+	var round_idx := 0
+	var title := "SPIELTAG"
+	if cfg.get("season", false) and not season.is_empty():
+		round_idx = int(season.round)
+		seed_ = int(season.get("seed", 1))
+		pairs = (season.rounds[round_idx] as Array).duplicate()
+		title = "SPIELTAG %d" % season_matchday()
+	else:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = seed_
+		var rest := league_teams(int(teams[ti[0]].league)).filter(func(i): return i != ti[0] and i != ti[1])
+		for i in range(rest.size() - 1, 0, -1):
+			var j := rng.randi_range(0, i)
+			var x: int = rest[i]
+			rest[i] = rest[j]
+			rest[j] = x
+		pairs.append([ti[0], ti[1]])
+		for i in range(0, rest.size() - 1, 2):
+			pairs.append([rest[i], rest[i + 1]])
+		title = "SPIELTAG · %s" % league_name(int(teams[ti[0]].league), true)
+	# Die eigene Partie liegt im 18-Uhr-Block: Frühe Spiele sind durch, parallele laufen,
+	# das Sonntagsspiel steht noch aus. So zeigt die Tafel alle drei Zustände wie im Stream.
+	var n := pairs.size()
+	for i in n:
+		if int(pairs[i][0]) == int(ti[0]) and int(pairs[i][1]) == int(ti[1]):
+			var own: Array = pairs.pop_at(i)
+			pairs.insert(clampi(2, 0, maxi(0, n - 2)), own)
+			break
+	var hours := [16, 17, 18, 18, 18, 18]
+	var games: Array = []
+	for i in n:
+		var sunday := i == n - 1 and n > 1
+		var h: int = int(pairs[i][0])
+		var a: int = int(pairs[i][1])
+		var user := h == int(ti[0]) and a == int(ti[1])
+		var hour: int = 16 if sunday else int(hours[mini(i, hours.size() - 1)])
+		games.append({"home": h, "away": a, "time": "%d:00" % hour, "day": 1 if sunday else 0, "hour": hour + (24 if sunday else 0),
+			"user": user, "sim": {} if user else sim_game(seed_, round_idx, h, a)})
+	var md := {"title": title, "games": games}
+	cfg["matchday"] = md
+	return md
+
+## Stand einer anderen Partie, wenn die eigene gerade das Drittel beendet hat. Eine spätere
+## Anstoßzeit liegt zurück, eine frühere voraus. state: "offen", "laeuft" oder "ende".
+func matchday_score(game: Dictionary, user_hour: int, period: int) -> Dictionary:
+	var s: Dictionary = game.sim
+	var at: int = period + user_hour - int(game.hour)
+	if at <= 0:
+		return {"state": "offen"}
+	if at >= 3:
+		var over: int = int(period >= 3 or at >= 4)
+		if over > 0 or not s.extra:
+			return {"state": "ende", "gh": s.gh, "ga": s.ga, "extra": s.extra}
+	var count := func(list: Array) -> int:
+		return list.filter(func(x): return int(x) <= at).size()
+	return {"state": "laeuft", "gh": count.call(s.periods[0]), "ga": count.call(s.periods[1])}
 
 ## Spieltage ohne eigenes Spiel laufen automatisch durch.
 func _skip_byes() -> void:
@@ -767,6 +857,8 @@ func key_label(code: int) -> String:
 	return OS.get_keycode_string(shown if shown != KEY_NONE else code as Key)
 
 func pad_label(code: int) -> String:
+	if code < 0:
+		return "–"
 	if code >= PAD_AXIS:
 		return {JOY_AXIS_TRIGGER_LEFT: "LT", JOY_AXIS_TRIGGER_RIGHT: "RT"}.get(code - PAD_AXIS, "Achse")
 	return {JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY_BUTTON_Y: "Y",

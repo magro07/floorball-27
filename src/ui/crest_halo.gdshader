@@ -2,6 +2,7 @@ shader_type canvas_item;
 // Heller Rand um dunkle Wappen, damit sie auf Karbon lesbar bleiben.
 
 uniform float radius = 0.024;
+uniform float zoom = 1.08;
 uniform vec3 halo = vec3(0.93, 0.94, 0.91);
 
 float alpha_at(sampler2D tex, vec2 p) {
@@ -12,7 +13,7 @@ float alpha_at(sampler2D tex, vec2 p) {
 }
 
 void fragment() {
-	vec2 uv = (UV - 0.5) * 1.08 + 0.5;
+	vec2 uv = (UV - 0.5) * zoom + 0.5;
 	float a = alpha_at(TEXTURE, uv);
 	vec3 rgb = a > 0.0 ? texture(TEXTURE, uv).rgb : halo;
 	float ring = 0.0;

@@ -18,7 +18,7 @@ func build() -> void:
 		["Laufen", move, "Linker Stick"],
 		["Sprint", _k("sprint"), _p("sprint")],
 		["Pass (halten = härter)", _k("pass"), _p("pass")],
-		["Schuss (halten = härter, Richtung zielt)", _k("shot"), _p("shot")],
+		["Schuss (halten = härter)", _k("shot"), _p("shot")],
 		["Lupfer über die Stöcke", _k("lob"), _p("lob")],
 		["Steilpass in den Lauf", _k("through"), _p("through")],
 	]))
@@ -26,9 +26,14 @@ func build() -> void:
 		["Stocheinsatz", _k("shot"), _p("shot")],
 		["Blocken", _k("lob"), _p("lob")],
 		["Spieler wechseln", "%s oder %s" % [_k("pass"), _k("switch")], "%s oder %s" % [_p("pass"), _p("switch")]],
-		["Bully gewinnen: im Pfiff drücken", _k("pass"), _p("pass")],
+		["Bully: beim Pfiff drücken", _k("pass"), _p("pass")],
 		["Pause", "Esc", "Start"],
 	]))
+	var moves: Array = []
+	for a: Dictionary in Game.BIND_ACTIONS:
+		if a.get("group", "") == "move":
+			moves.append([a.name, _k(a.id), _p(a.id)])
+	row.add_child(_block("MOVES", moves))
 	var t := MenuTile.new("BELEGUNG ÄNDERN", "", "", Vector2(0, 80), 36)
 	t.pressed.connect(_change)
 	body.add_child(t)
@@ -48,10 +53,10 @@ func _block(title: String, rows: Array) -> Control:
 	var v := UI.grow(UI.vbox(6), true, true)
 	v.add_child(UI.display(title, UI.SIZE_LEAD, UI.VOLT))
 	v.add_child(UI.spacer(4))
-	var cols := [["", 0], ["Tastatur", 170, RowTile.CENTER], ["Gamepad", 150, RowTile.CENTER]]
+	var cols := [["", 0], ["Tastatur", 124, RowTile.CENTER], ["Gamepad", 104, RowTile.CENTER]]
 	v.add_child(RowTile.header(cols))
 	for r: Array in rows:
-		var c := _Plain.new([[r[0], 0], [r[1], 170, RowTile.CENTER, UI.CHALK, "Bold"], [r[2], 150, RowTile.CENTER, UI.CHALK, "Bold"]])
+		var c := _Plain.new([[r[0], 0], [r[1], 124, RowTile.CENTER, UI.CHALK, "Bold"], [r[2], 104, RowTile.CENTER, UI.CHALK, "Bold"]])
 		v.add_child(c)
 	return v
 

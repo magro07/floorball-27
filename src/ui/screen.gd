@@ -42,6 +42,13 @@ func _ready() -> void:
 	build()
 	hints_bar.set_hints(hints())
 	_enter()
+	_refit.call_deferred()
+
+## Umbruch-Texte melden im ersten Bild zu viel Höhe, der Rahmen bleibt sonst zu groß.
+func _refit() -> void:
+	if is_instance_valid(frame):
+		frame.set_offsets_preset(Control.PRESET_FULL_RECT)
+		frame.size = size
 
 func _header() -> Control:
 	var h := UI.hbox(0)

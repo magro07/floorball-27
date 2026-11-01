@@ -9,6 +9,7 @@ var view: Control
 var bug: HudScoreBug
 var radar: HudRadar
 var third: HudThird
+var goal_bar: HudGoalBar
 var tags: Array[HudTag] = []
 var hint: Label
 var hint_plate: Control
@@ -43,6 +44,8 @@ func setup(s: MatchSim) -> void:
 	radar.setup(sim)
 	third = HudThird.new()
 	view.add_child(third)
+	goal_bar = HudGoalBar.new()
+	view.add_child(goal_bar)
 	_hint_plate()
 	sim.event.connect(_on_event)
 	_paint_markers()
@@ -51,6 +54,14 @@ func setup(s: MatchSim) -> void:
 	if sim.cfg.get("tutorial", false):
 		coach = TutorialCoach.new(self)
 		view.add_child(coach)
+
+## Läuft gerade eine Wiederholung? match.gd oder ausgelagert in match_replay.gd.
+static func replay_running(m: Node) -> bool:
+	var r: Variant = m.get("replay")
+	if r != null and r.get("running") != null:
+		return bool(r.running)
+	var i: Variant = m.get("replay_i")
+	return i != null and float(i) >= 0.0
 
 func _settings() -> void:
 	radar.visible = bool(Game.settings.get("show_radar", true))
@@ -82,6 +93,8 @@ func _process(dt: float) -> void:
 		return
 	bug.tick(dt)
 	third.tick(dt)
+	goal_bar.tick(dt)
+	hint.visible = goal_bar.left <= 0.0
 	if radar.visible:
 		radar.queue_redraw()
 	# Der alte Text-Balken über dem Spieler ist durch die Leiste im HudTag ersetzt.
@@ -90,26 +103,15 @@ func _process(dt: float) -> void:
 		for m: Node3D in meters:
 			m.visible = false
 
-func _team_card_fill(t: int) -> Color:
-	return Color(UI.team_color(sim.teams[t]), 1.0)
-
 ## Ereignisse mit eigener Einblendung. match.gd meldet dieselben auch über show_banner,
 ## das wird im selben Bild übergangen.
 func _on_event(kind: String, d: Dictionary) -> void:
 	match kind:
+		"shootout_result":
+			bug.so_marks[d.team].append(d.scored)
 		"goal":
 			_own_frame = Engine.get_process_frames()
-			var t: int = d.team
-			var scorer: SimPlayer = d.scorer
-			var line := ""
-			if d.own or scorer == null:
-				line = "Eigentor" + (" von %s" % scorer.name_ if scorer != null else "")
-			else:
-				line = "#%d %s" % [scorer.number, scorer.name_]
-				if d.assist != null:
-					line += "   Vorlage: %s" % d.assist.name_
-			var sc := "%s %d : %d %s" % [sim.teams[0].abbr, sim.score[0], sim.score[1], sim.teams[1].abbr]
-			third.say("TOR!", line, 4.8, sim.teams[t], sc, _team_card_fill(t), UI.VOLT, 84)
+			goal_bar.show_goal(sim, d)
 		"foul":
 			_own_frame = Engine.get_process_frames()
 			var p: SimPlayer = d.player
@@ -122,8 +124,14 @@ func show_banner(big: String, small := "", time := 3.0) -> void:
 	third.say(big, small, time)
 
 func set_hint(t: String) -> void:
-	if hint != null:
-		hint.text = t
+	if hint == null:
+		return
+	# match.gd zeigt beim Anpfiff die Standardbelegung: durch die echte ersetzen.
+	hint.text = controls_hint() if t.begins_with("J Pass") else t
+
+func controls_hint() -> String:
+	var l := func(a: String) -> String: return Game.input_label(a)
+	return "%s Pass · %s Schuss · %s Lupfer · %s Steilpass · %s Sprint · %s Wechsel · %s Pause" % [l.call("pass"), l.call("shot"), l.call("lob"), l.call("through"), l.call("sprint"), l.call("switch"), "Start" if Game.pad_active else "Esc"]
 
 # ---------------------------------------------------------------- Pausen- und Endbild
 
@@ -134,6 +142,7 @@ func show_stats(title: String, foot: String) -> void:
 	var full: bool = sim.phase == MatchSim.Phase.FULL_TIME
 	board = StatsOverlay.new(self, title, foot, full)
 	top.add_child(board)
+	view.visible = false
 	game_node.paused = true
 	_stats_open = true
 
@@ -141,6 +150,7 @@ func hide_stats() -> void:
 	if board != null:
 		board.queue_free()
 		board = null
+	view.visible = true
 
 ## Weiter aus dem Pausenbild: match.gd wartet auf ui_accept und läuft dafür wieder an.
 func stats_continue() -> void:

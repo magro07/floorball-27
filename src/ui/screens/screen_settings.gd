@@ -3,7 +3,7 @@ extends Screen
 ## Einstellungen. Alles wirkt sofort und wird gespeichert. in_match blendet aus, was erst
 ## in der nächsten Partie gilt.
 
-const TABS := ["Spiel", "Grafik", "Ton", "Anzeige", "Tasten"]
+const TABS := ["Spiel", "Grafik", "Ton", "Anzeige", "Tasten", "Moves"]
 
 var in_match := false
 var tabs: TabStrip
@@ -78,7 +78,9 @@ func _tab(i: int) -> void:
 		3:
 			_view()
 		4:
-			_keys()
+			_keys("")
+		5:
+			_keys("move")
 	refresh_hints()
 	_grab_first.call_deferred()
 
@@ -143,7 +145,7 @@ func _view() -> void:
 		t.focus_entered.connect(show_info.bind("Einführung", "Lernt dir in wenigen Schritten die Steuerung im echten Spiel."))
 		_add(t)
 
-func _keys() -> void:
+func _keys(group: String) -> void:
 	var head := UI.hbox(0)
 	var m := UI.margin(30, 0, 30, 0)
 	m.add_child(head)
@@ -154,13 +156,15 @@ func _keys() -> void:
 	head.get_child(-1).custom_minimum_size.x = 150
 	list.add_child(m)
 	for a: Dictionary in Game.BIND_ACTIONS:
+		if String(a.get("group", "")) != group:
+			continue
 		var r := BindRow.new(a)
 		r.chosen.connect(_capture)
 		_add(r)
 	var t := MenuTile.new("BELEGUNG ZURÜCKSETZEN", "", "", Vector2(0, 64), 30)
 	t.pressed.connect(func():
 		Game.reset_bindings()
-		_tab(4)
+		_tab(tabs.index)
 		Toast.say(self, "Standardbelegung wiederhergestellt"))
 	t.focus_entered.connect(show_info.bind("Zurücksetzen", "Stellt die Standardbelegung für Tastatur und Gamepad wieder her."))
 	list.add_child(t)
@@ -184,7 +188,7 @@ func capture_refused(text: String) -> void:
 
 func hints() -> Array:
 	var h: Array = [["prev", "Bereich wechseln"]]
-	if tabs != null and tabs.index == 4:
+	if tabs != null and tabs.index >= 4:
 		h.append(["accept", "Taste ändern"])
 	else:
 		h.append(["move", "Wert ändern"])
@@ -223,7 +227,7 @@ class _Capture extends Control:
 		l.offset_top = -80
 		l.offset_bottom = 10
 		add_child(l)
-		var s := UI.label("%s · Esc bricht ab" % row.action.name, UI.SIZE_LEAD, UI.CHALK, "Medium", HORIZONTAL_ALIGNMENT_CENTER)
+		var s := UI.label("%s · Esc oder Select bricht ab" % row.action.name, UI.SIZE_LEAD, UI.CHALK, "Medium", HORIZONTAL_ALIGNMENT_CENTER)
 		s.set_anchors_preset(Control.PRESET_CENTER)
 		s.anchor_left = 0.0
 		s.anchor_right = 1.0
@@ -240,8 +244,11 @@ class _Capture extends Control:
 				_finish("")
 			elif col == 0:
 				_key(code)
-		elif col == 1 and e is InputEventJoypadButton and e.pressed:
-			_pad(e.button_index)
+		elif e is InputEventJoypadButton and e.pressed:
+			if col == 0 or e.button_index == JOY_BUTTON_BACK:
+				_finish("")  # Am Gamepad lässt sich keine Taste aufnehmen: abbrechen
+			else:
+				_pad(e.button_index)
 		elif col == 1 and e is InputEventJoypadMotion and e.axis_value > 0.6 and e.axis in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]:
 			_pad(Game.PAD_AXIS + e.axis)
 
@@ -255,7 +262,7 @@ class _Capture extends Control:
 		_finish(Game.bind_key(row.action.id, code))
 
 	func _pad(code: int) -> void:
-		if code in [JOY_BUTTON_START, JOY_BUTTON_BACK, JOY_BUTTON_GUIDE, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]:
+		if code in [JOY_BUTTON_START, JOY_BUTTON_GUIDE, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]:
 			owner_screen.capture_refused("Diese Taste ist fest vergeben.")
 			return
 		_finish(Game.bind_pad(row.action.id, code))

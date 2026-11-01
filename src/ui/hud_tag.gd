@@ -27,7 +27,7 @@ func _process(_dt: float) -> void:
 
 func _draw() -> void:
 	var humans: Array = game_node.humans
-	if index >= humans.size() or game_node.get("replay_i") != null and float(game_node.replay_i) >= 0.0:
+	if index >= humans.size() or MatchHud.replay_running(game_node):
 		return
 	var hc: HumanController = humans[index]
 	var s: SimPlayer = hc.sel

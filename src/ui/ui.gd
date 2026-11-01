@@ -30,6 +30,7 @@ static var _fonts := {}
 static var _crests := {}
 static var _dark := {}
 static var _halo: ShaderMaterial
+static var _halo_small: ShaderMaterial
 static var _theme: Theme
 static var _backplate: Shader
 
@@ -167,7 +168,10 @@ static func crest_rect(t: Dictionary, size_px: float) -> TextureRect:
 		if _halo == null:
 			_halo = ShaderMaterial.new()
 			_halo.shader = load("res://src/ui/crest_halo.gdshader")
-		r.material = _halo
+			_halo_small = _halo.duplicate()
+			_halo_small.set_shader_parameter("radius", 0.05)
+			_halo_small.set_shader_parameter("zoom", 1.14)
+		r.material = _halo_small if size_px <= 80.0 else _halo
 	return r
 
 ## Schrift, die auf einer Fläche gut lesbar ist.

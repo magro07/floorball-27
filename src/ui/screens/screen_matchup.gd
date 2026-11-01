@@ -61,6 +61,7 @@ func _side(i: int, tag: String) -> Control:
 	v.add_child(cr)
 	var n := UI.display(String(t.name).to_upper(), 42, UI.CHALK, HORIZONTAL_ALIGNMENT_CENTER)
 	n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	n.custom_minimum_size.x = 400  # ohne Breite meldet der Umbruch im ersten Bild eine riesige Höhe
 	v.add_child(n)
 	v.add_child(UI.label("%s · Platz %d" % [Game.league_name(int(t.league), true), int(t.table.rank)], UI.SIZE_SMALL, UI.CHALK, "Medium", HORIZONTAL_ALIGNMENT_CENTER))
 	v.add_child(UI.spacer(6))

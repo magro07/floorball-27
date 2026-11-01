@@ -13,6 +13,17 @@ func _init() -> void:
 func _ready() -> void:
 	super()
 	Sfx.loop("menu_music_loop", "Music", 0.0)
+	if not bool(Game.settings.tutorial_done) and not Game.dev_mode:
+		_welcome.call_deferred()
+
+## Erster Start: Einführung anbieten, einmalig.
+func _welcome() -> void:
+	var box := ConfirmBox.new("Willkommen bei Floorball 27. Die Einführung zeigt dir die Steuerung direkt auf dem Feld und dauert nur ein paar Minuten.", "Los geht's", "Später")
+	add_child(box)
+	box.closed.connect(func(yes: bool):
+		Game.set_setting("tutorial_done", true)
+		if yes:
+			_tutorial())
 
 func _header() -> Control:
 	var h := UI.vbox(0)

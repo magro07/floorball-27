@@ -213,7 +213,11 @@ func _tour() -> void:
 	await _tour_menus()
 	await _tour_season_data()
 	await _tour_keys()
+	await _tour_mouse()
+	await _tour_settings_effect()
 	await _tour_match()
+	await _tour_break()
+	await _tour_two_players()
 	await _tour_season_match()
 	await _tour_tutorial()
 
@@ -350,6 +354,176 @@ func _tour_keys() -> void:
 	_ok(Game.key_for("pass") == KEY_J, "Zurücksetzen stellt J wieder her")
 	await _tap(KEY_ESCAPE)
 	await _wait(0.2)
+	host.open(func() -> Screen: return ScreenSettings.new(false, 5))
+	await _wait(0.5)
+	var mv := _focus() as BindRow
+	_ok(mv != null and mv.action.id == "shot_fake", "Moves-Reiter mit eigener Belegung")
+	await _tap(KEY_ENTER)
+	await _wait(0.2)
+	await _tap(KEY_B)
+	await _wait(0.2)
+	_ok(Game.key_for("shot_fake") == KEY_B, "Move frei belegt")
+	Game.reset_bindings()
+	await _tap(KEY_ESCAPE)
+	await _wait(0.2)
+
+func _click(c: Control, at := Vector2(-1, -1)) -> void:
+	var p: Vector2 = c.get_global_rect().get_center() if at.x < 0.0 else c.get_global_rect().position + at
+	# Ereignisse kommen in Fensterkoordinaten, die Menüs rechnen in 1920 x 1080.
+	var scr: Vector2 = get_viewport().get_screen_transform() * get_viewport().get_canvas_transform() * p
+	var m := InputEventMouseMotion.new()
+	m.position = scr
+	m.global_position = scr
+	Input.parse_input_event(m)
+	await _wait(0.12)
+	for down: bool in [true, false]:
+		var b := InputEventMouseButton.new()
+		b.button_index = MOUSE_BUTTON_LEFT
+		b.pressed = down
+		b.position = scr
+		b.global_position = scr
+		Input.parse_input_event(b)
+		await _wait(0.1)
+	await _wait(0.1)
+
+func _tour_mouse() -> void:
+	host.home()
+	await _wait(0.5)
+	var scr: ScreenHome = host.screen
+	await _click(scr.first)
+	await _wait(0.3)
+	_ok(host.screen is ScreenTeams, "Maus: Kachel öffnet die Teamwahl")
+	var t: ScreenTeams = host.screen
+	await _click(t.tabs._tabs[2])
+	await _wait(0.3)
+	_ok(t.tabs.index == 2 and t.cards.size() == 10, "Maus: Reiter wählt die 2. FBL Nord/West")
+	await _click(t.cards[3])
+	await _wait(0.3)
+	_ok(host.screen is ScreenTeams and host.screen.step == 1, "Maus: Karte wählt das Team")
+	host.select.away = host.select.home
+	host.select.away = Game.league_teams(2447)[0]
+	host.open(ScreenMatchup.new)
+	await _wait(0.5)
+	var row: OptionRow = null
+	for c in host.screen.body.find_children("*", "OptionRow", true, false):
+		if c.title == "Schwierigkeit":
+			row = c
+	var d := int(Game.settings.difficulty)
+	await _click(row, Vector2(row.size.x - 20.0, row.size.y * 0.5))
+	_ok(int(Game.settings.difficulty) == (d + 1) % 4, "Maus: rechter Pfeil erhöht den Wert")
+	await _click(row, Vector2(row.size.x - 340.0, row.size.y * 0.5))
+	_ok(int(Game.settings.difficulty) == d, "Maus: linker Pfeil senkt den Wert")
+	var bk: Control = host.screen.hints_bar.get_child(-1)
+	_ok(bk.get_global_rect().end.y <= 1080.0, "Fußzeile bleibt im Bild")
+	await _click(bk)
+	await _wait(0.3)
+	_ok(host.screen is ScreenTeams, "Maus: Zurück in der Fußzeile")
+	host.home()
+	await _wait(0.3)
+
+## Einstellungen, die dieser Bereich selbst umsetzt, und die Werte für die anderen Bereiche.
+func _tour_settings_effect() -> void:
+	Game.set_setting("music", 0.25)
+	var mi := AudioServer.get_bus_index("Music")
+	_ok(absf(AudioServer.get_bus_volume_db(mi) - (linear_to_db(0.25) - 6.0)) < 0.1, "Musik wirkt auf den Bus")
+	Game.set_setting("sfx", 0.0)
+	_ok(AudioServer.is_bus_mute(AudioServer.get_bus_index("Game")), "Effekte auf 0 schalten stumm")
+	Game.set_setting("sfx", 1.0)
+	Game.set_setting("crowd", 0.5)
+	_ok(absf(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Crowd")) - (linear_to_db(0.5) - 2.0)) < 0.1, "Publikum wirkt auf den Bus")
+	Game.set_setting("music", 0.7)
+	Game.set_setting("crowd", 0.8)
+	Game.set_setting("length_idx", 2)
+	_ok(is_equal_approx(float(Game.make_match_cfg(0, 1, [true, false]).period_sec), 300.0), "Drittellänge landet in der Partie")
+	Game.set_setting("difficulty", 3)
+	_ok(int(Game.make_match_cfg(0, 1, [true, false]).diff[1]) == 3, "Schwierigkeit landet in der Partie")
+	Game.set_setting("difficulty", 1)
+	Game.set_setting("length_idx", 1)
+	Game.dev_mode = false
+	var win := get_window()
+	Game.settings.fullscreen = false
+	Game.settings.resolution = "1600x900"
+	Game.apply_video()
+	await _wait(0.5)
+	_ok(win.mode == Window.MODE_WINDOWED and win.size == Vector2i(1600, 900), "Fenster und Auflösung wirken (%s)" % win.size)
+	Game.settings.resolution = "1280x720"
+	Game.apply_video()
+	await _wait(0.5)
+	Game.settings.fullscreen = true
+	Game.apply_video()
+	await _wait(0.5)
+	_ok(win.mode == Window.MODE_FULLSCREEN, "Vollbild wirkt")
+	var vp := get_viewport()
+	Game.settings.quality = 0
+	Game.apply_video()
+	_ok(vp.msaa_3d == Viewport.MSAA_DISABLED, "Grafikstufe 0 schaltet MSAA ab")
+	Game.settings.quality = 2
+	Game.apply_video()
+	Game.dev_mode = true
+	var saved: Variant = JSON.parse_string(FileAccess.get_file_as_string(Game.data_dir + Game.SETTINGS_FILE))
+	_ok(saved is Dictionary and saved.has("bindings") and saved.has("assist_shot"), "Einstellungen liegen in der Datei")
+
+## Drittelpause: Aufstellung ändern und weiterspielen.
+func _tour_break() -> void:
+	host.select.home = 2
+	host.select.away = 5
+	host.select.humans = [true, false]
+	host.kickoff()
+	await _wait(7.0)
+	var m: Match = host.match_node
+	m.sim.clock = 0.2
+	await _wait(3.0)
+	_ok(m.hud.board != null and m.paused, "Drittelpause zeigt das Pausenbild")
+	_ok(m.hud.bug.clock_text() == "20:00", "Uhr steht in der Pause auf 20:00")
+	await _save("break")
+	await _pad(JOY_BUTTON_RIGHT_SHOULDER)
+	await _wait(0.3)
+	await _save("break_stats")
+	await _pad(JOY_BUTTON_LEFT_SHOULDER)
+	await _wait(0.2)
+	await _pad(JOY_BUTTON_DPAD_RIGHT)
+	await _pad(JOY_BUTTON_A)
+	await _wait(0.4)
+	var lu := get_viewport().gui_get_focus_owner()
+	_ok(lu is PlayerCard, "Aufstellung in der Drittelpause offen")
+	await _pad(JOY_BUTTON_A)
+	await _pad(JOY_BUTTON_DPAD_DOWN)
+	await _pad(JOY_BUTTON_A)
+	await _wait(0.3)
+	_ok(int(Game.match_cfg.get("lineup_rev", 0)) > 0, "Tausch steht in Game.match_cfg")
+	await _pad(JOY_BUTTON_B)
+	await _wait(0.4)
+	_ok(_title() == "WEITER", "Zurück auf dem Pausenbild")
+	await _pad(JOY_BUTTON_A)
+	await _wait(1.0)
+	_ok(m.hud.board == null and not m.paused and not m.sim.hold, "Spiel läuft nach der Pause weiter")
+	_ok(m.sim.period == 2 or m.sim.phase == MatchSim.Phase.PERIOD_BREAK, "Zweites Drittel kommt")
+	m.hud.give_up()
+	await _wait(0.8)
+
+func _tour_two_players() -> void:
+	host.select.home = 2
+	host.select.away = 5
+	host.select.humans = [true, true]
+	host.kickoff()
+	await _wait(8.0)
+	var m: Match = host.match_node
+	_ok(m.humans.size() == 2, "2 Spieler: zwei Eingaben")
+	await _playing(m)
+	await _save("two_players")
+	m.hud.give_up()
+	await _wait(0.8)
+	host.select.humans = [true, false]
+	host.select.mode = "shootout"
+	host.kickoff()
+	await _wait(7.0)
+	m = host.match_node
+	_ok(m.sim.so_only, "Penaltyschießen läuft")
+	await _wait(10.0)
+	await _save("shootout")
+	m.hud.give_up()
+	await _wait(0.8)
+	host.select.mode = "quick"
 
 func _tour_match() -> void:
 	host.select.home = 2
@@ -402,12 +576,18 @@ func _tour_match() -> void:
 	await _wait(0.5)
 
 func _tour_season_match() -> void:
-	Game.new_season(2, true)
+	Game.new_season(2)
 	host.play_season_game(Game.season_next_game())
 	await _wait(7.0)
 	var m: Match = host.match_node
 	var sim: MatchSim = m.sim
 	_ok(sim.cfg.get("season", false), "Saisonspiel gestartet")
+	var md: Dictionary = Game.matchday_for(sim.cfg)
+	_ok((md.games as Array).size() == 6, "Spieltag mit allen sechs Paarungen")
+	var cpu: Dictionary = {}
+	for g: Dictionary in md.games:
+		if not g.user:
+			cpu = g
 	sim.period = MatchSim.PERIODS
 	sim.score[0] = 3
 	sim.goal_log.append({"team": 0, "name": sim.roster[0][3].name_, "num": 1, "clock": 300.0, "period": 3, "assist": sim.roster[0][4].name_, "own": false})
@@ -420,6 +600,11 @@ func _tour_season_match() -> void:
 	await _wait(1.2)
 	_ok(host.match_node == null and host.screen is ScreenSeason, "Weiter führt zur Saison")
 	_ok(int(Game.season.round) == 1, "Spieltag gewertet")
+	var same := false
+	for res: Array in Game.season.results[0]:
+		if int(res[0]) == int(cpu.home) and int(res[1]) == int(cpu.away):
+			same = int(res[2]) == int(cpu.sim.gh) and int(res[3]) == int(cpu.sim.ga)
+	_ok(same, "Spielplan in der Pause und Ergebnis stimmen überein")
 	_ok(host.screen.tabs.index == 3, "Ergebnisse des Spieltags werden gezeigt")
 	var key := "%d:%s" % [int(sim.cfg.team_idx[0]), sim.roster[0][3].name_]
 	_ok(Game.season.scorers.has(key), "Torschütze steht in der Scorerliste")
