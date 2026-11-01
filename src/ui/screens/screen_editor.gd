@@ -16,6 +16,8 @@ const BEARDS := [0.0, 0.35, 0.95]
 const BEARD_NAMES := ["Kein Bart", "Stoppeln", "Vollbart"]
 const FACE := [["jaw", "Kiefer"], ["chin", "Kinn"], ["nose", "Nase"], ["cheek", "Wangen"], ["brow", "Brauen"], ["lips", "Lippen"]]
 
+static var draft: Dictionary = {}  ## Neue Figur, bleibt beim Zurück aus der Vereinswahl erhalten.
+
 var is_new: bool
 var f: Dictionary = {}
 var tabs: TabStrip
@@ -33,13 +35,16 @@ func _init(new_career := true) -> void:
 
 func _ready() -> void:
 	Career.load_world()
-	if is_new:
+	if is_new and not draft.is_empty():
+		f = draft
+	elif is_new:
 		var r := RandomNumberGenerator.new()
 		r.randomize()
 		var woman := false
-		f = {"first": _rand(r, Career.world.names.first_m), "last": _rand(r, Career.world.names.last), "num": r.randi_range(2, 99), "pos": "C", "hand": "R", "woman": woman,
+		draft = {"first": _rand(r, Career.world.names.first_m), "last": _rand(r, Career.world.names.last), "num": r.randi_range(2, 99), "pos": "C", "hand": "R", "woman": woman,
 			"look": {"skin": PlayerKit.SKINS[0], "hair": PlayerKit.HAIRS[0], "style": STYLES_M[0], "beard": 0.0, "shoe": COLORS[0], "stick": COLORS[8], "shaft": COLORS[1], "sock": COLORS[0],
 				"height": 1.0, "build": 0.0, "jubel": "celebrate", "morph": {}}}
+		f = draft
 	else:
 		f = Game.career.d.player
 	super()
@@ -146,7 +151,9 @@ func _person() -> void:
 	_add(OptionRow.choice("Schusshand", ["Rechts", "Links"], 0 if f.hand == "R" else 1, func(i: int): f.hand = "R" if i == 0 else "L"))
 	var jub: Array = Career.world.jubel
 	var ids: Array = jub.map(func(j): return j.id)
-	_add(OptionRow.choice("Torjubel", jub.map(func(j): return j.name), _idx(ids, f.look.get("jubel", "celebrate")), func(i: int): _set_look("jubel", ids[i])))
+	_add(OptionRow.choice("Torjubel", jub.map(func(j): return j.name), _idx(ids, f.look.get("jubel", "celebrate")), func(i: int):
+		_set_look("jubel", ids[i])
+		preview.cheer.call_deferred(ids[i])))
 
 func _rand_name() -> String:
 	var r := RandomNumberGenerator.new()

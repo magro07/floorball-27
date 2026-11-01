@@ -40,6 +40,7 @@ func _start(i: int) -> void:
 	s.team = i
 	s.mode = mode
 	var c := Career.create(s)
+	ScreenEditor.draft = {}
 	Game.enter_career(c)
 	c.begin()
 	Game.enter_career(c)

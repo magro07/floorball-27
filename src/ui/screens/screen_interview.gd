@@ -28,7 +28,14 @@ func build() -> void:
 	body.add_child(row)
 	var v := UI.vbox(10)
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
-	v.add_child(ReporterFigure.new(reporter))
+	var fig := LookPreview.new(Vector2(380, 460), true)
+	fig.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fig.mic = Color(String(reporter.c))
+	fig.yaw = -0.18
+	v.add_child(fig)
+	var woman: bool = (Career.world.names.first_f as Array).has(String(reporter.name).get_slice(" ", 0))
+	var hair := {"hair": String(reporter.hair), "style": "bob" if woman else "side", "beard": 0.0}
+	fig.show_look(hair, String(reporter.name), woman, 0, "", {"id": "presse", "name": "Presse", "c1": "#272b34", "c2": "#3d424e"}, true)
 	v.add_child(UI.label(String(reporter.name), UI.SIZE_LEAD, UI.CHALK, "Bold", HORIZONTAL_ALIGNMENT_CENTER))
 	v.add_child(UI.label(String(reporter.medium), UI.SIZE_SMALL, UI.MUTED, "Medium", HORIZONTAL_ALIGNMENT_CENTER))
 	row.add_child(v)

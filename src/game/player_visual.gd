@@ -51,7 +51,7 @@ func setup(p: SimPlayer, team: Dictionary, kit_alt: bool) -> void:
 		_bind_rig("goalie" if p.is_keeper() else "player")
 
 ## Kleidung, Maße und Jubel aus dem Merkmals-Dictionary.
-func _wear(look: Dictionary, team: Dictionary, kit_alt: bool, number: int, last: String, woman: bool, keeper: bool) -> void:
+func _wear(look: Dictionary, team: Dictionary, kit_alt: bool, number: int, last: String, woman: bool, keeper: bool, bare := false) -> void:
 	var mats := {
 		"kit": PlayerKit.kit_material(team, kit_alt, keeper, number, last),
 		"body": PlayerKit.body_material(look, team, kit_alt, keeper),
@@ -61,7 +61,7 @@ func _wear(look: Dictionary, team: Dictionary, kit_alt: bool, number: int, last:
 		PlayerKit.set_socks(mats.kit, look.sock)
 	if look.has("shaft"):
 		mats["stick"] = PlayerKit.stick_material(look, team, kit_alt)
-	_dress(model, mats, look, woman)
+	_dress(model, mats, look, woman, bare)
 	_pony_on = look.style in PONY_STYLES and not keeper
 	var h: float = look.get("height", 1.0)
 	var w: float = 1.0 + float(look.get("build", 0.0)) * 0.1
@@ -77,16 +77,15 @@ func _custom_look(p: SimPlayer, team: Dictionary) -> Dictionary:
 	return {}
 
 ## Figur für die Vorschau im Editor, ohne Simulation.
-func setup_preview(custom: Dictionary, full_name: String, woman: bool, number: int, last: String, team: Dictionary) -> void:
+func setup_preview(custom: Dictionary, full_name: String, woman: bool, number: int, last: String, team: Dictionary, bare := false) -> void:
 	var ps := _scene(false)
 	if ps == null:
 		return
 	model = ps.instantiate()
 	add_child(model)
 	var look := PlayerKit.look_from(custom, full_name, woman, false)
-	_wear(look, team, false, number, last, woman, false)
+	_wear(look, team, false, number, last, woman, false, bare)
 	_variant = PlayerKit.stable_hash(full_name)
-	_mode = 2
 	anim = _find_anim(model)
 	if anim != null:
 		_bind_rig("player")

@@ -54,7 +54,7 @@ func build() -> void:
 	var running := FileAccess.file_exists(Game.data_dir + Career.SAVE_FILE)
 	_tile(big, "KARRIERE", "Laufbahn fortsetzen" if running else "Eigene Figur, von der 2. Liga nach oben", "flag", Vector2(330, 300), 54, _career)
 	var col := UI.vbox(14)
-	_tile(col, "PENALTYSCHIESSEN", "Mann gegen Torwart", "goal", Vector2(310, 143), 32, _pick.bind("shootout", [true, false]))
+	_tile(col, "PENALTYSCHIESSEN", "Mann gegen Torwart", "goal", Vector2(310, 143), 27, _pick.bind("shootout", [true, false]))
 	_tile(col, "TRAINING", "Ohne Uhr und Fouls", "cone", Vector2(310, 143), 32, _pick.bind("training", [true, false]))
 	big.add_child(col)
 	var col2 := UI.vbox(14)

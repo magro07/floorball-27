@@ -115,6 +115,16 @@ func _hub() -> void:
 	left.add_child(go)
 	first = go
 	left.add_child(_status())
+	left.add_child(UI.spacer(4))
+	left.add_child(UI.label("LETZTE SPIELE", UI.SIZE_TINY, UI.MUTED))
+	var done: Array = c.calendar().filter(func(e): return e.done)
+	for e: Dictionary in done.slice(-3):
+		var mine: bool = int(e.home) == int(c.d.team)
+		var other: Dictionary = Game.teams[int(e.away if mine else e.home)]
+		var own := "%d T, %d V, Note %.1f" % [int(e.g), int(e.a), float(e.rate)] if e.has("g") and float(e.rate) > 0.0 else "nicht gespielt"
+		left.add_child(UI.label("ST %d  %s  %d:%d  %s" % [int(e.day), other.name, int(e.gh), int(e.ga), own], UI.SIZE_SMALL, UI.CHALK, "Medium"))
+	if done.is_empty():
+		left.add_child(UI.label("Noch kein Spiel", UI.SIZE_SMALL, UI.MUTED, "Medium"))
 	if c.d.ended:
 		var fresh := MenuTile.new("NEUE KARRIERE", "Der Spielstand wird ersetzt", "flag", Vector2(0, 120), 40)
 		fresh.pressed.connect(_fresh)
@@ -278,7 +288,7 @@ func _profile() -> void:
 		mid.add_child(StatBar.new(Career.ATTR_NAMES[a], float(p.attrs[a]) * 100.0))
 	mid.add_child(UI.spacer(8))
 	var moves: Array = (Career.world.moves as Array).map(func(m):
-		return ("✓ " if (p.moves as Array).has(m.id) else "· ") + String(m.name))
+		return (("✓ " if (p.moves as Array).has(m.id) else "· ") + String(m.name)).replace(" ", "\u00a0"))
 	mid.add_child(_para("MOVES", "   ".join(PackedStringArray(moves))))
 	var ct: Dictionary = c.d.contract
 	mid.add_child(_para("VERTRAG", "%s, noch %d Jahr(e), %d € im Monat" % [ct.role, int(ct.years), int(ct.salary)]))
