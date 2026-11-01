@@ -182,6 +182,13 @@ static func team_color(t: Dictionary) -> Color:
 		return c2 if c2.get_luminance() > 0.09 else Color("#8a8f98")
 	return c
 
+## Dieselbe Farbe, aber hell genug für kleine Marken und Balken auf Karbon.
+static func bright(c: Color, min_lum := 0.42) -> Color:
+	var out := c
+	while out.get_luminance() < min_lum:
+		out = out.lerp(Color.WHITE, 0.12)
+	return out
+
 ## Vollflächiger Hintergrund mit Unschärfe und Teamfarben.
 static func backplate() -> ColorRect:
 	if _backplate == null:
