@@ -20,6 +20,7 @@ Stand der technischen Vorbereitung für Android und iOS. Kein Store-Eintrag, kei
 | `--mobil` | nur Mobilstufe, für Vergleichsbilder |
 | `--safe=l,o,r,u` | Notch in Fensterpixeln vortäuschen |
 | `--touchtest` | Rundgang, zusammen mit `--human --profil=<pfad>` |
+| `--touchboot` | Erster Start ohne Entwicklermodus und ohne Hover, mit leerem `--profil=<pfad>` |
 
 ```bash
 xvfb-run -a -s "-screen 0 2400x1080x24" godot --path . --rendering-driver vulkan --rendering-method mobile --resolution 2400x1080 -- --human --touch --touchtest --profil=/tmp/fb --shotdir=/tmp/fb
@@ -50,7 +51,7 @@ Stick links, er folgt dem Daumen im linken Bereich. Tasten rechts: Schuss, Pass,
 
 ![Touch](mobil/touch_2400x1080.jpg)
 
-Menüs: Tippen wird in `touch_menu.gd` zum Klick, Ziehen scrollt, und die Touch-Ereignisse erreichen die GUI nicht direkt, sonst wirkt ein Tipp doppelt. Ein Tipp bis 44 virtuelle Pixel neben einer Schaltfläche zählt für sie.
+Menüs: `touch_menu.gd` gibt einen Tipp erst beim Loslassen als Touch-Ereignis an die GUI, Ziehen scrollt. Debug-Pakete zeigen oben eine Diagnosezeile mit Tippzähler, Position, Fokus, Bildschirm, fps und Fenstergröße. Ein Tipp bis 44 virtuelle Pixel neben einer Schaltfläche zählt für sie.
 
 Die Oberfläche skaliert nach `Platform.UI_MIN` (1790 × 870, darunter laufen Menüs über). Die Safe Area rückt Menüs und feste Einblendungen ein. Geprüft bei 16:9, 20:9 mit Notch, 21:9 und 2556 × 1179 mit Notch.
 

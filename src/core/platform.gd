@@ -29,7 +29,7 @@ var _menu: Node
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	var real := OS.has_feature("mobile")
-	touch = real or "--touch" in args or "--touchtest" in args
+	touch = real or "--touch" in args or "--touchtest" in args or "--touchboot" in args
 	mobile = touch or "--mobil" in args
 	for a: String in args:
 		if a.begins_with("--safe="):
@@ -60,6 +60,8 @@ func _ready() -> void:
 	add_child(_menu)
 	if "--touchtest" in args:
 		add_child(load("res://src/ui/touch_selftest.gd").new())
+	if "--touchboot" in args:
+		add_child(load("res://src/ui/touch_boot_test.gd").new())
 
 ## Beim ersten Start auf dem Gerät greift die Mobilstufe statt der Desktop-Vorgabe.
 func _first_start() -> void:
