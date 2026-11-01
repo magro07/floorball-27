@@ -44,7 +44,7 @@ func setup(p: SimPlayer, team: Dictionary, kit_alt: bool) -> void:
 	var last := _last_name(p, team)
 	var mats := {
 		"kit": PlayerKit.kit_material(team, kit_alt, p.is_keeper(), p.number, last),
-		"body": PlayerKit.body_material(look, team, kit_alt),
+		"body": PlayerKit.body_material(look, team, kit_alt, p.is_keeper()),
 		"head": PlayerKit.head_material(look),
 	}
 	_dress(model, mats, look, woman)
@@ -56,6 +56,22 @@ func setup(p: SimPlayer, team: Dictionary, kit_alt: bool) -> void:
 	if anim != null:
 		_bind_rig("goalie" if p.is_keeper() else "player")
 
+## Schiedsrichter 0 oder 1: gleiche Figur ohne Schläger, steuert sich über play() mit den r_*-Clips.
+func setup_referee(i: int) -> void:
+	var ps := _scene(false)
+	if ps == null:
+		return
+	model = ps.instantiate()
+	add_child(model)
+	var look := PlayerKit.look_of(["Referee A", "Referee B"][i % 2], false, false)
+	var mats := {"kit": PlayerKit.referee_material(), "body": PlayerKit.body_material(look, {}, false), "head": PlayerKit.head_material(look)}
+	_dress(model, mats, look, false, true)
+	_mode = 2
+	anim = _find_anim(model)
+	if anim != null:
+		_bind_rig("player")
+	play("r_idle", 1.0)
+
 func _last_name(p: SimPlayer, team: Dictionary) -> String:
 	for key in ["players", "bench", "spare_keepers"]:
 		for q in team.get(key, []):
@@ -64,14 +80,14 @@ func _last_name(p: SimPlayer, team: Dictionary) -> String:
 	return p.name_.get_slice(" ", p.name_.get_slice_count(" ") - 1)
 
 ## Nur die passenden Teile behalten: Körper, Kopf, eine Frisur.
-func _dress(root: Node, mats: Dictionary, look: Dictionary, woman: bool) -> void:
+func _dress(root: Node, mats: Dictionary, look: Dictionary, woman: bool, bare := false) -> void:
 	var want_body := "body_f" if woman else "body_m"
 	var want_hair: String = "hair_" + look.style
 	var meshes: Array[MeshInstance3D] = []
 	_collect_meshes(root, meshes)
 	for mi in meshes:
 		var n := String(mi.name)
-		var keep := n == want_body or n == "head" or n == want_hair or n == "stick"
+		var keep := n == want_body or n == "head" or n == want_hair or n == "mask" or (n == "stick" and not bare)
 		if not keep:
 			mi.get_parent().remove_child(mi)
 			mi.free()
@@ -543,7 +559,9 @@ func _locomotion(speed: float, dt: float) -> void:
 		i += 1
 	var u := clampf((speed - SPEEDS[i]) / (SPEEDS[i + 1] - SPEEDS[i]), 0.0, 1.0)
 	var stride := lerpf(STRIDE[i], STRIDE[i + 1], u)
-	stride = stride * wf + 2.0 * (wb + ws) if wf < 0.999 else stride
+	stride = stride * wf + 2.2 * wb + 1.73 * ws
+	if i == 0:  # Langsam: voller Gehclip mit kleiner Rate, sonst rutschen die Füße
+		u = smoothstep(0.1, 0.7, speed)
 	_phase = fposmod(_phase + dt * speed / maxf(stride, 0.5), 1.0)
 	var names: Array = BALL if _ball_w >= 0.5 else FREE
 	var fam_s := "d_strafe_" if _ball_w >= 0.5 else "strafe_"

@@ -38,7 +38,14 @@ def S(ball, hand, s=0.13, gL=0.27, sW=0.0):
 
 
 def A(heel, hand, tip=(0.5, -0.5, 0.2), sa=0.0, gL=0.27, sW=0.0):
-    """Schaufel in der Luft: heel = Schaftende, tip = Wunschrichtung der Spitze."""
+    """Schaufel in der Luft: heel = Schaftende, tip = Wunschrichtung der Spitze.
+    Der Abstand Griff-Schaftende ist fest: Das Schaftende rutscht waagerecht auf diese Laenge."""
+    hx, hy, hz = hand
+    dz = hz - heel[2]
+    r = math.sqrt(max(STICK_LEN_GRIP ** 2 - dz * dz, 0.01))
+    ax, ay = heel[0] - hx, heel[1] - hy
+    n = math.hypot(ax, ay) or 1.0
+    heel = (hx + ax / n * r, hy + ay / n * r, heel[2])
     return dict(sH=tuple(heel), sR=tuple(hand), sT=tuple(tip), sA=sa, sG=0.0, sF=0.0, sW=sW, gL=gL)
 
 
@@ -79,7 +86,7 @@ def foot_cycle(phi, v, T_, duty, lift, yc, x, yaw, pk=1.0):
     else:
         u = (phi - duty) / (1 - duty)
         h00, h10, h01, h11 = 2*u**3-3*u**2+1, u**3-2*u**2+u, -2*u**3+3*u**2, u**3-u**2
-        y = h00 * y_lo + h10 * v * Ts * 0.45 + h01 * y_td + h11 * v * Ts * 0.40
+        y = h00 * y_lo + h10 * v * Ts * 0.8 + h01 * y_td + h11 * v * Ts * 1.0
         z0 = Z0 + 0.075 * math.sin(math.radians(max(pitch, 0)))
         z = z0 + lift * math.sin(math.pi * u ** 0.75) ** 1.2
     return (x, y, z, pitch, 0, yaw)
@@ -203,13 +210,13 @@ def add_locomotion(rig):
     rig.bake("back-loop", reverse(gait(3.0, 22, 0.40, 0.11, 0.87, 0.016, 24, 6, 3, 0.10, 0.02, carry(0.02), pk=0.6)), 22, loop=True)
     # Mit Ball: niedriger, beide Haende am Stock, Bewegung aus den Handgelenken
     rig.bake("d_idle-loop", idle(0.010, READY), 60, loop=True)
-    rig.bake("d_walk-loop", gait(1.6, 26, 0.60, 0.07, 0.865, 0.010, 40, 5, 2, 0.095, 0.05, dribble(0.10), pk=0.6), 26, loop=True)
-    rig.bake("dribble-loop", gait(3.2, 23, 0.36, 0.15, 0.855, 0.016, 42, 7, 3, 0.09, 0.05, dribble(D), chest_k=0.5), 23, loop=True)
-    rig.bake("d_run-loop", gait(5.0, 21, 0.28, 0.21, 0.86, 0.020, 44, 8, 3.5, 0.085, 0.07, dribble(0.18, -0.92), chest_k=0.5), 21, loop=True)
-    rig.bake("d_sprint-loop", gait(6.5, 18, 0.24, 0.26, 0.865, 0.024, 46, 9, 3.5, 0.08, 0.09, dribble(0.12, -0.98), chest_k=0.5), 18, loop=True)
-    rig.bake("d_strafe_L-loop", strafe(1, 2.4, 20, dribble(0.10), lean=40), 20, loop=True)
-    rig.bake("d_strafe_R-loop", strafe(-1, 2.4, 20, dribble(0.10), lean=40), 20, loop=True)
-    rig.bake("d_back-loop", reverse(gait(2.8, 22, 0.40, 0.10, 0.855, 0.014, 36, 5, 3, 0.10, 0.0, dribble(0.12), pk=0.6)), 22, loop=True)
+    rig.bake("d_walk-loop", gait(1.5, 26, 0.60, 0.07, 0.865, 0.010, 40, 5, 2, 0.095, 0.05, dribble(0.10), pk=0.6), 26, loop=True)
+    rig.bake("dribble-loop", gait(3.0, 22, 0.36, 0.15, 0.855, 0.016, 42, 7, 3, 0.09, 0.05, dribble(D), chest_k=0.5), 22, loop=True)
+    rig.bake("d_run-loop", gait(5.0, 20, 0.28, 0.21, 0.86, 0.020, 44, 8, 3.5, 0.085, 0.07, dribble(0.18, -0.92), chest_k=0.5), 20, loop=True)
+    rig.bake("d_sprint-loop", gait(7.0, 17, 0.235, 0.27, 0.865, 0.024, 46, 9, 3.5, 0.08, 0.09, dribble(0.12, -0.98), chest_k=0.5), 17, loop=True)
+    rig.bake("d_strafe_L-loop", strafe(1, 2.6, 20, dribble(0.10), lean=40), 20, loop=True)
+    rig.bake("d_strafe_R-loop", strafe(-1, 2.6, 20, dribble(0.10), lean=40), 20, loop=True)
+    rig.bake("d_back-loop", reverse(gait(3.0, 22, 0.40, 0.10, 0.855, 0.014, 36, 5, 3, 0.10, 0.0, dribble(0.12), pk=0.6)), 22, loop=True)
 
 
 # --- Antritt und Abbremsen mit wechselnder Geschwindigkeit ------------------------------
@@ -375,8 +382,8 @@ def zorro_pose(t):
     """Tragen: Ball liegt in der Spitze, Vorhand nach oben, Schlaeger zieht ein S vor dem Koerper."""
     w, w2 = math.sin(2 * math.pi * t), math.sin(4 * math.pi * t)
     d = merge(READY, T(-14 * w, 34, 0), hip=(0.05 * w, 0.03, 0.86))
-    d.update(A((0.10 + 0.34 * w, -0.70 + 0.08 * w2, 0.30 + 0.025 * math.cos(2 * math.pi * t)),
-               (-0.10 + 0.14 * w, -0.34, 0.92), (0.75 + 0.5 * math.cos(2 * math.pi * t), -0.45, 0.28), sa=0.0, gL=0.25,
+    d.update(A((0.10 + 0.34 * w, -0.70 + 0.08 * w2, 0.47 + 0.025 * math.cos(2 * math.pi * t)),
+               (-0.10 + 0.14 * w, -0.34, 1.02), (0.75 + 0.5 * math.cos(2 * math.pi * t), -0.45, 0.28), sa=0.0, gL=0.25,
                sW=62 + 12 * math.cos(2 * math.pi * t)))
     return d
 
@@ -385,19 +392,19 @@ def add_moves(rig):
     # --- zorro_lift: Spitze ueber den Ball, abrollen, Ball rutscht in die Tasche, anheben
     z0 = merge(READY, T(6, 52), hip=(0.03, 0.04, 0.80), **S((0.34, -0.72), (-0.10, -0.40, 0.66)))
     z1 = merge(z0, T(8, 54), hip=(0.03, 0.03, 0.785), **S((0.40, -0.70), (-0.08, -0.38, 0.65), sW=32))
-    z2 = merge(z1, **A((0.24, -0.62, 0.095), (-0.08, -0.36, 0.72), (0.9, -0.5, 0.05), gL=0.26, sW=58))
-    z3 = merge(z2, T(4, 44), hip=(0.02, 0.03, 0.83), **A((0.17, -0.68, 0.22), (-0.09, -0.34, 0.84), (0.85, -0.5, 0.2), gL=0.25, sW=64))
+    z2 = merge(z1, **A((0.24, -0.62, 0.125), (-0.08, -0.36, 0.74), (0.9, -0.5, 0.05), gL=0.26, sW=58))
+    z3 = merge(z2, T(4, 44), hip=(0.02, 0.03, 0.83), **A((0.17, -0.68, 0.32), (-0.09, -0.34, 0.92), (0.85, -0.5, 0.2), gL=0.25, sW=64))
     c0 = zorro_pose(0)
     clip_keys(rig, "zorro_lift", [(0, READY), (6, z0), (10, z1), (14, z2), (20, z3), (27, c0)], 27)
     # --- zorro_carry: Lauf kommt zur Laufzeit aus der Fortbewegung, hier nur Rumpf, Arme, Schlaeger
     rig.bake("zorro_carry-loop", lambda i, t: zorro_pose(t), 36, loop=True)
     # --- zorro_shot: Schlaeger zieht nach hinten, peitscht vorbei, Ball fliegt aus der Spitze
-    s1 = merge(c0, STANCE, T(50, 34), hip=(0.13, 0.05, 0.84), **A((0.66, 0.08, 0.30), (0.00, -0.18, 0.96), (0.7, 0.3, 0.22), gL=0.25, sW=70))
-    s2 = merge(s1, T(22, 40), hip=(0.07, -0.05, 0.82), **A((0.56, -0.42, 0.28), (-0.04, -0.34, 0.92), (0.7, -0.5, 0.15), gL=0.25, sW=56))
+    s1 = merge(c0, STANCE, T(50, 34), hip=(0.13, 0.05, 0.84), **A((0.66, 0.08, 0.44), (0.00, -0.18, 1.04), (0.7, 0.3, 0.22), gL=0.25, sW=70))
+    s2 = merge(s1, T(22, 40), hip=(0.07, -0.05, 0.82), **A((0.56, -0.42, 0.42), (-0.04, -0.34, 1.0), (0.7, -0.5, 0.15), gL=0.25, sW=56))
     s3 = merge(s2, T(-6, 42), hip=(0.0, -0.13, 0.81), fL=foot(0.32, 0.14, 26, 44, z=0.05),
-               **A((0.26, -0.82, 0.28), (-0.10, -0.42, 0.90), (0.6, -0.8, 0.15), gL=0.25, sW=34))
+               **A((0.26, -0.82, 0.42), (-0.10, -0.42, 0.98), (0.6, -0.8, 0.15), gL=0.25, sW=34))
     s4 = merge(s3, T(-26, 34), hip=(-0.07, -0.20, 0.83), fL=foot(0.28, 0.06, 48, 40, z=0.09),
-               **A((-0.14, -1.0, 0.42), (-0.17, -0.48, 0.94), (-0.7, -0.6, 0.3), gL=0.25, sW=0))
+               **A((-0.14, -1.0, 0.50), (-0.17, -0.48, 0.98), (-0.7, -0.6, 0.3), gL=0.25, sW=0))
     clip_keys(rig, "zorro_shot", [(0, c0), (6, s1), (10, s2), (12, s3), (16, s4), (22, s4), (34, READY)], 34)
 
     # --- tunnel: Beine weit, Ball wandert unter dem Koerper durch nach hinten

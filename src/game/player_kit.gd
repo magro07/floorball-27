@@ -6,8 +6,7 @@ const PRINT_SIZE := 256
 const SKINS := ["#f0c8a8", "#e9b995", "#f4d3b8", "#dca47c", "#c58b60", "#f1cdb2", "#e3ae87", "#8c5a3a", "#f3cfb4", "#5f3b28"]
 const HAIRS := ["#2c1d13", "#47301e", "#6d4a26", "#a67c44", "#caa763", "#17130f", "#7d3a1c", "#39261a"]
 const SHOES := ["#e8e9ee", "#14151a", "#e0342c", "#1d56c9", "#f2c21a", "#17a35c", "#ee6a1d", "#b93ad0"]
-const STICKS := ["#ffffff", "#e7ff3c", "#ff5a24", "#26b8ff", "#ff3070", "#1fe080", "#ffffff", "#ffd52e"]
-const KEEPER_SHIRTS := ["#e8d21d", "#ff6a13", "#19c37d", "#7a3cff", "#d7263d", "#00a3c7"]
+const STICKS := ["#ff2a8a", "#e3202b", "#ff2a8a", "#ff5a24", "#e3202b", "#ffd52e", "#26b8ff", "#f4f4f6"]  ## Schaufeln: bunt, meist pink oder rot
 
 static var _shaders := {}
 static var _tex := {}
@@ -92,14 +91,9 @@ static func kit_colors(team: Dictionary, kit_alt: bool, keeper: bool) -> Diction
 		c2 = t
 	var d := {}
 	var h := stable_hash(str(team.get("id", team.get("name", ""))))
-	if keeper:
-		var i := h % KEEPER_SHIRTS.size()
-		for n in KEEPER_SHIRTS.size():
-			var k := Color(KEEPER_SHIRTS[(i + n) % KEEPER_SHIRTS.size()])
-			if contrast(k, c1) > 1.5 and Vector3(k.r - c1.r, k.g - c1.g, k.b - c1.b).length() > 0.5:
-				c2 = c1
-				c1 = k
-				break
+	if keeper:  # Torwart in Schwarz wie in der 1. FBL
+		c1 = Color("#15161a")
+		c2 = Color("#2d2f37")
 	var main := _cloth(c1)
 	var second := _cloth(c2)
 	# Falls beide Farben zu nah liegen: Zierfarbe abheben
@@ -117,8 +111,21 @@ static func kit_colors(team: Dictionary, kit_alt: bool, keeper: bool) -> Diction
 		sh = main
 	d.short = sh
 	d.short2 = main if contrast(main, sh) > 1.3 else second
-	d.design = _bits(h, 2, 4)
+	d.design = 0 if keeper else _bits(h, 2, 4)
 	return d
+
+## Schiedsrichter: gelbes Hemd, schwarze Hose und Stutzen, kein Wappen und kein Rückendruck.
+static func referee_material() -> ShaderMaterial:
+	var m := kit_material({"c1": "#f2d21c", "c2": "#15161a", "id": "referee"}, false, false, 0, "")
+	var y := Color("#f0d018")
+	var b := Color("#15161a")
+	m.set_shader_parameter("col_main", y)
+	m.set_shader_parameter("col_second", b)
+	m.set_shader_parameter("col_short", b)
+	m.set_shader_parameter("col_short2", b)
+	m.set_shader_parameter("col_edge", b)
+	m.set_shader_parameter("design", Vector4(1, 0, 0, 0))
+	return m
 
 static func kit_material(team: Dictionary, kit_alt: bool, keeper: bool, number: int, last: String) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
@@ -142,15 +149,17 @@ static func kit_material(team: Dictionary, kit_alt: bool, keeper: bool, number: 
 	m.set_shader_parameter("design", dv)
 	return m
 
-static func body_material(look: Dictionary, team: Dictionary, kit_alt: bool) -> ShaderMaterial:
+static func body_material(look: Dictionary, team: Dictionary, kit_alt: bool, keeper := false) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = _shader("res://src/game/player_body.gdshader")
 	m.set_shader_parameter("map_albedo", _t("player_body_albedo.png"))
 	m.set_shader_parameter("map_mask", _t("player_body_mask.png"))
 	m.set_shader_parameter("col_skin", look.skin)
 	m.set_shader_parameter("col_hair", look.hair)
-	m.set_shader_parameter("col_accent", look.shoe)
+	m.set_shader_parameter("col_accent", Color("#17181d") if keeper else look.shoe)
 	m.set_shader_parameter("col_stick", look.stick)
+	if keeper:
+		m.set_shader_parameter("gear_tint", Color("#2a2b31"))
 	return m
 
 static func head_material(look: Dictionary) -> ShaderMaterial:
