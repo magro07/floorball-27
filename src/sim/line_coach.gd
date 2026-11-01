@@ -16,6 +16,10 @@ var cur := [0, 0]
 var shift_t := [0.0, 0.0]
 var changing := [false, false]
 var auto := [true, true]
+var auto_special := true  ## Trainer stellt Überzahl- und Unterzahlreihen selbst
+var special: Array = [{}, {}]  ## Spezialreihen je Team, siehe build_special
+var shown := ["even", "even"]  ## Lage, für die die Reihe zuletzt gestellt wurde
+var unit_i := [0, 0]
 
 func _init(s: MatchSim) -> void:
 	sim = s
@@ -34,6 +38,7 @@ func build() -> void:
 		for p: SimPlayer in sim.squad[t]:
 			if p.benched:
 				bench.append(p)
+		bench = bench.filter(func(p: SimPlayer) -> bool: return not p.is_keeper() and not p.sent_off)
 		bench.sort_custom(func(a, b): return _rating(a) > _rating(b))
 		var pool := bench.duplicate()
 		var made: Array = [first]
@@ -43,6 +48,91 @@ func build() -> void:
 				line.append(pool.pop_front() if not pool.is_empty() else first[(i + 2 * l) % 5])
 			made.append(line)
 		lines[t] = made
+		build_special(t)
+
+## Überzahl: Beste Angreifer. Unterzahl: Beste in Zweikampf und Tempo, mit Disziplin. 4 gegen 4: Beste Läufer.
+func build_special(t: int) -> void:
+	var pool: Array = []
+	for p: SimPlayer in sim.squad[t]:
+		if not p.is_keeper() and not p.sent_off:
+			pool.append(p)
+	var offence := pool.duplicate()
+	offence.sort_custom(func(a, b): return a.shot_stat + a.pass_stat + a.dribble_stat > b.shot_stat + b.pass_stat + b.dribble_stat)
+	var defence := pool.duplicate()
+	defence.sort_custom(func(a, b): return a.tackle_stat * 1.3 + a.speed_stat * 0.7 + a.discipline_stat * 0.3 > b.tackle_stat * 1.3 + b.speed_stat * 0.7 + b.discipline_stat * 0.3)
+	var mobile := pool.duplicate()
+	mobile.sort_custom(func(a, b): return a.speed_stat + a.dribble_stat > b.speed_stat + b.dribble_stat)
+	special[t] = {"pp": [offence.slice(0, 5), offence.slice(5, 10)], "pk": [defence.slice(0, 4), defence.slice(4, 8)],
+		"pk2": [defence.slice(0, 3), defence.slice(3, 6)], "even4": [mobile.slice(0, 4), mobile.slice(4, 8)]}
+
+## Spezialreihen setzen, etwa aus dem Aufstellungsmenü. unit: pp, pk, pk2 oder even4;
+## reihen: Liste von Reihen aus Spielerdaten mit num und name. Unbekannte werden übergangen.
+func set_special(t: int, unit: String, reihen: Array) -> void:
+	var known := {}
+	for p: SimPlayer in sim.squad[t]:
+		known[PenaltyBox.key_of(p.number, p.name_)] = p
+	var out: Array = []
+	for r: Array in reihen:
+		var line: Array = []
+		for d: Dictionary in r:
+			var p: Variant = known.get(PenaltyBox.key_of(int(d.get("num", 0)), str(d.get("name", ""))), null)
+			if p != null and not (p as SimPlayer).is_keeper():
+				line.append(p)
+		out.append(line)
+	if not out.is_empty():
+		special[t][unit] = out
+
+## Welche Spezialreihe zur Lage gehört.
+func _unit_of(st: String) -> String:
+	match st:
+		"pp", "pp2", "pp43":
+			return "pp"
+		"pk", "pk34":
+			return "pk"
+		"pk2":
+			return "pk2"
+		"even4", "even3":
+			return "even4"
+	return ""
+
+func _special(t: int) -> void:
+	var st: String = sim.box.state(t)
+	if st == shown[t]:
+		return
+	var ph := sim.phase
+	if ph != MatchSim.Phase.SET_PIECE and ph != MatchSim.Phase.SETUP and ph != MatchSim.Phase.PLAY:
+		return
+	if changing[t]:
+		return
+	shown[t] = st
+	if not auto_special:
+		return
+	var unit := _unit_of(st)
+	if unit == "":
+		request_change(t, cur[t])
+		return
+	unit_i[t] = 0
+	request_unit(t, unit, 0)
+
+## Spezialreihe aufs Feld, wer schon steht, bleibt.
+func request_unit(t: int, unit: String, i: int) -> void:
+	var rows: Array = special[t].get(unit, [])
+	if i >= rows.size():
+		return
+	shift_t[t] = 0.0
+	var want: Array = []
+	for p: SimPlayer in rows[i]:
+		if not p.boxed and not p.sent_off and not p.is_keeper():
+			want.append(p)
+	var bring: Array = want.filter(func(p: SimPlayer) -> bool: return p.benched and not p.active)
+	for r: int in SLOTS:
+		var p: SimPlayer = sim.roster[t][r]
+		if not p.active or p.gone or p.boxed or p.replacement != null or want.has(p):
+			continue
+		if bring.is_empty():
+			break
+		p.replacement = bring.pop_front()
+	sim.event.emit("line_change", {"team": t, "line": -1, "unit": unit})
 
 func tick(dt: float) -> void:
 	for t in 2:
@@ -55,6 +145,7 @@ func tick(dt: float) -> void:
 		changing[t] = active
 		shift_t[t] += dt
 		_run_leaving(t, dt)
+		_special(t)
 		if auto[t] and not active:
 			_consider(t)
 		consider_keeper(t)
@@ -85,6 +176,13 @@ func _consider(t: int) -> void:
 	var tired: bool = _team_stamina(t) < TIRED[i] or shift_t[t] > SHIFT[i]
 	if not tired:
 		return
+	var unit := _unit_of(shown[t])
+	if unit != "" and auto_special:
+		# Zweite Spezialreihe löst die erste ab, sobald die Lage es zulässt.
+		if sim.phase == MatchSim.Phase.PLAY or sim.phase == MatchSim.Phase.SET_PIECE:
+			unit_i[t] = (int(unit_i[t]) + 1) % 2
+			request_unit(t, unit, unit_i[t])
+		return
 	if sim.phase == MatchSim.Phase.SETUP and sim.phase_t < 0.3:
 		request_change(t)  # Unterbrechung: Sicherste Gelegenheit
 		return
@@ -112,7 +210,7 @@ func request_change(t: int, line := -1) -> void:
 		if not p.active or p.replacement != null:
 			continue
 		var q: SimPlayer = plan[i]
-		if q == p or q.active or q.penalty_left > 0.0 or used.has(q):
+		if q == p or q.active or q.boxed or q.sent_off or q.is_keeper() or used.has(q):
 			q = _freshest(t, used)
 		if q == null or q == p:
 			continue
@@ -124,7 +222,7 @@ func _freshest(t: int, used: Dictionary) -> SimPlayer:
 	var best: SimPlayer = null
 	var best_s := -1.0
 	for p: SimPlayer in sim.squad[t]:
-		if p.benched and not p.active and not p.is_keeper() and p.penalty_left <= 0.0 and not used.has(p) and p.stamina > best_s:
+		if p.benched and not p.active and not p.is_keeper() and not p.boxed and not p.sent_off and not used.has(p) and p.stamina > best_s:
 			best_s = p.stamina
 			best = p
 	return best
@@ -175,7 +273,7 @@ func _swap(p: SimPlayer, q: SimPlayer, gate: Vector2, t: int) -> void:
 	if q.is_keeper():
 		_bring_keeper(t, q, role, gate)
 		return
-	q.role = role as SimPlayer.Role
+	place(t, q, role)
 	q.benched = false
 	q.active = true
 	q.pos = gate
@@ -184,7 +282,6 @@ func _swap(p: SimPlayer, q: SimPlayer, gate: Vector2, t: int) -> void:
 	q.action = ""
 	q.spot = gate + Vector2(0, -3.0)
 	q.setup_target = sim.setup_target_for(t, q)
-	sim.roster[t][role] = q
 	sim.event.emit("sub", {"team": t, "off": p, "on": q})
 
 ## Sitzplatz auf der Bank hinter der Bande, für die Darstellung.
@@ -316,7 +413,7 @@ func _seat_first_line(t: int) -> void:
 	for r: int in SLOTS:
 		var p: SimPlayer = sim.roster[t][r]
 		spots[r] = p.pos
-		if p.penalty_left <= 0.0:
+		if not p.boxed and not p.sent_off:
 			p.active = false
 			p.benched = true
 			p.replacement = null
@@ -325,31 +422,48 @@ func _seat_first_line(t: int) -> void:
 	for i in 5:
 		var q: SimPlayer = plan[i]
 		var r: int = SLOTS[i]
-		if q.penalty_left > 0.0 or q.active:
+		if q.boxed or q.sent_off or q.active:
 			q = _freshest(t, {})
 		if q == null:
 			continue
-		q.role = r as SimPlayer.Role
+		place(t, q, r)
 		q.benched = false
 		q.active = true
 		q.pos = spots[r]
-		sim.roster[t][r] = q
 		q.setup_target = sim.setup_target_for(t, q)
 
-## Dritte Strafe: Das Team spielt weiter mit voller Zahl, der Platz wird besetzt (Regel 603.3).
-func fill(p: SimPlayer) -> void:
-	var t := p.team
+## Spieler auf Platz r setzen. Steht er noch auf einem alten Platz, tauschen beide, damit keiner doppelt steht.
+func place(t: int, q: SimPlayer, r: int) -> void:
+	var o: int = sim.roster[t].find(q)
+	if o >= 0 and o != r:
+		sim.roster[t][o] = sim.roster[t][r]
+	sim.roster[t][r] = q
+	q.role = r as SimPlayer.Role
+
+## Freier Platz in der Reihe, -1 wenn alle besetzt sind.
+func free_slot(t: int) -> int:
+	for r: int in SLOTS:
+		var p: SimPlayer = sim.roster[t][r]
+		if not p.active or p.boxed or p.gone:
+			return r
+	return -1
+
+## Regeln 603.4 und 608.2: Der Bestrafte steht nicht auf dem Feld, der Platz wird von der Bank besetzt.
+func fill_slot(t: int) -> bool:
+	var r := free_slot(t)
 	var q := _freshest(t, {})
-	if q == null:
-		return
+	if r < 0 or q == null:
+		return false
 	var gate := Rink.bench_gate(-sim.attack_side(t), 8.0)
-	q.role = p.role
+	place(t, q, r)
 	q.benched = false
 	q.active = true
 	q.pos = gate
 	q.vel = Vector2.ZERO
-	q.setup_target = gate
-	sim.roster[t][p.role] = q
+	q.spot = gate + Vector2(0, -3.0)
+	q.setup_target = sim.setup_target_for(t, q)
+	sim.event.emit("sub", {"team": t, "off": null, "on": q})
+	return true
 
 ## Strafschuss: Der Torwart muss stehen, ein Feldspieler darf ihn nicht ersetzen (Regel 508.3).
 func force_keeper(t: int) -> void:

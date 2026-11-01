@@ -24,6 +24,7 @@ var controllers: Array = []
 var keepers: KeeperAI
 var moves: Moves
 var referee: Referee
+var box: PenaltyBox
 var coach: LineCoach
 
 var phase := Phase.SETUP
@@ -105,20 +106,38 @@ func _init(config: Dictionary) -> void:
 			sb.facing = 0.0 if t == 0 else PI
 			players.append(sb)
 			squad[t].append(sb)
+		var spare: Array = data.get("spare_keepers", [])
+		if not spare.is_empty():
+			var sk := _make_player(t, spare[0])
+			sk.role = SimPlayer.Role.G
+			sk.active = false
+			sk.benched = true
+			sk.facing = 0.0 if t == 0 else PI
+			players.append(sk)
+			squad[t].append(sk)
+		for p: SimPlayer in squad[t]:
+			p.discipline_stat = _discipline_of(p, data)
+		_apply_suspensions(t, config.get("suspended", [[], []])[t])
 		ai[t] = TeamAI.new(self, t, config.diff[t])
 	keepers = KeeperAI.new(self)
 	moves = Moves.new(self)
 	referee = Referee.new(self)
+	box = PenaltyBox.new(self)
 	coach = LineCoach.new(self)
 	coach.build()
 	for t in 2:
 		for p: SimPlayer in squad[t]:
 			p.pace = TeamAI.PACE[ai[t].idx]
+	coach.auto_special = config.get("auto_special", true)
 	for t in 2:
+		for unit: String in config.get("special", [{}, {}])[t]:
+			coach.set_special(t, unit, config.special[t][unit])
 		coach.auto[t] = config.get("auto_lines", true) or not config.get("humans", [false, false])[t]
 		for p: SimPlayer in squad[t]:
 			if p.benched:
 				p.pos = coach.seat(t, p.number)
+			elif p.sent_off:
+				p.pos = Vector2(-1.0, Rink.HZ + 6.0)
 	ball.bounced.connect(_on_bounce)
 	ball.goal_crossed.connect(_on_goal_crossed)
 	ball.left_rink.connect(_on_ball_out)
@@ -126,6 +145,35 @@ func _init(config: Dictionary) -> void:
 		_start_shootout()
 	else:
 		_setup_faceoff(Vector2.ZERO, "faceoff")
+
+## Disziplin aus den Daten, sonst fest aus dem Namen, damit sie je Spieler gleich bleibt.
+func _discipline_of(p: SimPlayer, data: Dictionary) -> float:
+	for row: Dictionary in data.players + data.get("bench", []):
+		if row.has("dis") and row.get("name", "") == p.name_:
+			return float(row.dis)
+	return 0.45 + float(absi(hash(p.name_)) % 100) / 200.0
+
+## Sperren aus cfg.suspended: Schlüssel PenaltyBox.key_of. Der Platz geht an den besten Bankspieler.
+func _apply_suspensions(t: int, keys: Array) -> void:
+	for p: SimPlayer in squad[t]:
+		if not keys.has(PenaltyBox.key_of(p.number, p.name_)):
+			continue
+		p.sent_off = true
+		p.active = false
+		p.benched = false
+		var r: int = roster[t].find(p)
+		if r < 0:
+			continue
+		var best: SimPlayer = null
+		for q: SimPlayer in squad[t]:
+			if q.benched and q.is_keeper() == p.is_keeper() and not keys.has(PenaltyBox.key_of(q.number, q.name_)):
+				if best == null or q.speed_stat + q.shot_stat + q.tackle_stat > best.speed_stat + best.shot_stat + best.tackle_stat:
+					best = q
+		if best != null:
+			best.benched = false
+			best.active = true
+			best.role = r as SimPlayer.Role
+			roster[t][r] = best
 
 ## Aufstellung aus dem Pausenmenü übernehmen.
 func apply_lineup(side: int, new_players: Array, bench: Array) -> void:
@@ -173,6 +221,7 @@ func tick(dt: float) -> void:
 		return
 	for c in controllers:
 		c.update(dt)
+	box.tick(dt)
 	match phase:
 		Phase.SETUP:
 			_tick_setup(dt)
@@ -198,6 +247,8 @@ func tick(dt: float) -> void:
 			_tick_ps(dt)
 
 func set_phase(p: Phase) -> void:
+	if p == Phase.PLAY and box != null:
+		box.stop_id += 1
 	phase = p
 	phase_t = 0.0
 
@@ -215,7 +266,7 @@ func _refresh_ice() -> void:
 		var a: Array = ice[t]
 		a.clear()
 		for p: SimPlayer in roster[t]:
-			if p.active and not p.is_keeper():
+			if p.active and not p.is_keeper() and not p.boxed and not p.gone:
 				a.append(p)
 
 func _move_players(dt: float) -> void:
@@ -287,7 +338,7 @@ func _contact(a: SimPlayer, b: SimPlayer, speed: float) -> void:
 func _tick_play(dt: float) -> void:
 	if not free_play:
 		clock -= dt * clock_scale
-		_tick_penalties(dt * clock_scale)
+		box.tick_clock(dt * clock_scale)
 	if ball.owner != null:
 		poss_time[ball.owner.team] += dt
 	referee.tick(dt)
@@ -300,58 +351,17 @@ func _tick_play(dt: float) -> void:
 		clock = 0.0
 		_end_period()
 
-func _tick_penalties(game_dt: float) -> void:
-	for p in players:
-		if p.penalty_left > 0.0 and p.penalty_running:
-			p.penalty_left -= game_dt
-			if p.penalty_left <= 0.0:
-				_release_penalty(p)
-
-## Der Bestrafte sitzt auf der Strafbank; die dritte Strafe wartet (Regel 603.3).
+## 2 Minuten oder 2+2 ohne Schiedsrichter verhängen, für Abläufe und Tests.
 func serve_penalty(p: SimPlayer, sec: float, kind := "") -> void:
-	var running := penalty_count(p.team) < 2
-	if ball.owner == p:
-		ball.owner = null
-	for q: SimPlayer in squad[p.team]:
-		if q.replacement == p:
-			q.replacement = null
-			q.leaving = false
-	p.replacement = null
-	p.leaving = false
-	p.benched = false
-	p.penalty_left = sec
-	p.penalty_running = running
-	p.active = false
-	p.action = ""
-	p.vel = Vector2.ZERO
-	p.pos = Vector2(-attack_side(p.team) * Rink.BOX_X, Rink.HZ + 1.0)
-	if not running and roster[p.team][p.role] == p:
-		coach.fill(p)
-	penalties.append({"team": p.team, "name": p.name_, "num": p.number, "clock": clock, "period": period, "kind": kind, "sec": sec})
-	event.emit("penalty", {"player": p})
+	box.impose("major" if sec > PENALTY_GAME_SEC else "minor", p, kind, "", 807)
 
-func _release_penalty(p: SimPlayer) -> void:
-	p.penalty_left = 0.0
-	p.penalty_running = true
-	if p.role < roster[p.team].size() and roster[p.team][p.role] == p and phase != Phase.SHOOTOUT:
-		p.active = true
-		p.pos = Vector2(-attack_side(p.team) * Rink.BOX_X, Rink.HZ - 0.8)
-	else:
-		p.benched = true
-		p.pos = coach.seat(p.team, p.number)
-	p.vel = Vector2.ZERO
-	for q: SimPlayer in squad[p.team]:
-		if q.penalty_left > 0.0 and not q.penalty_running:
-			q.penalty_running = true
-			break
-	event.emit("penalty_over", {"player": p})
-
+## Laufende Bankstrafen des Teams.
 func penalty_count(team: int) -> int:
-	var c := 0
-	for p: SimPlayer in squad[team]:
-		if p.penalty_left > 0.0 and p.penalty_running:
-			c += 1
-	return c
+	return box.measured(team)
+
+## Strafstatistik und Sperren der Partie für Saison und Karriere.
+func penalty_summary() -> Dictionary:
+	return box.summary()
 
 # ---------------------------------------------------------------- Ballkontrolle
 
@@ -928,7 +938,7 @@ func _resolve_tackle(p: SimPlayer) -> void:
 	var clean := reach_ball < 0.62 and not from_behind and ball.pos.y < SimPlayer.KNEE
 	var ok: float = (0.34 + 0.42 * p.tackle_stat - 0.2 * o.dribble_stat) * 0.72 * ai[p.team].duel()
 	var foul := (0.42 if from_behind else 0.10) * (1.15 - p.tackle_stat) * 0.62
-	foul *= lerpf(1.5, 0.75, ai[p.team].discipline())
+	foul *= lerpf(1.5, 0.75, referee.discipline(p))
 	if clean:
 		foul = 0.0  # Regel 507.1: Zuerst der Ball, dann der Stock ist kein Vergehen
 	if reach_ball > 1.15:
@@ -1024,10 +1034,12 @@ func _on_goal_crossed(side: int) -> void:
 		referee.event_disallowed("fuss")
 		_setup_faceoff(Rink.nearest_dot(Vector2(ball.pos.x, ball.pos.z)), "faceoff")
 		return
+	var delayed := not referee.pending.is_empty()
 	if not from_shot and not referee.on_goal(scoring_team, own):
 		_setup_faceoff(Rink.nearest_dot(Vector2(ball.pos.x, ball.pos.z)), "faceoff")
 		return
 	score[scoring_team] += 1
+	var strength := box.goal_strength(scoring_team)
 	var assist: SimPlayer = null
 	if scorer != null and not own:
 		scorer.goals += 1
@@ -1035,9 +1047,11 @@ func _on_goal_crossed(side: int) -> void:
 		if assist != null and assist != scorer:
 			assist.assists += 1
 	goal_log.append({"team": scoring_team, "name": scorer.name_ if scorer else "Eigentor", "num": scorer.number if scorer else 0,
-		"clock": clock, "period": period, "assist": assist.name_ if assist else "", "own": own})
+		"clock": clock, "period": period, "assist": assist.name_ if assist else "", "own": own, "strength": strength})
+	# Regel 603.6: Kein Ende bei aufgeschobener Strafe, aufgeschobenem Strafschuss oder Strafschuss.
 	if not from_shot:
-		_goal_ends_penalty(1 - scoring_team)
+		if not delayed:
+			_goal_ends_penalty(1 - scoring_team)
 	else:
 		event.emit("penalty_shot_result", {"team": ps_team, "scored": true, "taker": ps_taker})
 	set_phase(Phase.GOAL)
@@ -1046,20 +1060,8 @@ func _on_goal_crossed(side: int) -> void:
 			p.start_action("celebrate", 99.0)
 	event.emit("goal", {"team": scoring_team, "scorer": scorer, "assist": assist, "own": own})
 
-## Regel 603.6: Ein Tor beendet die Strafe nur, wenn das bestrafte Team zahlenmäßig unterlegen ist.
-## Die ersten zwei Minuten einer 2+2 laufen weiter.
 func _goal_ends_penalty(team: int) -> void:
-	if ice[team].size() >= ice[1 - team].size():
-		return
-	var best: SimPlayer = null
-	for p: SimPlayer in squad[team]:
-		if p.penalty_left > 0.0 and p.penalty_running and (best == null or p.penalty_left < best.penalty_left):
-			best = p
-	if best == null:
-		return
-	if best.penalty_left > PENALTY_GAME_SEC:
-		return
-	_release_penalty(best)
+	box.on_goal(team)
 
 func _tick_goal(dt: float) -> void:
 	_idle_step(dt)
@@ -1120,6 +1122,8 @@ func _tick_set_piece(dt: float) -> void:
 		set_phase(Phase.PLAY)
 		return
 	var ready := set_taker.pos.distance_to(set_taker.setup_target) < 0.5 or phase_t > 2.2
+	if not box.walkers.is_empty() and phase_t < 3.5:
+		ready = false  # Regie: Erst geht der Bestrafte vom Feld
 	if not whistle_done:
 		if not ready:
 			var d := set_taker.setup_target - set_taker.pos
@@ -1141,6 +1145,11 @@ func _tick_set_piece(dt: float) -> void:
 		ball.vel = Vector3.ZERO
 		if phase_t > 11.0 and not set_taker.busy():
 			ai[set_team].force_set_piece(set_taker)
+		if phase_t > 14.0:
+			# Niemand anspielbar: Ball frei, sonst stünde das Spiel.
+			ball.owner = null
+			set_taker.locked = false
+			set_phase(Phase.PLAY)
 	elif whistle_done and ball.owner == null:
 		# Der Ausführende darf nicht erneut berühren, bevor ein anderer es tat (Regel 504).
 		ball.touch_block = set_taker
@@ -1153,6 +1162,7 @@ func set_piece_ready() -> bool:
 
 ## Bully am Punkt at. Die übrigen Spieler bleiben 3 m entfernt (Regel 502).
 func _setup_faceoff(at: Vector2, next: String) -> void:
+	referee.stick_check()
 	faceoff_pos = at
 	after_setup = next
 	ball.owner = null
@@ -1233,6 +1243,7 @@ func _tick_setup(dt: float) -> void:
 		p.step(dt, false)
 		p.stamina = minf(1.0, p.stamina + 0.06 * dt)
 	if (all_there and phase_t > 1.0) or phase_t > 3.4 or (free_play and phase_t > 0.3):
+		box.flush()
 		coach.finish_changes()
 		for p in players:
 			if p.active:
@@ -1298,6 +1309,7 @@ func _next_period() -> void:
 	clock = period_limit()
 	coach.on_period_end()
 	attack_dir = [attack_dir[1], attack_dir[0]]
+	box.on_period()
 	for p in players:
 		p.stamina = minf(1.0, p.stamina + 0.5)
 		if p.benched and not p.active:
@@ -1336,6 +1348,8 @@ func went_extra() -> bool:
 
 ## Regel 508: Alle außer Schütze und Torwart gehen in die Wechselzone, die Uhr steht.
 func start_penalty_shot(team: int, victim: SimPlayer) -> void:
+	box.flush()
+	_refresh_ice()
 	var taker := victim
 	var best := -1.0
 	for m: SimPlayer in ice[team]:
@@ -1445,12 +1459,15 @@ func _ps_end(scored: bool) -> void:
 func _so_order(t: int) -> Array:
 	var field: Array = []
 	for p: SimPlayer in squad[t]:
-		if not p.is_keeper():
+		if not p.is_keeper() and not p.sent_off:
 			field.append(p)
+	if field.is_empty():
+		field = squad[t].filter(func(p: SimPlayer) -> bool: return not p.is_keeper())
 	field.sort_custom(func(a, b): return a.shot_stat + a.dribble_stat > b.shot_stat + b.dribble_stat)
 	return field
 
 func _start_shootout() -> void:
+	box.end_of_overtime()
 	so_score = [0, 0]
 	so_taken = [0, 0]
 	so_team = 0

@@ -137,6 +137,16 @@ func _attack_spots(bu: float, bv: float, n: int, n_opp: int) -> Array:
 		spots = [Vector2(du, -5.6), Vector2(du, 5.6), Vector2(bu + 6.0, bv * 0.4), Vector2(bu + 11.0, -7.4), Vector2(bu + 11.0, 7.4)]
 	elif bu < 7.0:
 		spots = [Vector2(bu - 6.0, -4.6), Vector2(bu - 6.0, 4.6), Vector2(bu + 3.0, bv * 0.4 - s * 1.6), Vector2(minf(bu + 7.5, 15.0), -7.0), Vector2(minf(bu + 7.5, 15.0), 7.0)]
+	elif n == 5 and n_opp <= 3:
+		# 5 gegen 3: Zwei Schützen hoch, zwei breit, einer lauert im Slot.
+		spots = [Vector2(8.6, -2.6), Vector2(8.6, 2.6), Vector2(12.0, -6.6), Vector2(12.0, 6.6), Vector2(14.0, -s * 0.8)]
+	elif n == 4 and n_opp <= 3:
+		# 4 gegen 3: Raute mit Spitze, Pass quer durch das Dreieck.
+		spots = [Vector2(9.2, bv * 0.2), Vector2(12.6, -6.0), Vector2(12.6, 6.0), Vector2(14.6, -s * 1.0)]
+	elif n == 4 and n_opp == 4:
+		# 4 gegen 4: Viel Platz, zwei hoch, zwei tief, die Seiten tauschen.
+		var c4 := int(sim.time / 3.5 + team) % 2
+		spots = [Vector2(9.4, -4.6 + bv * 0.15), Vector2(9.4, 4.6 + bv * 0.15), Vector2(14.6, s * 6.2), Vector2(14.2 if c4 == 0 else 17.6, -s * (3.8 if c4 == 0 else 2.2))]
 	elif n > n_opp:
 		# Überzahl: Schirm mit Spitze, zwei Halbpositionen, Slot und Rückraum am langen Pfosten.
 		spots = [Vector2(9.0, bv * 0.25), Vector2(12.3, -6.2), Vector2(12.3, 6.2), Vector2(13.2, -s * 0.9), Vector2(15.1, -s * 3.0)]
@@ -177,6 +187,11 @@ func _defend_spots(bu: float, bv: float, n: int, n_opp: int) -> Array:
 		else:
 			# Eigene Zone: Box um den Slot, ein Spieler geht zum Ball.
 			spots = [Vector2(-13.3, -2.7 + shift * 0.5), Vector2(-13.3, 2.7 + shift * 0.5), Vector2(-11.0, shift), Vector2(-9.2, -4.5 + shift), Vector2(-9.2, 4.5 + shift)]
+	elif n == 4 and n_opp <= 4:
+		# 4 gegen 4: Zwei vorn am Ball, zwei sichern, je nach Zone hoch oder tief.
+		var front4 := clampf(bu - 2.0, -11.0, 8.0)
+		var back4 := minf(front4 - 5.5, -11.5) if bu < 2.0 else front4 - 7.0
+		spots = [Vector2(front4, -3.4 + shift), Vector2(front4, 3.4 + shift), Vector2(back4, -2.8 + shift * 0.6), Vector2(back4, 2.8 + shift * 0.6)]
 	elif n == 4:
 		# Unterzahl: Enge Box, leicht zum Ball verschoben.
 		var top := clampf(bu - 2.0, -10.0, -3.0) if bu < 2.0 else 1.0
@@ -457,11 +472,19 @@ func _pick_chasers(owner: SimPlayer, have: bool) -> void:
 
 func _should_press(owner: SimPlayer) -> bool:
 	var u := owner.pos.x * d
+	if short_handed():
+		return u < -4.0 and owner.pos.distance_to(own_goal()) < 11.0  # Unterzahl: Nur tief und nah am Tor
 	if style == "chaos" or style == "press":
 		return true
 	return u < 6.0
 
+## Unterzahl auf dem Feld.
+func short_handed() -> bool:
+	return sim.ice[team].size() < sim.ice[1 - team].size()
+
 func _second_chaser(o: SimPlayer) -> SimPlayer:
+	if short_handed():
+		return null
 	var u := o.pos.x * d
 	if style == "press" and u > 5.0:
 		return _nearest_other(o.pos, chaser, 9.0)
@@ -700,7 +723,12 @@ func _decide(p: SimPlayer, pressed: float) -> bool:
 	if pressed > 2.6 and gd > 7.0 and gd < 13.5 and lane_clear(p.pos, sim.goal_center(team), 0.5) > 0.6:
 		shot_q += 0.16
 	if sim.ice[team].size() > sim.ice[1 - team].size():
-		bar += 0.04
+		bar += 0.02
+		pass_q += 0.06  # Überzahl: Ball läuft, bis die Lücke da ist
+	elif short_handed():
+		bar += 0.14
+		if _clear_ball(p, pressed, held):
+			return true
 	if empty_net and p.pos.distance_to(sim.goal_center(team)) < 22.0 and lane_clear(p.pos, sim.goal_center(team), 0.5) > 0.5:
 		_take_shot(p)
 		return true
@@ -711,6 +739,15 @@ func _decide(p: SimPlayer, pressed: float) -> bool:
 		_make_pass(p, option)
 		return true
 	return false
+
+## Unterzahl: Ball aus der eigenen Hälfte weit nach vorn, das kostet den Gegner Zeit.
+func _clear_ball(p: SimPlayer, pressed: float, held: float) -> bool:
+	var u := p.pos.x * d
+	if u > 2.0 or (pressed > 3.2 and held < 1.2) or not sim.can_act(p):
+		return false
+	var s := -signf(p.pos.y) if absf(p.pos.y) > 0.5 else 1.0
+	sim.pass_to_point(p, _w(16.0, s * 7.5), 0.95, false, null, 0.5)
+	return true
 
 func _nearest_opp(pos: Vector2) -> float:
 	var n := 99.0

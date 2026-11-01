@@ -120,6 +120,12 @@ func _behaviour(s: MatchSim, tr: Dictionary) -> void:
 
 func _sum(res: Dictionary, s: MatchSim) -> void:
 	res.n = res.get("n", 0) + 1
+	for t in 2:
+		var row: Dictionary = s.box.by_team[t]
+		for k: String in ["penalties", "pim", "minor", "major", "five", "personal", "tech_match", "match", "pp_opp", "pp_goals", "sh_goals", "pp_sec"]:
+			res["p_" + k] = res.get("p_" + k, 0.0) + float(row[k])
+	for k: String in s.referee.errors:
+		res["err_" + k] = res.get("err_" + k, 0) + int(s.referee.errors[k])
 	res.goals = res.get("goals", 0) + s.score[0] + s.score[1]
 	res.shots = res.get("shots", 0) + s.shots[0] + s.shots[1]
 	res.on_goal = res.get("on_goal", 0) + s.on_goal[0] + s.on_goal[1]
@@ -144,6 +150,10 @@ func _report(res: Dictionary, tr: Dictionary) -> void:
 	print("Partien %d | Tore/P %.2f (%d..%d, in 3-8: %d %%) | Schüsse/P %.1f (%d..%d, in 15-30: %d %%) | aufs Tor %.1f | Fangquote %.0f %% | Fouls/P %.2f | Pässe/P %.0f Quote %.0f %% | Penaltyschießen %d" % [
 		res.n, res.goals / n, res.min_g, res.max_g, 100.0 * res.get("g_ok", 0) / n, res.shots / n, res.min_s, res.max_s, 100.0 * res.get("s_ok", 0) / n,
 		res.on_goal / n, 100.0 * res.saves / maxf(1.0, res.saves + res.goals), res.fouls / n, res.pass_all / n, 100.0 * res.pass_ok / maxf(1.0, res.pass_all), res.so])
+	print("Strafen/P %.2f (2: %.2f, 2+2: %.2f, 2+10: %.2f, Technische: %.3f, Match: %.3f) | Strafminuten/P %.1f | Überzahlen/P %.2f, Tore %.2f, Quote %.0f %% | Unterzahltore/P %.2f | Überzahl %.0f s/P | Schiri-Fehler/P %.2f (übersehen %.2f)" % [
+		res.p_penalties / n, res.p_minor / n, res.p_major / n, res.p_personal / n, res.p_tech_match / n, res.p_match / n, res.p_pim / n,
+		res.p_pp_opp / n, res.p_pp_goals / n, 100.0 * res.p_pp_goals / maxf(1.0, res.p_pp_opp), res.p_sh_goals / n, res.p_pp_sec / n,
+		(res.err_missed + res.err_too_hard + res.err_too_soft) / n, res.err_missed / n])
 	var keys := tr.keys()
 	keys.sort()
 	var line := ""
