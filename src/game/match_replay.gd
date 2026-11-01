@@ -129,13 +129,13 @@ func _camera(view: String, dt: float, zoom: float) -> void:
 			look = b.lerp(goal_mid, 0.18)
 			look.y = maxf(look.y, 0.45)
 			var d := eye.distance_to(b)
-			fov = clampf(2.2 * rad_to_deg(atan(4.2 / d)), 14.0, 42.0)
+			fov = clampf(2.0 * rad_to_deg(atan(2.6 / d)), 11.0, 34.0)
 		"tor":
 			# Hinter dem Netz: Das Tor rahmt das Bild.
-			eye = Vector3(side * (Rink.GOAL_X + 2.1), 1.3, 0.55 * side)
-			look = b.lerp(goal_mid, 0.3)
-			look.y = maxf(look.y, 0.5)
-			fov = 34.0
+			eye = Vector3(side * (Rink.GOAL_X + 2.2), 1.45, 0.75 * side)
+			look = b.lerp(goal_mid, 0.25)
+			look.y = maxf(look.y, 0.45)
+			fov = 36.0
 		"schuetze":
 			var h := _hero_pos()
 			var to_goal := (goal_mid - h)

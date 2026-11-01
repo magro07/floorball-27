@@ -35,11 +35,16 @@ void vertex() {
 		vec3 v = VERTEX - pivot;
 		// Klatschen bei guter Stimmung, Hände hoch beim Jubel und beim Raunen.
 		float clap = mood * (0.9 + 0.22 * sin(t * 10.0 + own));
-		float raise = max(cheer * 2.75 * (0.82 + 0.18 * sin(t * 8.0 + own + s)), gasp * 2.1);
+		// Jeder jubelt anders: mancher reißt nur einen Arm hoch, mancher klatscht über dem Kopf.
+		float style = fract(own * 3.71);
+		float one_arm = style < 0.3 && s * (style - 0.15) < 0.0 ? 0.35 : 1.0;
+		float beat = 0.8 + 0.2 * sin(t * mix(6.0, 10.0, style) + own + s * style * 3.0);
+		float raise = max(cheer * mix(2.2, 3.0, fract(own * 7.3)) * one_arm * beat, gasp * mix(1.4, 2.4, style));
 		float a = max(clap, raise);
 		float c = cos(a);
 		float sn = sin(a);
-		v = vec3(v.x * (1.0 - 0.3 * clamp(clap * 2.0, 0.0, 1.0) * (1.0 - cheer)), v.y * c + v.z * sn, -v.y * sn + v.z * c);
+		float inward = max(0.3 * clamp(clap * 2.0, 0.0, 1.0) * (1.0 - cheer), (1.0 - abs(sin(t * 9.0 + own))) * 0.5 * cheer * step(0.55, style));
+		v = vec3(v.x - s * inward * 0.3, v.y * c + v.z * sn, -v.y * sn + v.z * c);
 		VERTEX = pivot + v;
 	}
 	VERTEX.y += up * (stand * 0.42 + jump);

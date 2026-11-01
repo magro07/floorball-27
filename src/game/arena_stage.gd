@@ -9,11 +9,11 @@ const LAMP_Y := 14.0
 ## Stufe 0 läuft auf der Intel-Grafik, Stufe 2 hält Full HD auf der RTX 4050.
 const QUALITY := [
 	{"ssr": false, "ssao": false, "ssil": false, "glow": false, "shadow": 2048, "soft": RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW,
-		"floods": 0, "shadow_floods": 0, "crowd": 0.42, "msaa": Viewport.MSAA_DISABLED, "fxaa": true, "scale": 0.72, "probe": false, "lamp_steps": 1, "dof": false},
+		"floods": 0, "shadow_floods": 0, "crowd": 0.42, "msaa": Viewport.MSAA_DISABLED, "fxaa": true, "height": 720, "probe": false, "lamp_steps": 1, "dof": false},
 	{"ssr": false, "ssao": true, "ssil": false, "glow": true, "shadow": 2048, "soft": RenderingServer.SHADOW_QUALITY_SOFT_LOW,
-		"floods": 4, "shadow_floods": 0, "crowd": 0.75, "msaa": Viewport.MSAA_2X, "fxaa": true, "scale": 1.0, "probe": true, "lamp_steps": 3, "dof": true},
+		"floods": 4, "shadow_floods": 0, "crowd": 0.75, "msaa": Viewport.MSAA_2X, "fxaa": true, "height": 1080, "probe": true, "lamp_steps": 3, "dof": true},
 	{"ssr": true, "ssao": true, "ssil": false, "glow": true, "shadow": 4096, "soft": RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM,
-		"floods": 10, "shadow_floods": 4, "crowd": 1.0, "msaa": Viewport.MSAA_4X, "fxaa": false, "scale": 1.0, "probe": true, "lamp_steps": 5, "dof": true},
+		"floods": 10, "shadow_floods": 4, "crowd": 1.0, "msaa": Viewport.MSAA_4X, "fxaa": false, "height": 1440, "probe": true, "lamp_steps": 5, "dof": true},
 ]
 
 var home: Dictionary = {}
@@ -158,7 +158,7 @@ func _lights() -> void:
 func _lamp_map() -> ImageTexture:
 	var n := 512
 	var img := Image.create(n, n, false, Image.FORMAT_RGB8)
-	img.fill(Color(0.012, 0.014, 0.02))
+	img.fill(Color(0.03, 0.034, 0.042))
 	var px := func(w: float) -> int: return int((w + LAMP_HALF) / (LAMP_HALF * 2.0) * n)
 	var lamp := Color(1.0, 0.97, 0.9)
 	var field := func(x: float, z: float, hx: float, hz: float, c: Color) -> void:
@@ -219,10 +219,8 @@ func _floor_material(root: Node) -> void:
 	floor_mat.set_shader_parameter("lamp_tex", _lamp_map())
 	floor_mat.set_shader_parameter("lamp_y", LAMP_Y)
 	floor_mat.set_shader_parameter("lamp_half", LAMP_HALF)
-	var crest := "res://assets/textures/crest_%s.png" % home.get("id", "")
-	if not home.is_empty() and ResourceLoader.exists(crest):
-		floor_mat.set_shader_parameter("crest_tex", load(crest))
-		floor_mat.set_shader_parameter("crest_on", 0.3)
+	floor_mat.set_shader_parameter("lamp_gain", 1.15)
+	floor_mat.set_shader_parameter("lamp_stretch", 0.9)
 	mi.material_override = floor_mat
 
 func _ribbon(root: Node) -> void:
@@ -308,7 +306,8 @@ func _crowd() -> void:
 	crowd_mm.use_colors = true
 	crowd_mm.use_custom_data = true
 	crowd_mm.mesh = fan.mesh
-	crowd_mm.instance_count = seats.size()
+	var bench := _bench_seats()
+	crowd_mm.instance_count = seats.size() + bench.size()
 	crowd_full = seats.size()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
@@ -319,13 +318,21 @@ func _crowd() -> void:
 		var t: int = order[i]
 		order[i] = order[j]
 		order[j] = t
+	# Ersatzspieler auf den Bänken sitzen vorn im Puffer und bleiben in jeder Stufe sichtbar.
 	var plain := _shirt_colors()
+	for k in bench.size():
+		var e: Array = bench[k]
+		var t: Dictionary = (home if int(e[1]) == 0 else away)
+		crowd_mm.set_instance_transform(k, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * rng.randf_range(0.98, 1.08)), e[0]))
+		crowd_mm.set_instance_color(k, Color(t.get("c1", "#7f8590")))
+		crowd_mm.set_instance_custom_data(k, Color(rng.randf(), rng.randf(), rng.randf_range(0.8, 1.2), float(e[1])))
 	var has_team := not home.is_empty()
 	var hc1 := Color(home.get("c1", "#7f8590")).lerp(Color("#808080"), 0.12)
 	var hc2 := Color(home.get("c2", "#a9abb0")).lerp(Color("#808080"), 0.12)
 	var ac1 := Color(away.get("c1", "#7f8590")).lerp(Color("#808080"), 0.12)
-	for k in seats.size():
-		var s: Array = seats[order[k]]
+	for n in seats.size():
+		var k := n + bench.size()
+		var s: Array = seats[order[n]]
 		var empty := rng.randf() < 0.06
 		var b := Basis(Vector3.UP, float(s[3])).scaled(Vector3.ONE * (0.0 if empty else rng.randf_range(0.92, 1.06)))
 		crowd_mm.set_instance_transform(k, Transform3D(b, Vector3(s[0], s[1], s[2])))
@@ -351,8 +358,25 @@ func _crowd() -> void:
 	mmi.multimesh = crowd_mm
 	mmi.material_override = crowd_mat
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mmi.lod_bias = 1.5
 	add_child(mmi)
 	scene.free()
+
+## Sitzplätze der Ersatzspieler: [Position, Team]. Im Menü bleiben die Bänke leer.
+func _bench_seats() -> Array:
+	var out: Array = []
+	if home.is_empty():
+		return out
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	for team in 2:
+		var s := -1.0 if team == 0 else 1.0
+		var x := 4.4
+		while x < 13.8:
+			if rng.randf() < 0.82:
+				out.append([Vector3(s * x, 0.47, -12.35), team])
+			x += rng.randf_range(0.72, 1.05)
+	return out
 
 ## Grundstimmung der Ränge, 0..1. Kommt aus dem Ton (MatchAudio).
 func set_excite(v: float) -> void:
@@ -417,12 +441,22 @@ func apply_quality(q: int) -> void:
 	key_light.light_energy = [1.75, 1.3, 0.92][quality]
 	probe.visible = c.probe
 	if crowd_mm != null:
-		crowd_mm.visible_instance_count = int(crowd_full * c.crowd)
+		crowd_mm.visible_instance_count = crowd_mm.instance_count - crowd_full + int(crowd_full * c.crowd)
 	if floor_mat != null:
 		floor_mat.set_shader_parameter("lamp_steps", c.lamp_steps)
 	var vp := get_viewport()
 	if vp != null:
 		vp.msaa_3d = c.msaa
 		vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if c.fxaa else Viewport.SCREEN_SPACE_AA_DISABLED
-		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if c.scale < 1.0 else Viewport.SCALING_3D_MODE_BILINEAR
-		vp.scaling_3d_scale = c.scale
+		_fit_render_scale()
+		if not vp.size_changed.is_connected(_fit_render_scale):
+			vp.size_changed.connect(_fit_render_scale)
+
+## Obergrenze für die 3D-Auflösung: Auf einem 4K-Schirm rechnet die Halle nicht mit vollen 8 Megapixeln,
+## die Oberfläche bleibt trotzdem nativ scharf.
+func _fit_render_scale() -> void:
+	var vp := get_viewport()
+	var h := maxf(float(vp.size.y), 1.0)
+	var s := clampf(float(QUALITY[quality].height) / h, 0.33, 1.0)
+	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if s < 0.999 else Viewport.SCALING_3D_MODE_BILINEAR
+	vp.scaling_3d_scale = s

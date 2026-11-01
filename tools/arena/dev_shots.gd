@@ -13,6 +13,19 @@ var from_t := 0.0
 var bench := 0.0
 var skip_intro := false
 var penalty := false
+var stat := false
+var st_frames := 0
+var st_off := 0
+var st_edge := 0
+var st_step := 0.0
+var st_jerk := 0.0
+var st_eye := 0.0
+var st_dir := Vector3.ZERO
+var st_rate := 0.0
+var st_pos := Vector3.INF
+var s3d := 0.0
+var press_at := -1.0
+var end_at := -1.0
 var t := 0.0
 var next_shot := 0.0
 var n := 0
@@ -40,8 +53,20 @@ func _enter_tree() -> void:
 			from_t = float(a.substr(7))
 		elif a.begins_with("--bench="):
 			bench = float(a.substr(8))
+		elif a.begins_with("--win="):
+			var wh := a.substr(6).split("x")
+			get_window().mode = Window.MODE_WINDOWED
+			get_window().size = Vector2i(int(wh[0]), int(wh[1]))
 		elif a == "--skip-intro":
 			skip_intro = true
+		elif a.begins_with("--s3d="):
+			s3d = float(a.substr(6))
+		elif a.begins_with("--press="):
+			press_at = float(a.substr(8))
+		elif a.begins_with("--end="):
+			end_at = float(a.substr(6))
+		elif a == "--camstat":
+			stat = true
 		elif a == "--penalty":
 			penalty = true
 		elif a.begins_with("--set="):
@@ -63,8 +88,13 @@ func _process(dt: float) -> void:
 	if m.director == null:
 		return
 	t += dt
+	if stat:
+		_camstat(dt)
 	if m.sim.phase == MatchSim.Phase.PLAY:
 		play_t += dt
+	if end_at >= 0.0 and t > end_at:
+		end_at = -1.0
+		m.sim.clock = 0.2
 	if goal_at >= 0.0 and play_t > goal_at and m.sim.phase == MatchSim.Phase.PLAY:
 		goal_at = play_t + 3.0 if m.sim.score[0] + m.sim.score[1] == 0 else -1.0
 		_shoot(0.62)
@@ -74,6 +104,15 @@ func _process(dt: float) -> void:
 	if post_at >= 0.0 and play_t > post_at and m.sim.phase == MatchSim.Phase.PLAY:
 		post_at = -1.0
 		_shoot(0.82)
+	# Überspringen prüfen: Die Bestätigung löst in jeder Szene ab Sekunde press_at einmal aus.
+	if press_at >= 0.0 and t > press_at and m.director.skip_to.is_valid() and not m.overlay.busy:
+		press_at = -1.0
+		m.demo = false
+		Input.action_press("ui_accept")
+		await get_tree().process_frame
+		await get_tree().process_frame
+		Input.action_release("ui_accept")
+		m.demo = true
 	var s := m.director.scene
 	if every > 0.0 and t >= from_t and (t >= next_shot or s != scene):
 		next_shot = t + every
@@ -85,6 +124,8 @@ func _process(dt: float) -> void:
 			img.save_png(path)
 			print("shot ", path, " t=", snappedf(t, 0.1), " cam=", m.cam.global_position.snappedf(0.1), " fov=", snappedf(m.cam.fov, 0.1), " ball=", m.ball.shown.snappedf(0.1))
 	scene = s
+	if s3d > 0.0:
+		get_viewport().scaling_3d_scale = s3d
 	if bench > 0.0 and t > 3.0:
 		times.append(dt)
 		if times.size() % 60 == 0:
@@ -97,13 +138,40 @@ func _process(dt: float) -> void:
 	if quit_at > 0.0 and t > quit_at:
 		get_tree().quit()
 
+## Kameraführung im Live-Bild: Ball im Bild, größter Drehschritt und Ruck je Bild. Schnitte zählen nicht.
+func _camstat(dt: float) -> void:
+	var live: bool = m.director.scene == "live" and not m.director.bully and m.sim.phase == MatchSim.Phase.PLAY
+	var cam: MatchCamera = m.cam
+	var d := -cam.global_transform.basis.z
+	var p := cam.global_position
+	if live and st_pos != Vector3.INF and dt > 0.0:
+		st_frames += 1
+		var s := cam._ball_screen()
+		var e := maxf(absf(s.x), absf(s.y))
+		if e > 1.0:
+			st_off += 1
+		if e > 0.92:
+			st_edge += 1
+		var rate := rad_to_deg(st_dir.angle_to(d)) / dt
+		st_step = maxf(st_step, rate)
+		st_jerk = maxf(st_jerk, absf(rate - st_rate))
+		st_rate = rate
+		st_eye = maxf(st_eye, st_pos.distance_to(p) / dt)
+	st_dir = d
+	st_pos = p if live else Vector3.INF
+
+func _exit_tree() -> void:
+	if stat:
+		print("CAMSTAT mode=", Game.settings.get("camera", "tv"), " frames=", st_frames, " ball_off=", st_off, " ball_rand=", st_edge,
+			" max_grad_s=", snappedf(st_step, 0.1), " max_ruck_grad_s_je_bild=", snappedf(st_jerk, 0.1), " max_augpunkt_m_s=", snappedf(st_eye, 0.1), " tore=", m.sim.score)
+
 func _report(tot: float) -> void:
 	var s := times.duplicate()
 	s.sort()
 	var low := s[int(s.size() * 0.99)]
 	print("BENCH quality=", Game.settings.get("quality", 2), " camera=", Game.settings.get("camera", "tv"), " frames=", s.size(),
 		" avg_fps=", snappedf(s.size() / tot, 0.1), " p99_ms=", snappedf(low * 1000.0, 0.1), " max_ms=", snappedf(s[s.size() - 1] * 1000.0, 0.1),
-		" size=", get_viewport().get_visible_rect().size, " real=", DisplayServer.window_get_size(), " gpu=", RenderingServer.get_video_adapter_name(),
+		" size=", get_viewport().size, " real=", DisplayServer.window_get_size(), " scale3d=", get_viewport().scaling_3d_scale, " gpu=", RenderingServer.get_video_adapter_name(),
 		" draws=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " prims=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
 
 ## Schuss aufs Tor des Teams 1. z bestimmt die Lage: 0 mittig, 0.62 Ecke, 0.82 Pfosten.

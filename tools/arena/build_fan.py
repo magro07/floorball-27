@@ -36,25 +36,25 @@ def ell(cy, rx, rz, cz, n, cx=0.0):
 
 
 # Rumpf
-tr = [ell(0.02, 0.165, 0.125, -0.05, 8), ell(0.18, 0.155, 0.105, -0.06, 8), ell(0.36, 0.175, 0.105, -0.05, 8), ell(0.50, 0.195, 0.10, -0.03, 8),
-      ell(0.565, 0.11, 0.075, -0.02, 8), ell(0.60, 0.05, 0.05, 0.0, 8)]
+tr = [ell(0.02, 0.165, 0.125, -0.05, 10), ell(0.18, 0.155, 0.105, -0.06, 10), ell(0.36, 0.175, 0.105, -0.05, 10), ell(0.50, 0.19, 0.098, -0.03, 10),
+      ell(0.555, 0.125, 0.08, -0.02, 10), ell(0.60, 0.052, 0.05, 0.0, 10)]
 rings_mesh(tr, [SHIRT, SHIRT, SHIRT, SHIRT, SKIN])
 # Kopf: Breiten-/Längenringe; oben Haare, unten Gesicht
-HC, HR = (0.0, 0.70, 0.01), 0.108
-lat = [-75, -40, 0, 40, 72]
+HC, HR = (0.0, 0.705, 0.01), 0.098
+lat = [-78, -52, -22, 8, 38, 62, 80]
 head = []
 for a in lat:
     y = HC[1] + HR * 1.08 * math.sin(math.radians(a))
     r = HR * math.cos(math.radians(a))
-    head.append(ell(y, r * 0.92, r, HC[2], 8))
+    head.append(ell(y, r * 0.9, r, HC[2], 10))
 def face_band(k, n):
     # Gesichtshälfte (+Z) bis über die Augen in Hautfarbe, Rest Haare
-    return SKIN if math.sin((k + 0.5) / n * 2 * math.pi) > 0.1 else HAIR
+    return SKIN if math.sin((k + 0.5) / n * 2 * math.pi) > -0.1 else HAIR
 face_band.perk = True
-rings_mesh(head, [SKIN, SKIN, face_band, HAIR])
+rings_mesh(head, [SKIN, SKIN, SKIN, face_band, face_band, HAIR])
 top = (HC[0], HC[1] + HR * 1.08, HC[2])
-for k in range(8):
-    j = (k + 1) % 8
+for k in range(10):
+    j = (k + 1) % 10
     mb.face((head[-1][k], head[-1][j], top), (HAIR(.2), HAIR(.5), HAIR(.8)), M, (0, 1, 0))
 bot = (0, HC[1] - HR * 1.05, HC[2])
 
@@ -64,7 +64,7 @@ def arm_w(side):
     return lambda p: (min(1.0, math.dist(p, (side * .2, .50, -.04)) / .46), 0.0)
 
 
-def limb(pts, rs, cols, sides=4, cap=None):
+def limb(pts, rs, cols, sides=6, cap=None):
     n = len(pts)
     rings = []
     for i in range(n):
@@ -82,7 +82,7 @@ for s in (-1, 1):
     # Arm: Ärmel, Unterarm, Hand auf dem Oberschenkel
     mb.w = arm_w(s)
     limb([(s * .2, .50, -.04), (s * .25, .30, -.03), (s * .225, .17, .09), (s * .15, .16, .27)], [.058, .05, .042, .036],
-         [SHIRT, SKIN, SKIN], 4)
+         [SHIRT, SKIN, SKIN], 6)
     mb.w = (0.0, 1.0)
     # Bein
     limb([(s * .09, .045, -.02), (s * .11, .075, .22), (s * .115, .07, .42), (s * .115, -.14, .42), (s * .115, -.34, .37)], [.095, .08, .062, .055, .042],

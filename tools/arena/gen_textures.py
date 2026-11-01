@@ -166,7 +166,7 @@ def make_floor():
 
     # Normal: feine Noppen-Struktur + leichte Wellen des Belags
     H, W = 1024, 2048
-    h_ = noise(H, W, 0.3, lo=250, seed=21) * 0.55 + noise(H, W, 1.8, lo=4, hi=120, seed=22) * 1.1
+    h_ = noise(H, W, 0.3, lo=250, seed=21) * 0.5 + noise(H, W, 1.8, lo=4, hi=120, seed=22) * 0.22
     dx = (np.roll(h_, -1, 1) - np.roll(h_, 1, 1)) * 0.5
     dy = (np.roll(h_, -1, 0) - np.roll(h_, 1, 0)) * 0.5
     k = 0.07
@@ -413,7 +413,7 @@ def make_generic():
     save(tint((0.40, 0.41, 0.43), a), "mat_concrete.png")
     # Hallenboden um die Bande (dunkler Gummi)
     a = 1 + 0.10 * noise(S, S, 1.6, lo=3, seed=53) + 0.07 * noise(S, S, 0.2, lo=120, seed=54)
-    save(tint((0.115, 0.125, 0.15), a), "mat_rubber.png")
+    save(tint((0.20, 0.235, 0.285), a), "mat_rubber.png")
     # Wand: Akustikpaneele 2 x 2 Felder pro Kachel
     a = 1 + 0.06 * noise(S, S, 2.0, lo=2, seed=55) + 0.03 * noise(S, S, 0.3, lo=100, seed=56)
     yy, xx = np.mgrid[0:S, 0:S]
@@ -448,13 +448,13 @@ def make_net():
     m = Image.new("L", (S * SS_, S * SS_), 0)
     d = ImageDraw.Draw(m)
     p = S * SS_ / N
-    w = int(p * 0.13)
+    w = int(p * 0.07)
     for i in range(-N, 2 * N + 1):
         d.line((i * p, 0, i * p + S * SS_, S * SS_), fill=255, width=w)
         d.line((i * p, S * SS_, i * p + S * SS_, 0), fill=255, width=w)
     m = m.resize((S, S), Image.LANCZOS)
     a = np.asarray(m, np.float32) / 255
-    a = np.clip((a - 0.25) * 2.2, 0, 1)
+    a = np.clip(a * 1.5, 0, 1)
     rgb = np.zeros((S, S, 4), np.float32)
     v = 0.93 + 0.04 * noise(S, S, 1.0, lo=2, seed=62)
     rgb[..., 0] = rgb[..., 1] = v

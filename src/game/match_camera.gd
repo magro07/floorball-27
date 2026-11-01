@@ -77,6 +77,7 @@ func follow(dt: float) -> void:
 
 ## Bringt die Spielkamera ohne Fahrt an ihren Platz. Für Schnitte der Regie.
 func snap() -> void:
+	chance_s.reset(Vector3(_chance(), 0, 0))
 	focus_s.reset(_focus_target())
 	_rig(0.0)
 	eye_s.reset(want_eye)
@@ -167,9 +168,9 @@ func _rig_tv(f: Vector3) -> void:
 ## Nah und tiefer: Kamera über der ersten Reihe, läuft mit dem Spiel an der Bande entlang.
 func _rig_low(f: Vector3) -> void:
 	var c := chance_s.x.x
-	want_eye = Vector3(clampf(f.x * 0.82, -15.5, 15.5), 5.6, 15.4 + f.z * 0.12)
-	want_look = Vector3(clampf(f.x, -18.0, 18.0), 0.4, f.z * 0.72 - 0.4)
-	want_fov = lerpf(43.0, 36.0, c)
+	want_eye = Vector3(clampf(f.x * 0.85, -15.5, 15.5), 4.5, 14.2 + f.z * 0.2)
+	want_look = Vector3(clampf(f.x, -18.0, 18.0), 0.45, f.z * 0.78 - 0.3)
+	want_fov = lerpf(40.0, 34.0, c)
 	want_near = 1.5
 	tau_eye = 0.6
 	tau_look = 0.34
@@ -180,8 +181,8 @@ func _rig_end(f: Vector3, dt: float) -> void:
 	var d := _end_direction(dt)
 	var want := 0.0 if d > 0.0 else PI
 	var err := wrapf(want - orbit, -PI, PI)
-	# Winkel-Feder: 180 Grad dauern etwas über eine Sekunde.
-	var w := 2.0 / 0.55
+	# Winkel-Feder: Eine halbe Drehung dauert rund drei Sekunden und führt seitlich um das Spiel.
+	var w := 2.0 / 1.15
 	var j := (orbit_v - err * w) * dt
 	var ex := exp(-w * dt)
 	var e2 := (-err + j) * ex
@@ -207,7 +208,7 @@ func _end_direction(dt: float) -> float:
 		return float(sim.attack_side(human_team))
 	end_dir_t += dt
 	var o := sim.ball.owner
-	if o != null and end_dir_t > 4.0:
+	if o != null and end_dir_t > 6.5:
 		var d := float(sim.attack_side(o.team))
 		if d != end_dir:
 			end_dir = d

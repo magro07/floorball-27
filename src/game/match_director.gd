@@ -362,11 +362,11 @@ func _start_cele() -> void:
 		if p.is_keeper():
 			choreo.add(v, from, p.facing, from, 1.0, "g_celebrate" if p.team == goal_team else "g_idle")
 		elif i == hero:
-			choreo.add(v, from, p.facing, spot, 6.8, "celebrate")
+			choreo.add(v, from, p.facing, spot, 6.8, "celebrate", 0.0, (-spot).angle())
 		elif p.team == goal_team:
 			n += 1
 			var around := spot + Vector2.from_angle(float(n) * 1.25 + 0.4) * 1.05
-			choreo.add(v, from, p.facing, Rink.constrain(around, 0.6), 6.4, "celebrate", 0.25 + 0.2 * float(n))
+			choreo.add(v, from, p.facing, Rink.constrain(around, 0.6), 6.4, "celebrate", 0.25 + 0.2 * float(n), (spot - around).angle())
 		else:
 			var away_dir := (Vector2(-goal_side * 3.0, 0.0) - from).normalized()
 			choreo.add(v, from, p.facing, from + away_dir * 3.0, 1.7, "idle", 0.4)
@@ -388,12 +388,13 @@ func _shot_hero(t: float, dt: float) -> void:
 
 func _shot_fans(t: float, _dt: float) -> void:
 	cam.set_dof(false)
+	# Langes Tele quer durch die Halle, wie eine Publikumskamera.
 	if goal_team == 0:
-		var x := lerpf(-7.0, -3.0, t)
-		cam.aim(Vector3(x, 1.9, -9.2), Vector3(x + 1.0, 4.3, -18.0), 27.0, 0.1)
+		var x := lerpf(-7.5, -3.5, t)
+		cam.aim(Vector3(x * 0.4, 2.2, 7.0), Vector3(x, 4.0, -18.5), 15.0, 0.1)
 	else:
-		var z := lerpf(-4.5, -1.5, t)
-		cam.aim(Vector3(18.2, 2.0, z), Vector3(27.0, 4.2, z + 1.0), 26.0, 0.1)
+		var z := lerpf(-3.5, -0.5, t)
+		cam.aim(Vector3(4.0, 2.4, z * 0.4), Vector3(28.0, 4.2, z), 13.0, 0.1)
 
 func _goal_replay() -> void:
 	if not replays_on() or not replay.has_frames():

@@ -7,7 +7,6 @@ uniform sampler2D net_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 hit_pos = vec3(-0.5, 0.4, 0.0);
 uniform float hit_amp = 0.0;
 uniform float hit_phase = 0.0;
-uniform float veil = 1.45;
 
 void vertex() {
 	float free_ = UV2.x;
@@ -22,7 +21,9 @@ void vertex() {
 
 void fragment() {
 	float a = texture(net_tex, UV).a;
+	// Auf Distanz mitteln die Mipmaps die Maschen weg; der Schleier gleicht das aus.
+	float far_k = smoothstep(0.004, 0.06, fwidth(UV.x) + fwidth(UV.y));
 	ALBEDO = vec3(0.93, 0.94, 0.95);
-	ALPHA = clamp(a * veil, 0.0, 1.0);
+	ALPHA = clamp(a * mix(1.0, 3.2, far_k), 0.0, 0.85);
 	ROUGHNESS = 0.8;
 }
