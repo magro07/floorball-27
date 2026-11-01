@@ -143,6 +143,31 @@ static func crest(team_id: String) -> Texture2D:
 	_crests[team_id] = tex
 	return tex
 
+## Erfundene Vereine: Schild in den Vereinsfarben mit Schrägband, zur Laufzeit gezeichnet.
+static func made_crest(t: Dictionary) -> Texture2D:
+	var id := String(t.id)
+	if _crests.get(id) != null:
+		return _crests[id]
+	var n := 128
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	var c1 := Color(String(t.c1))
+	var c2 := Color(String(t.c2))
+	for y in n:
+		for x in n:
+			var u := float(x) / n - 0.5
+			var v := float(y) / n
+			# Schild: gerade oben, unten zur Spitze.
+			var half := 0.44 if v < 0.55 else 0.44 * sqrt(maxf(0.0, 1.0 - pow((v - 0.55) / 0.42, 2.0)))
+			if v < 0.04 or v > 0.97 or absf(u) > half:
+				continue
+			var edge := minf(half - absf(u), v - 0.04)
+			var band := absf(v - 0.5 + u * 0.8) < 0.13
+			img.set_pixel(x, y, Color.WHITE if edge < 0.025 else (c2 if band else c1))
+	img.generate_mipmaps()
+	var tex := ImageTexture.create_from_image(img)
+	_crests[id] = tex
+	return tex
+
 ## Mittlere Helligkeit der sichtbaren Pixel.
 static func _is_dark(img: Image) -> bool:
 	var p := img.duplicate() as Image
@@ -164,6 +189,8 @@ static func crest_rect(t: Dictionary, size_px: float) -> TextureRect:
 	r.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	r.texture = crest(String(t.id))
+	if r.texture == null and t.has("c1"):
+		r.texture = made_crest(t)
 	if _dark.get(String(t.id), false):
 		if _halo == null:
 			_halo = ShaderMaterial.new()

@@ -53,10 +53,10 @@ func show_team(i: int) -> void:
 		row.add_child(c)
 	box.add_child(row)
 	box.add_child(UI.spacer(10))
-	var attrs: Dictionary = Game.team_attrs(t)
-	for k: String in attrs.keys():
-		box.add_child(StatBar.new(k, attrs[k]))
+	for a: Array in PlayerStats.team_rows(t):
+		box.add_child(StatBar.new(a[0], float(a[1])))
 		box.add_child(UI.spacer(4))
+	box.add_child(UI.label(PlayerStats.NOTE, UI.SIZE_TINY - 1, UI.MUTED, "Medium"))
 	box.add_child(UI.spacer(14))
 	box.add_child(UI.label("TOP-SCORER", UI.SIZE_TINY, UI.MUTED))
 	box.add_child(UI.spacer(4))

@@ -11,6 +11,7 @@ var failed := 0
 var hud_run := false
 var ui_run := false
 var passed := 0
+const LINE_SEAT := 15  ## Erster Tribünenplatz
 
 func _ready() -> void:
 	host = get_parent()
@@ -57,9 +58,94 @@ func _season(real := true) -> void:
 	if Game.season.is_empty():
 		Game.new_season(2, real)
 
+func _career_shot(n: String) -> void:
+	host.stack.clear()
+	host.stack.append(ScreenHome.new)
+	match n:
+		"editor":
+			host.open(func() -> Screen: return ScreenEditor.new(true))
+		"editor2":
+			_career_ready()
+			host.open(func() -> Screen: return ScreenEditor.new(false))
+			await _wait(0.4)
+			host.screen.tabs.step(1)
+		"careernew":
+			Career.load_world()
+			var f := {"name": "Jonas Falk", "first": "Jonas", "last": "Falk", "num": 17, "pos": "C", "hand": "L", "woman": false, "look": {}}
+			host.open(func() -> Screen: return ScreenCareerNew.new(f))
+		"career0", "career1", "career2", "career3", "career4", "career5", "career6":
+			_career_ready()
+			var tab := int(n.substr(6))
+			host.open(func() -> Screen: return ScreenCareer.new(tab))
+		"interview":
+			await _career_card("interview")
+			host.open(ScreenInterview.new)
+		"careeroffer", "careersummary", "careerretire":
+			await _career_card(n.substr(6))
+			host.open(ScreenCareerCard.new)
+		"training":
+			_career_ready()
+			host.open(ScreenTraining.new)
+		"lineup2":
+			_career_ready()
+			host.open(func() -> Screen: return ScreenLineup.new(int(Game.career.d.team)))
+			await _wait(0.3)
+			host.screen.tabs.step(1)
+	await _wait(1.0)
+	await _save(n)
+	if Game.career != null and n in ["interview", "careeroffer", "careersummary", "careerretire"]:
+		Game.career.d.todo.pop_front()
+
+## Laufende Karriere in eigenem Profil, mit festen Werten für gleiche Standbilder.
+func _career_ready(rounds := 6) -> Career:
+	if Game.career != null:
+		return Game.career
+	Career.load_world()
+	var look := {"skin": PlayerKit.SKINS[3], "hair": PlayerKit.HAIRS[1], "style": "quiff", "beard": 0.35, "shoe": "#17a35c", "stick": "#ff2a8a", "shaft": "#14151a", "sock": "#e8e9ee",
+		"height": 1.04, "build": 0.3, "jubel": "celebrate2", "morph": {"jaw": 0.6, "chin": 0.5}}
+	var c := Career.create({"first": "Jonas", "last": "Falk", "num": 17, "pos": "C", "hand": "L", "woman": false, "look": look, "team": Game.league_teams(2449)[0], "mode": "figur", "seed": 5})
+	Game.enter_career(c)
+	c.begin()
+	Game.enter_career(c)
+	var plays := 0
+	while plays < rounds:
+		var s := c.next_step()
+		match String(s.kind):
+			"interview":
+				c.answer(0)
+			"training":
+				c.train(Career.world.training[0].id)
+			"match":
+				c.sim_match()
+				plays += 1
+			_:
+				return c
+	return c
+
+func _career_card(kind: String) -> void:
+	var c := _career_ready()
+	if kind == "offer":
+		c.d.todo.push_front(c._offer(Game.league_teams(2447)[1]))
+	elif kind == "summary":
+		c.d.todo.push_front({"kind": "summary", "row": {"year": 2026, "team": c.team().name, "league": Game.league_name(c.league_id()), "rank": 2, "gp": 18, "g": 14, "a": 9, "rate": 7.2, "awards": ["Nachwuchs des Jahres"], "events": ["aufstieg"]}})
+	elif kind == "retire":
+		c.d.todo.push_front({"kind": "retire_ask"})
+	elif kind == "interview":
+		if String(c.next_step().kind) != "interview":
+			var f := c._facts(c._any_rival(), [])
+			f.ergebnis = "sieg"
+			f.diff = 2
+			f.stand = "5:3"
+			f.tore = 1
+			var q := CareerTalk.pick("nach_spiel", f, c.d, c.rng)
+			c.d.todo.push_front(q)
+
 func _shot(n: String) -> void:
 	host.stack.clear()
 	host.stack.append(ScreenHome.new)
+	if n.begins_with("career") or n == "interview" or n == "editor" or n == "editor2" or n == "training" or n == "lineup2":
+		await _career_shot(n)
+		return
 	match n:
 		"home":
 			host.home()
@@ -220,6 +306,189 @@ func _tour() -> void:
 	await _tour_two_players()
 	await _tour_season_match()
 	await _tour_tutorial()
+	await _tour_career()
+	await _tour_real_player()
+	await _tour_lineup_extra()
+	await _tour_offer()
+
+## Verhandlung mit echten Eingaben und Transferbereich.
+func _tour_offer() -> void:
+	Career.delete_saved()
+	var c := _career_ready()
+	host.replace_all(func() -> Screen: return ScreenCareer.new(4))
+	await _wait(0.5)
+	_ok(_title().begins_with("WECHSELWUNSCH"), "Transfers: Fokus auf Wechselwunsch")
+	await _tap(KEY_ENTER)
+	await _wait(0.3)
+	_ok(c.d.wish, "Wechselwunsch gesetzt")
+	await _tap(KEY_RIGHT)
+	_ok(_focus() is RowTile, "Transferliste mit Pfeilen erreichbar")
+	var club: int = Game.league_teams(2447)[1]
+	c.d.todo.push_front(c._offer(club))
+	var pay: int = c.d.todo[0].salary
+	host.open(ScreenCareerCard.new)
+	await _wait(0.5)
+	_ok(_title() == "UNTERSCHREIBEN", "Fokus auf Unterschreiben")
+	await _tap(KEY_UP)
+	_ok(_title() == "FORDERUNG STELLEN", "Hoch führt zur Forderung")
+	await _tap(KEY_UP)
+	await _tap(KEY_UP)
+	await _tap(KEY_UP)
+	await _tap(KEY_UP)
+	await _tap(KEY_RIGHT)
+	await _tap(KEY_RIGHT)
+	await _tap(KEY_DOWN)
+	await _tap(KEY_DOWN)
+	await _tap(KEY_DOWN)
+	await _tap(KEY_DOWN)
+	await _tap(KEY_ENTER)
+	await _wait(0.5)
+	_ok(int(c.d.todo[0].talks) == 1 and String(c.d.todo[0].note) != "", "Verein antwortet auf die Forderung")
+	_ok(int(c.d.todo[0].salary) >= pay, "Gehalt verhandelt")
+	await _tap(KEY_ENTER)
+	await _wait(0.5)
+	_ok(c.d.next_team == club and host.screen is ScreenCareer, "Unterschrift wirkt zum Sommer")
+	Game.leave_career()
+	Career.delete_saved()
+	host.replace_all(ScreenHome.new)
+	await _wait(0.3)
+
+## Karriere mit echten Eingaben: Figur, Verein, Zentrale, Spiel, Speichern, Rückkehr.
+func _tour_career() -> void:
+	Career.delete_saved()
+	ScreenEditor.draft = {}
+	host.replace_all(ScreenHome.new)
+	await _wait(0.4)
+	await _tap(KEY_RIGHT)
+	await _tap(KEY_RIGHT)
+	_ok(_title() == "KARRIERE", "Kachel Karriere im Hauptmenü")
+	await _tap(KEY_ENTER)
+	await _wait(0.5)
+	_ok(host.screen is ScreenEditor, "Neue Karriere öffnet den Editor")
+	var ed: ScreenEditor = host.screen
+	await _tap(KEY_E)
+	await _wait(0.3)
+	_ok(ed.tabs.index == 1, "E wechselt zu Gesicht")
+	var skin: String = ed.f.look.skin
+	await _tap(KEY_RIGHT)
+	_ok(ed.f.look.skin != skin, "Hautton ändert sich mit der Pfeiltaste")
+	var yaw := ed.preview.yaw
+	await _tap(KEY_R)
+	_ok(ed.preview.yaw != yaw, "R dreht die Vorschau")
+	_ok(ed.preview.figure != null, "Vorschau zeigt das Modell")
+	await _pad(JOY_BUTTON_RIGHT_SHOULDER)
+	await _pad(JOY_BUTTON_RIGHT_SHOULDER)
+	await _wait(0.3)
+	_ok(ed.tabs.index == 3, "Gamepad erreicht Ausrüstung")
+	var stick: String = ed.f.look.stick
+	await _pad(JOY_BUTTON_DPAD_DOWN)
+	await _pad(JOY_BUTTON_DPAD_RIGHT)
+	_ok(ed.f.look.stick != stick, "Schaufelfarbe ändert sich")
+	await _tap(KEY_C)
+	await _wait(0.5)
+	_ok(host.screen is ScreenCareerNew, "Weiter führt zur Vereinswahl")
+	await _tap(KEY_ESCAPE)
+	await _wait(0.4)
+	_ok(host.screen is ScreenEditor and host.screen.f.look.stick != stick, "Zurück behält die Figur")
+	await _tap(KEY_C)
+	await _wait(0.5)
+	await _tap(KEY_ENTER)
+	await _wait(0.6)
+	_ok(host.screen is ScreenCareer and Game.career != null, "Verein gewählt, Zentrale offen")
+	_ok(FileAccess.file_exists(Game.data_dir + Career.SAVE_FILE), "Karriere gespeichert")
+	for i in 7:
+		await _tap(KEY_E)
+		await _wait(0.25)
+		_ok(host.screen.tabs.index == (i + 1) % 7 or i == 6, "Bereich %d erreichbar" % (i + 1))
+	await _wait(0.2)
+	await _until_screen_matchup()
+	_ok(host.screen is ScreenMatchup and host.select.mode == "career", "Vorbereitung des Karrierespiels")
+	await _tap(KEY_ENTER)
+	await _until_live()
+	var m: Match = host.match_node
+	_ok(m != null and m.sim.cfg.get("career", false), "Karrierespiel läuft")
+	var who: Dictionary = m.sim.cfg.career_player
+	_ok(who.name == Game.career.d.player.name and not who.real, "cfg.career_player zeigt die eigene Figur")
+	var sim: MatchSim = m.sim
+	var side: int = who.side
+	sim.period = MatchSim.PERIODS
+	sim.score[side] = 3
+	sim.score[1 - side] = 1
+	sim.goal_log.append({"team": side, "name": who.name, "num": who.num, "clock": 300.0, "period": 3, "assist": "", "own": false})
+	sim.clock = 0.2
+	await _wait(5.0)
+	await _pad(JOY_BUTTON_A)
+	await _wait(1.2)
+	_ok(host.screen is ScreenCareer, "Nach dem Spiel zurück in der Zentrale")
+	_ok(int(Game.career.d.ss.gp) == 1 and int(Game.career.d.ss.g) == 1, "Spiel und Tor der Figur gebucht")
+	var year: int = Game.career.d.year
+	var goals: int = Game.career.d.stats.g
+	await _tap(KEY_ESCAPE)
+	await _wait(0.5)
+	_ok(host.screen is ScreenHome and Game.career == null, "Esc speichert und führt ins Hauptmenü")
+	await _tap(KEY_RIGHT)
+	await _tap(KEY_RIGHT)
+	await _tap(KEY_ENTER)
+	await _wait(0.5)
+	_ok(host.screen is ScreenCareer and int(Game.career.d.stats.g) == goals and int(Game.career.d.year) == year, "Karriere geladen")
+	Game.leave_career()
+	Career.delete_saved()
+	host.replace_all(ScreenHome.new)
+	await _wait(0.4)
+
+## Zentrale weiterklicken, bis die Spielvorbereitung offen ist.
+func _until_screen_matchup() -> void:
+	for i in 12:
+		if host.screen is ScreenMatchup:
+			return
+		if host.screen is ScreenInterview:
+			await _tap(KEY_ENTER)
+			await _wait(0.3)
+		await _tap(KEY_ENTER)
+		await _wait(0.45)
+
+## Echter Spieler als gesteuerte Figur: Sperre ja, Karrierefolgen nein.
+func _tour_real_player() -> void:
+	host.select.mode = "quick"
+	host.select.home = 2
+	host.select.away = 3
+	host.select.humans = [true, false]
+	host.open(ScreenMatchup.new)
+	await _wait(0.4)
+	var t := Game.team_for_match(2)
+	host.select.control = t.bench[0].name
+	host.kickoff()
+	await _wait(1.0)
+	var cfg: Dictionary = host.match_node.sim.cfg
+	_ok(cfg.has("career_player") and cfg.career_player.real and cfg.career_player.name == t.bench[0].name, "Echter Spieler steht in cfg.career_player")
+	_ok(not cfg.get("career", false), "Keine Karrierefolgen für echte Spieler")
+	host.select.control = ""
+	host._on_match_quit()
+	await _wait(0.6)
+	host.replace_all(ScreenHome.new)
+	await _wait(0.3)
+
+## Tribüne und Spezialreihen kommen in der Teamkopie an und bleiben gespeichert.
+func _tour_lineup_extra() -> void:
+	Game.reset_lineup(2)
+	host.open(func() -> Screen: return ScreenLineup.new(2))
+	await _wait(0.5)
+	var lu: ScreenLineup = host.screen
+	var gone: String = lu.field[14].name if not lu.field[14].is_empty() else lu.field[9].name
+	var from := 14 if not lu.field[14].is_empty() else 9
+	lu.field[LINE_SEAT] = lu.field[from]
+	lu.field[from] = {}
+	lu.commit()
+	var team := Game.team_for_match(2)
+	_ok((team.tribune as Array).any(func(p): return p.name == gone), "Spieler auf der Tribüne")
+	_ok(not (team.bench as Array).any(func(p): return p.name == gone), "Tribüne spielt nicht")
+	_ok((team.pp as Array).size() == 5 and (team.pk as Array).size() == 4, "Überzahl und Unterzahl gespeichert")
+	lu.on_alt()
+	await _wait(0.2)
+	_ok(not lu.field.slice(0, 5).any(func(p): return p.is_empty()), "Automatisch aufstellen füllt die erste Reihe")
+	Game.reset_lineup(2)
+	host.replace_all(ScreenHome.new)
+	await _wait(0.3)
 
 func _tour_menus() -> void:
 	_ok(host.screen is ScreenHome, "Start im Hauptmenü")
