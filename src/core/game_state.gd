@@ -92,6 +92,7 @@ static func default_settings() -> Dictionary:
 		"show_radar": true, "show_names": true,
 		"bindings": {"key": DEFAULT_KEYS.duplicate(), "pad": DEFAULT_PADS.duplicate()},
 		"tutorial_done": false,
+		"favorite_team": "",
 	}
 
 func _ready() -> void:
@@ -784,6 +785,24 @@ func save_settings() -> void:
 	_write_json(SETTINGS_FILE, settings)
 	apply_audio()
 	settings_changed.emit()
+
+## Lieblingsteam als Index in teams, -1 wenn keines gewählt ist. Gespeichert wird der Name, weil
+## sich die Reihenfolge mit neuen Daten ändern kann.
+func favorite_index() -> int:
+	var n := String(settings.get("favorite_team", ""))
+	if n == "":
+		return -1
+	for i in teams.size():
+		if String(teams[i].name) == n:
+			return i
+	return -1
+
+func set_favorite(i: int) -> void:
+	set_setting("favorite_team", String(teams[i].name))
+
+## Gegner fürs erste Spiel: Ein anderes Team derselben Liga.
+func rival_of(i: int) -> int:
+	return league_teams(int(teams[i].league)).filter(func(x): return x != i)[0]
 
 func set_setting(key: String, value: Variant) -> void:
 	settings[key] = value

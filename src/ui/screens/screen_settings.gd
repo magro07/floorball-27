@@ -143,6 +143,11 @@ func _view() -> void:
 	_add(OptionRow.toggle("Spielernamen", bool(s.show_names), func(b: bool): Game.set_setting("show_names", b),
 		"Name und Ausdauer über deinem aktiven Spieler. Schusskraft und Passziel bleiben immer sichtbar."))
 	if not in_match:
+		var fav := Game.favorite_index()
+		var f := MenuTile.new("LIEBLINGSTEAM: %s" % (String(Game.teams[fav].name).to_upper() if fav >= 0 else "KEINES"), "", "", Vector2(0, 74), 32)
+		f.pressed.connect(func(): host.open(func() -> Screen: return ScreenTeams.new("favorite")))
+		f.focus_entered.connect(show_info.bind("Lieblingsteam", "Damit startet das Menü und die Einführung. Jederzeit änderbar."))
+		_add(f)
 		var t := MenuTile.new("EINFÜHRUNG STARTEN", "", "", Vector2(0, 74), 32)
 		t.pressed.connect(func(): host.start_tutorial())
 		t.focus_entered.connect(show_info.bind("Einführung", "Lernt dir in wenigen Schritten die Steuerung im echten Spiel."))

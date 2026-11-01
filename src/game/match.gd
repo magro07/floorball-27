@@ -177,7 +177,7 @@ func _process(dt: float) -> void:
 	if director.live_figures():
 		_sync_figures(dt)
 	if not replay.running:
-		ball.show_at(_ball_anchor(dt), dt, cam)
+		ball.show_at(_ball_anchor(dt), dt, cam, sim.ball.spin)
 	director.update(dt)
 	shadows.update(visuals)
 	refs.visible = not replay.running

@@ -2,7 +2,8 @@ class_name ScreenTeams
 extends Screen
 ## Teamwahl: Liga über Reiter, Team über Karten. Zwei Schritte im Spiel, einer für die Saison.
 
-var purpose := "match"  ## match oder season
+var purpose := "match"  ## match, season oder favorite
+var then_tutorial := false  ## Nach der Wahl des Lieblingsteams direkt in die Einführung
 var step := 0
 var leagues: Array = []
 var tabs: TabStrip
@@ -53,6 +54,8 @@ func _start_league() -> int:
 func _update_head() -> void:
 	if purpose == "season":
 		set_head("LIGA-SAISON", "Wähle dein Team")
+	elif purpose == "favorite":
+		set_head("DEIN LIEBLINGSTEAM", "Mit diesem Team spielst du die Einführung und startest künftig im Menü")
 	else:
 		var t: String = {"quick": "SCHNELLSPIEL", "shootout": "PENALTYSCHIESSEN", "training": "TRAINING"}[host.select.mode]
 		set_head(t, "Schritt 1 von 2: Heimteam" if step == 0 else "Schritt 2 von 2: Gastteam")
@@ -94,6 +97,15 @@ func first_focus() -> Control:
 	return cards[0]
 
 func _pick(i: int) -> void:
+	if purpose == "favorite":
+		Game.set_favorite(i)
+		host.select.home = i
+		host.select.away = Game.rival_of(i)
+		if then_tutorial:
+			host.start_tutorial()
+		else:
+			go_back()
+		return
 	if purpose == "season":
 		host.open(func() -> Screen: return ScreenSeasonStart.new(i))
 		return

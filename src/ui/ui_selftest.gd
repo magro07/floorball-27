@@ -944,7 +944,11 @@ func _tour_season_match() -> void:
 func _tour_tutorial() -> void:
 	host.select.home = 2
 	host.select.away = 5
+	Game.settings.favorite_team = ""
 	host.start_tutorial()
+	await _wait(0.2)
+	_ok(host.screen is ScreenTeams and host.screen.purpose == "favorite", "Einführung fragt nach dem Lieblingsteam")
+	host.screen.cards[1].pressed.emit()
 	await _until_live()
 	var m: Match = host.match_node
 	var c: TutorialCoach = m.hud.coach

@@ -283,7 +283,9 @@ func _move_players(dt: float) -> void:
 func _field_limits(p: SimPlayer) -> void:
 	var before := p.pos
 	p.pos = Rink.constrain(p.pos, 0.4)
-	if not p.is_keeper():
+	if p.is_keeper():
+		p.pos = Rink.push_out_of_goal(p.pos, Rink.KEEPER_BODY)
+	else:
 		p.pos = Rink.push_out_of_goal(p.pos, 0.4)
 		for s: int in [-1, 1]:
 			if Rink.in_keeper_box(p.pos, s):
@@ -767,6 +769,7 @@ func fire(p: SimPlayer, target: Vector3, power: float, kind: String, timing: flo
 		# Schlenzer dreht zur Vorhandseite des Schützen ins Ziel.
 		var side := signf(angle_difference(ang, flat.angle()))
 		ball.curve = Vector2.from_angle(ang).orthogonal() * -side * minf(t.curl, absf(angle_difference(ang, flat.angle())) * 60.0)
+	ball.set_spin(v * float(t.get("backspin", 4.0)), v * float(t.get("sidespin", 1.0)))
 	ball.shot_by = p
 	ball.last_shot_by = p
 	ball.last_shot_t = time
@@ -886,6 +889,7 @@ func _release_pass(p: SimPlayer, target: Vector2, power: float, lob: bool, recei
 		v = minf(v, cap)
 	ball.owner = null
 	ball.vel = Vector3(cos(ang) * v, vy, sin(ang) * v)
+	ball.set_spin(v * 5.0 if lob else 0.0, 0.0)
 	ball.pass_to = receiver
 	ball.last_touch = p
 	ball.shot_by = null

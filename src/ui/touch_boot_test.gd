@@ -82,7 +82,14 @@ func _run() -> void:
 	var intro := _tile(host.screen, "EINFÜHRUNG")
 	_ok("Kachel vorhanden", intro != null)
 	await _tap(intro)
+	await get_tree().create_timer(0.8).timeout
+	_ok("Lieblingsteam wird gefragt", host.screen is ScreenTeams)
+	var card: TeamCard = host.screen.cards[2]
+	var pick: String = Game.teams[card.idx].name
+	await _tap(card)
 	await get_tree().create_timer(6.0).timeout
+	_ok("Lieblingsteam gespeichert", String(Game.settings.favorite_team) == pick, pick)
 	_ok("Einführung startet", host.match_node != null)
+	_ok("Einführung läuft mit dem Lieblingsteam", host.match_node != null and String(host.match_node.sim.teams[0].name) == pick)
 	print("Start-Test: %d Fehler" % failed)
 	get_tree().quit(1 if failed > 0 else 0)

@@ -70,7 +70,8 @@ func _lines() -> void:
 				continue
 			var at: Vector2 = pos[off]
 			off_z = minf(off_z if off_z != 0.0 else 99.0, at.y)
-			if not Rink.in_sub_zone(at, -s.attack_side(off.team)):
+			# Bei langer Unterbrechung schließt finish_changes offene Wechsel überall ab.
+			if s.phase == MatchSim.Phase.PLAY and not Rink.in_sub_zone(at, -s.attack_side(off.team)):
 				wrong_side += 1
 		i += 1
 	check(most <= 6, "Nie mehr als sechs Feldspieler (%d)" % most)
@@ -278,6 +279,30 @@ func _keeper_pull() -> void:
 	check(k.active and not k.pulled, "Torwart kehrt zurück")
 
 ## Latte und Pfosten getrennt, Netz von außen, Aufstellung aus der Pause.
+## Das Tor ist fest: Der Torwart läuft aus keiner Richtung durch Pfosten, Netz oder Rückwand.
+func _keeper_cage() -> void:
+	var s := _sim(9)
+	_to_play(s)
+	var k := s.keeper(0)
+	var side: int = -s.attack_side(0)
+	k.human_control = true
+	var gx := side * Rink.GOAL_X
+	var starts := [[Vector2(gx - side * 1.5, 0.3), Vector2(side, 0)], [Vector2(gx + side * 1.5, 0.3), Vector2(-side, 0)],
+		[Vector2(gx + side * 0.3, 2.0), Vector2(0, -1)], [Vector2(gx + side * 0.3, -2.0), Vector2(0, 1)]]
+	var inside := 0
+	for st: Array in starts:
+		k.pos = st[0]
+		k.vel = Vector2.ZERO
+		for i in 60 * 3:
+			if s.ball.owner == k:
+				s.ball.owner = null
+			k.cmd_move = st[1]
+			s.tick(DT)
+			var u: float = (k.pos.x - gx) * side
+			if u > 0.0 and u < Rink.GOAL_D and absf(k.pos.y) < Rink.GOAL_HW:
+				inside += 1
+	check(inside == 0, "Torwart kommt nicht ins oder durchs Gehäuse (%d Ticks)" % inside)
+
 func _interfaces() -> void:
 	var s := _sim(40)
 	var parts := []
@@ -328,6 +353,7 @@ func _init():
 	_set_pieces()
 	_penalty_rules()
 	_keeper_pull()
+	_keeper_cage()
 	_interfaces()
 	print("FEHLER ", bad)
 	quit()

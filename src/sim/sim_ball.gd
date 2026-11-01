@@ -14,6 +14,12 @@ const ROLL_C0 := 0.75
 const ROLL_C1 := 0.10
 const SUBSTEPS := 3
 const POST_R := 0.025
+const MAGNUS := 0.0004  ## Querkraft aus dem Drall je rad/s und m/s
+const FLUTTER_FROM := 14.0  ## Ab diesem Tempo flattert der Lochball in der Luft
+const FLUTTER_K := 0.2  ## Querbeschleunigung in m/s² je m/s über FLUTTER_FROM
+const FLUTTER_WAVE := 2.3  ## Bogenmaß je geflogenem Meter
+const SPIN_FADE := 0.9  ## Drall in der Luft klingt so je Sekunde ab
+const ROLL_GRIP := 18.0  ## So schnell geht Gleiten am Boden in Rollen über
 
 var wood_part := "post"  ## Letzter Treffer am Gehäuse: post oder bar
 var pos := Vector3(0, R, 0)
@@ -25,7 +31,8 @@ var pass_to: SimPlayer = null
 var no_pick_until := 0.0
 var in_net := 0
 var dead := false
-var spin := 0.0
+var spin := Vector3.ZERO  ## Drall in rad/s, Achse in Weltkoordinaten
+var flutter := 0.0  ## Phase des Flatterns, stetig aus dem Flugweg
 var curve := Vector2.ZERO  ## Querbeschleunigung des Schlenzers, klingt ab
 var touched_by := "stick"  ## stick, foot, body, keeper: Wie der Ball zuletzt gespielt wurde
 var air_throw := false  ## Abwurf hat noch keinen Boden berührt (Regel 5.7.14)
@@ -44,6 +51,8 @@ func place(p: Vector2) -> void:
 	shot_by = null
 	pass_to = null
 	curve = Vector2.ZERO
+	spin = Vector3.ZERO
+	flutter = 0.0
 	air_throw = false
 	was_pass = false
 	touch_block = null
@@ -85,6 +94,12 @@ static func roll_time(v0: float, d: float) -> float:
 static func flight_time(v0: float, d: float) -> float:
 	return (exp(AIR_DRAG * d) - 1.0) / (AIR_DRAG * maxf(v0, 1.0))
 
+## Drall beim Abschlag. back: Rückdrall in rad/s, side: Seitendrall um die Hochachse.
+func set_spin(back: float, side: float) -> void:
+	var d := Vector3(vel.x, 0.0, vel.z).normalized()
+	spin = -Vector3.UP.cross(d) * back + Vector3.UP * side
+	flutter = fposmod(pos.x * 7.0 + pos.z * 11.0, TAU)
+
 ## Vorhersage der Bodenposition nach t Sekunden, ohne Bande.
 func predict(t: float) -> Vector2:
 	var p := Vector2(pos.x, pos.z)
@@ -112,6 +127,9 @@ func _sub(h: float) -> void:
 	if not grounded:
 		vel.y -= G * h
 		vel -= vel * AIR_DRAG * sp * h
+		vel += spin.cross(vel) * MAGNUS * h
+		spin *= exp(-SPIN_FADE * h)
+		_flutter(sp, h)
 	else:
 		var flat := Vector2(vel.x, vel.z)
 		var fs := flat.length()
@@ -120,15 +138,17 @@ func _sub(h: float) -> void:
 			flat *= nv / fs
 			vel.x = flat.x
 			vel.z = flat.y
+		spin = spin.lerp(Vector3(vel.z, 0.0, -vel.x) / R, 1.0 - exp(-ROLL_GRIP * h))
 	pos += vel * h
 	if pos.y < R:
 		pos.y = R
 		air_throw = false
-		if vel.y < -0.8:
-			bounced.emit("floor", -vel.y)
-			vel.y *= -0.52
-			vel.x *= 0.92
-			vel.z *= 0.92
+		if vel.y < -0.35:
+			var hit := -vel.y
+			if hit > 0.8:
+				bounced.emit("floor", hit)
+			vel.y = hit * lerpf(0.6, 0.42, clampf((hit - 1.0) / 8.0, 0.0, 1.0))
+			_grip(Vector3(0, -R, 0), clampf(0.12 + hit * 0.03, 0.0, 0.3))
 		else:
 			vel.y = 0.0
 	if in_net == 0:
@@ -138,24 +158,109 @@ func _sub(h: float) -> void:
 	for s: int in [-1, 1]:
 		_goal(s, prev)
 
+## Der dünne Ball flattert quer zur Flugbahn, die Ablage hebt sich über den Flug fast auf.
+func _flutter(sp: float, h: float) -> void:
+	if sp <= FLUTTER_FROM:
+		return
+	flutter += FLUTTER_WAVE * sp * h
+	var side := Vector3(-vel.z, 0.0, vel.x).normalized()
+	var a := (sp - FLUTTER_FROM) * FLUTTER_K
+	vel += (side * sin(flutter) + Vector3.UP * 0.5 * sin(flutter * 0.6)) * a * h
+
+## Reibung am Kontaktpunkt r: Gleiten wird Drall und umgekehrt. Hohlkugel, also Trägheit 2/3 m R².
+func _grip(r: Vector3, mu: float) -> void:
+	var n := r.normalized()
+	var surf := vel + spin.cross(r)
+	var slip := surf - n * surf.dot(n)
+	var j := slip * mu
+	vel -= j
+	spin += r.cross(-j) * 1.5 / (R * R)
+
+## Wand oder Pfosten: Frontal bleibt mehr Bremsung als im flachen Streifwinkel.
+func _reflect(n: Vector3, e_soft: float, e_hard: float) -> float:
+	var vn := vel.dot(n)
+	if vn >= 0.0:
+		return 0.0
+	var hit := -vn
+	vel -= n * vn
+	vel += n * hit * lerpf(e_soft, e_hard, clampf((hit - 4.0) / 20.0, 0.0, 1.0))
+	var sp := maxf(vel.length(), 0.1)
+	vel *= lerpf(0.99, 0.93, clampf(hit / sp, 0.0, 1.0))
+	return hit
+
 func _boards() -> void:
 	var w := Rink.wall(Vector2(pos.x, pos.z), R)
 	if w.z <= 0.0:
 		return
 	if pos.y < Rink.BOARD_H + R:
 		var n := Vector3(w.x, 0, w.y)
-		var vn := vel.dot(n)
-		if vn < 0.0:
-			var str := -vn
-			vel -= n * vn * 1.68
-			vel *= 0.93
+		var str := _reflect(n, 0.72, 0.56)
+		if str > 0.0:
 			curve = Vector2.ZERO
 			air_throw = false
+			_grip(-n * R, 0.1)
+			# Die Oberkante wirft den Ball hoch, die Fußleiste lässt ihn leicht hüpfen.
+			if pos.y > Rink.BOARD_H - R * 2.0:
+				vel.y += str * 0.3
+			elif pos.y < R + 0.04 and str > 5.0:
+				vel.y += minf(str * 0.035, 0.9)
 			bounced.emit("board", str)
 		pos += n * w.z
 	elif w.z > 0.25:
 		dead = true
 		left_rink.emit(Vector2(pos.x, pos.z))
+
+## Erster Berührpunkt der Strecke a..b mit dem Kreis um c als Anteil 0..1, sonst -1.
+## Ein harter Schuss legt je Teilschritt mehr zurück als Pfosten und Ball zusammen messen.
+static func _sweep(a: Vector2, b: Vector2, c: Vector2, r: float) -> float:
+	var d := b - a
+	var f := a - c
+	var qa := d.length_squared()
+	if qa < 1e-9:
+		return -1.0
+	var qb := 2.0 * f.dot(d)
+	var qc := f.length_squared() - r * r
+	if qc <= 0.0:
+		return 0.0
+	var disc := qb * qb - 4.0 * qa * qc
+	if disc < 0.0:
+		return -1.0
+	var t := (-qb - sqrt(disc)) / (2.0 * qa)
+	return t if t >= 0.0 and t <= 1.0 else -1.0
+
+func _woodwork(gx: float, prev: Vector3) -> void:
+	var r := POST_R + R
+	for zs: float in [-Rink.GOAL_HW, Rink.GOAL_HW]:
+		var c := Vector2(gx, zs)
+		var t := _sweep(Vector2(prev.x, prev.z), Vector2(pos.x, pos.z), c, r)
+		if t < 0.0 or lerpf(prev.y, pos.y, t) >= Rink.GOAL_H:
+			continue
+		var at := prev.lerp(pos, t)
+		var n2 := (Vector2(at.x, at.z) - c).normalized()
+		var n := Vector3(n2.x, 0.0, n2.y)
+		var hit := _reflect(n, 0.66, 0.58)
+		if hit <= 0.0:
+			continue
+		pos = Vector3(c.x + n2.x * r, at.y, c.y + n2.y * r)
+		_grip(-n * R, 0.12)
+		wood_part = "post"
+		bounced.emit("post", hit)
+		return
+	var tb := _sweep(Vector2(prev.x, prev.y), Vector2(pos.x, pos.y), Vector2(gx, Rink.GOAL_H), r)
+	if tb < 0.0:
+		return
+	var at := prev.lerp(pos, tb)
+	if absf(at.z) >= Rink.GOAL_HW:
+		return
+	var n2 := (Vector2(at.x, at.y) - Vector2(gx, Rink.GOAL_H)).normalized()
+	var n := Vector3(n2.x, n2.y, 0.0)
+	var hit := _reflect(n, 0.66, 0.58)
+	if hit <= 0.0:
+		return
+	pos = Vector3(gx + n2.x * r, Rink.GOAL_H + n2.y * r, at.z)
+	_grip(-n * R, 0.12)
+	wood_part = "bar"
+	bounced.emit("post", hit)
 
 func _goal(s: int, prev: Vector3) -> void:
 	var gx := s * Rink.GOAL_X
@@ -172,6 +277,7 @@ func _goal(s: int, prev: Vector3) -> void:
 			vel.y *= -0.1
 		vel *= 0.985
 		return
+	_woodwork(gx, prev)
 	if (prev.x - gx) * s < 0.0 and (pos.x - gx) * s >= 0.0:
 		var t := (gx - prev.x) / (pos.x - prev.x)
 		var z := lerpf(prev.z, pos.z, t)
@@ -181,31 +287,6 @@ func _goal(s: int, prev: Vector3) -> void:
 			vel *= 0.45
 			goal_crossed.emit(s)
 			return
-	# Pfosten
-	if pos.y < Rink.GOAL_H:
-		for zs: float in [-Rink.GOAL_HW, Rink.GOAL_HW]:
-			var d := Vector2(pos.x - gx, pos.z - zs)
-			if d.length() < POST_R + R:
-				var n := d.normalized()
-				var vn := Vector2(vel.x, vel.z).dot(n)
-				if vn < 0.0:
-					vel.x -= n.x * vn * 1.6
-					vel.z -= n.y * vn * 1.6
-					wood_part = "post"
-					bounced.emit("post", -vn)
-				pos.x = gx + n.x * (POST_R + R)
-				pos.z = zs + n.y * (POST_R + R)
-	# Latte
-	if absf(pos.z) < Rink.GOAL_HW:
-		var d2 := Vector2(pos.x - gx, pos.y - Rink.GOAL_H)
-		if d2.length() < POST_R + R:
-			var n2 := d2.normalized()
-			var vn2 := Vector2(vel.x, vel.y).dot(n2)
-			if vn2 < 0.0:
-				vel.x -= n2.x * vn2 * 1.6
-				vel.y -= n2.y * vn2 * 1.6
-				wood_part = "bar"
-				bounced.emit("post", -vn2)
 	# Netz von außen
 	var u2 := (pos.x - gx) * s
 	if u2 > 0.0 and u2 < Rink.GOAL_D + R and absf(pos.z) < Rink.GOAL_HW + R and pos.y < Rink.GOAL_H + R:

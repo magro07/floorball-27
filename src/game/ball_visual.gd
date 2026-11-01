@@ -18,6 +18,7 @@ var spin_axis := Vector3.RIGHT
 var spin_rate := 0.0
 var turn := Basis.IDENTITY
 var size_k := 1.0
+var rolled := 0.0  ## Gerollte Strecke, treibt das Hoppeln über die Löcher
 var shown := Vector3.ZERO     ## Dargestellte Mitte auf echter Bodenhöhe, für die Wiederholung.
 
 func _ready() -> void:
@@ -67,7 +68,8 @@ func _skin(n: Node, shell: Material) -> void:
 		_skin(c, shell)
 
 ## Stellt den Ball an p dar. dt ist die Spielzeit dieses Bildes, in der Zeitlupe also kleiner.
-func show_at(p: Vector3, dt: float, cam: Camera3D) -> void:
+## sim_spin ist der Drall aus der Simulation; die Wiederholung kennt ihn nicht und lässt ihn nachlaufen.
+func show_at(p: Vector3, dt: float, cam: Camera3D, sim_spin := Vector3.INF) -> void:
 	shown = p
 	var d := p - last
 	var moved := d.length()
@@ -78,21 +80,33 @@ func show_at(p: Vector3, dt: float, cam: Camera3D) -> void:
 	last = p
 	var speed := moved / dt if dt > 0.0 else 0.0
 	var axis := Vector3.UP.cross(d).normalized()
-	if moved > 0.0005 and p.y < SimBall.R + 0.03 and axis != Vector3.ZERO:
-		# Rollen ohne Gleiten
-		spin_axis = axis
-		spin_rate = speed / SimBall.R
-		turn = Basis(spin_axis, moved / SimBall.R) * turn
-	elif dt > 0.0 and spin_rate > 0.01 and spin_axis != Vector3.ZERO:
-		# In der Luft dreht er mit nachlassendem Drall weiter.
-		turn = Basis(spin_axis, spin_rate * dt) * turn
+	var ground := p.y < SimBall.R + 0.03
+	if ground and moved > 0.0005 and axis != Vector3.ZERO:
+		# Nach dem Aufkommen rutscht der Ball kurz, erst dann rollt er sauber.
+		var roll := axis * speed / SimBall.R
+		var now := (spin_axis * spin_rate).lerp(roll, 1.0 - exp(-dt * 16.0))
+		spin_rate = now.length()
+		spin_axis = now.normalized() if spin_rate > 0.01 else axis
+		rolled += moved
+	elif sim_spin != Vector3.INF and not ground and sim_spin.length() > 0.5:
+		spin_rate = sim_spin.length()
+		spin_axis = sim_spin.normalized()
+	elif dt > 0.0:
 		spin_rate *= exp(-dt * 0.8)
+	if dt > 0.0 and spin_rate > 0.01 and spin_axis != Vector3.ZERO:
+		# Die Löcher lassen die Achse leicht eiern, langsam sichtbar mehr als schnell.
+		var wob := Vector3(sin(rolled * 9.0), 0.0, cos(rolled * 7.0)) * clampf(0.5 / (0.6 + speed), 0.0, 0.5)
+		turn = Basis((spin_axis + wob).normalized(), spin_rate * dt) * turn
 	turn = turn.orthonormalized()
 	var dist := cam.global_position.distance_to(p)
 	var k := clampf(dist * 0.078, 1.0, 1.95)
 	size_k = lerpf(size_k, k, 0.25)
 	var lift := SimBall.R * (size_k - 1.0)
-	transform = Transform3D(turn.scaled(Vector3.ONE * size_k), p + Vector3(0, lift, 0))
+	# Über die Lochkanten hoppelt der rollende Ball um wenige Millimeter.
+	var hop := 0.0
+	if ground:
+		hop = absf(sin(rolled * 13.0)) * clampf(speed * 0.0006, 0.0, 0.005) * size_k
+	transform = Transform3D(turn.scaled(Vector3.ONE * size_k), p + Vector3(0, lift + hop, 0))
 	var h := maxf(0.0, p.y - SimBall.R)
 	var spread := 1.0 + h * 1.3
 	shadow.global_position = Vector3(p.x, 0.014, p.z)

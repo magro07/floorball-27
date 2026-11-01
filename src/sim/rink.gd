@@ -14,6 +14,7 @@ const CREASE_X := 13.5
 const CREASE_HZ := 2.5
 const KEEPER_X := 15.5
 const KEEPER_HZ := 1.25
+const KEEPER_BODY := 0.32  ## So nah kommt der Körper des Torwarts ans Gehäuse
 
 ## Bullypunkte (Regel 1.2.6): Mittellinie und Torlinien-Verlängerung, 1,5 m von der Bande.
 const DOT_Z := 8.5

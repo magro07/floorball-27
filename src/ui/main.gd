@@ -55,6 +55,11 @@ func _ready() -> void:
 		if a.begins_with("--human"):
 			_start_match(Game.make_match_cfg(0, 1, [true, false]), false)
 			return
+	var fav := Game.favorite_index()
+	if fav >= 0:
+		select.home = fav
+		select.away = Game.rival_of(fav)
+		select.league = int(Game.teams[fav].league)
 	_load_stage(false)
 	open(ScreenHome.new)
 	_after_boot.call_deferred()
@@ -214,8 +219,16 @@ func kickoff() -> void:
 	var humans: Array = select.humans
 	start_match(Game.make_match_cfg(select.home, select.away, humans, _control_extra(extra, [select.home, select.away])))
 
+## Ohne Lieblingsteam kommt zuerst die Wahl, die Einführung läuft dann direkt mit diesem Team.
 func start_tutorial() -> void:
-	start_match(Game.make_match_cfg(select.home, select.away, [true, false], {"free_play": true, "tutorial": true, "diff": [-1, 0]}))
+	var fav := Game.favorite_index()
+	if fav < 0:
+		open(func() -> Screen:
+			var s := ScreenTeams.new("favorite")
+			s.then_tutorial = true
+			return s)
+		return
+	start_match(Game.make_match_cfg(fav, Game.rival_of(fav), [true, false], {"free_play": true, "tutorial": true, "diff": [-1, 0]}))
 
 func play_season_game(g: Array) -> void:
 	var user := int(Game.season.team)
