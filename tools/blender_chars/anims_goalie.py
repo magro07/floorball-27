@@ -1,7 +1,7 @@
 """Torwart-Clips. L/R aus Sicht des Torwarts (links = +X)."""
 import math
 from chars_lib import *
-from anims_player import merge, clip_keys
+from anims_player import merge, clip_keys, gait
 
 BALL_Y, BALL_P = 0.36, 74      # Fussballen hinter dem Knie, Zehen aufgestellt
 
@@ -70,8 +70,8 @@ def add_clips(rig):
                fR=tuck(-0.14, y=0.38), kR=(-0.4, -1, -0.9),
                wL=(0.86, -0.26, 0.12), wR=(0.02, -0.42, 0.62), eL=(0.6, 0.8, 0.9), eR=(-0.9, 0.3, -0.5))
     lo_m = merge(G, hip=(0.16, 0.01, 0.42), hipR=(5, 14, 4), chest=(7, 8, 4), wL=(0.62, -0.36, 0.34), wR=(-0.12, -0.42, 0.66), fL=(0.62, 0.10, 0.07, 80, 20, 40))
-    clip_keys(rig, "g_save_low_L", [(0, G), (3, lo_m), (6, lo), (18, lo), (24, lo_m), (34, G)], 34)
-    clip_keys(rig, "g_save_low_R", [(0, G), (3, mirror(lo_m)), (6, mirror(lo)), (18, mirror(lo)), (24, mirror(lo_m)), (34, G)], 34)
+    clip_keys(rig, "g_save_low_L", [(0, G), (4, lo_m), (8, lo), (18, lo), (24, lo_m), (34, G)], 34)
+    clip_keys(rig, "g_save_low_R", [(0, G), (4, mirror(lo_m)), (8, mirror(lo)), (18, mirror(lo)), (24, mirror(lo_m)), (34, G)], 34)
 
     # Hoch links: aufrichten auf die Knie, Arm streckt sich nach oben-aussen
     hi = merge(G, hip=(0.16, -0.02, 0.60), hipR=(-4, 20, 4), spine=(-2, 12, 4), chest=(-2, 14, 8), neck=(0, -8, 10), head=(-6, -10, 16),
@@ -105,3 +105,29 @@ def add_clips(rig):
                 "wL": (0.36, -0.12, 1.74 + 0.13 * a), "wR": (-0.36, -0.12, 1.84 + 0.10 * (1 - a) * 0 + 0.07 * a),
                 "hrL": (0, 0, 0), "hrR": (0, 0, 0), "eL": (1, 0.3, -0.5), "eR": (-1, 0.3, -0.5)}
     rig.bake("g_celebrate-loop", cele, 40, loop=True)
+
+    # Laufen zum Tor beim Einlauf
+    def arms(i, t):
+        w = math.cos(2 * math.pi * (t - 0.02))
+        return {"hfL": 1.0, "hfR": 1.0, "hrL": (0, 0, 0), "hrR": (0, 0, 0),
+                "wL": (0.25, -0.18 - 0.22 * w, 1.00 + 0.07 * w), "wR": (-0.25, -0.18 + 0.22 * w, 1.00 - 0.07 * w),
+                "eL": (0.5, 1, -0.3), "eR": (-0.5, 1, -0.3)}
+    rig.bake("g_run-loop", gait(4.5, 20, 0.30, 0.22, 0.89, 0.022, 18, 10, 3, 0.08, 0.06, arms), 20, loop=True)
+
+    # Pfosten abdichten: seitlich am Boden, Bein und Koerper am Pfosten, die Hand schuetzt die Luecke
+    po = merge(G, hip=(0.34, 0.06, 0.26), hipR=(10, 58, 6), spine=(6, 14, 4), chest=(8, 14, 6), neck=(-6, -28, 12), head=(-8, -30, 18),
+               fL=(0.92, 0.10, 0.075, 82, 60, 86), kL=(1, 0, 1), fR=tuck(0.20, y=0.46), kR=(-0.2, -1, -0.8),
+               wL=(0.78, -0.22, 0.42), wR=(0.34, -0.40, 0.30), eL=(0.8, 0.6, 0.4), eR=(-0.8, 0.3, -0.6))
+    po_m = merge(lo_m, hip=(0.18, 0.04, 0.40))
+    clip_keys(rig, "g_post_L", [(0, G), (5, po_m), (10, po), (40, po), (50, po_m), (60, G)], 60)
+    clip_keys(rig, "g_post_R", [(0, G), (5, mirror(po_m)), (10, mirror(po)), (40, mirror(po)), (50, mirror(po_m)), (60, G)], 60)
+    clip_keys(rig, "g_post", [(0, G), (5, po_m), (10, po), (40, po), (50, po_m), (60, G)], 60)
+
+    # Abrollen: Ball flach mit der rechten Hand am Boden nach vorn
+    r1 = merge(G, hip=(-0.06, 0.06, 0.52), hipR=(14, -4, -14), chest=(12, -2, -16), wR=(-0.40, 0.04, 0.46), wL=(0.30, -0.46, 0.70), head=(-12, 0, 16))
+    r2 = merge(G, hip=(0.02, -0.08, 0.44), hipR=(26, 2, 8), spine=(14, 2, 6), chest=(16, 2, 10), neck=(-16, 0, 0), head=(-20, 0, -8),
+               wR=(0.02, -0.80, 0.09), wL=(0.34, -0.30, 0.56), hrR=(10, 0, 0))
+    clip_keys(rig, "g_roll", [(0, G), (9, r1), (13, r1), (18, r2), (24, r2), (40, G)], 40)
+
+    # Aufstehen aus der tiefen Parade zurueck in die Grundstellung
+    clip_keys(rig, "g_getup", [(0, lo), (8, lo_m), (18, merge(G, hip=(0.04, 0.02, 0.54))), (26, G)], 26)

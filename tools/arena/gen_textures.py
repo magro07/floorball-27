@@ -2,9 +2,8 @@
 """Alle Hallen-Texturen. Vorher gen_crests.py ausführen (Banner nutzen die Wappen).
 Aufruf: ~/.cache/brise-test/run.sh python3 tools/arena/gen_textures.py
 
-Bodenabbildung: u = (x + 20) / 40, v = (z + 10) / 20 (glTF/Godot-V, Bildzeile 0 = z = -10).
-Die Markierungen sind punktsymmetrisch; nur das Liga-Logo hat eine Leserichtung
-(von +Z aus gelesen, Oberkante zeigt nach -Z).
+Schulsporthalle nach dem Vorbild der 1. FBL (docs/REFERENZ.md), alles frei erzeugt, keine Fotos.
+Bodenabbildung: Hallenboden 48 x 27 m, u = (x + 24) / 48, v = (z + 13,5) / 27.
 """
 import math, os
 import numpy as np
@@ -40,133 +39,131 @@ def save(a, name):
 
 
 # ------------------------------------------------------------------- Boden
-FW, FH = 4096, 2048
-
-
-def floor_lines():
-    """Maske der Linien, 2-fach überabgetastet. Linienbreite 5 cm.
-    Maße passend zu src/sim/rink.gd: Torraum x 13,5..17,5, |z|<=2,5;
-    Torwartraum x 15,5..17,1, |z|<=1,25; Torlinie x=17,15, |z|<=0,8."""
-    s = 2
-    W, H = FW * s, FH * s
-    m = Image.new("L", (W, H), 0)
-    d = ImageDraw.Draw(m)
-    px = W / 40.0
-    X = lambda x: (x + 20) * px
-    Z = lambda z: (z + 10) * px
-    lw = 0.05
-
-    def rect(x0, z0, x1, z1):
-        d.rectangle((X(min(x0, x1)), Z(min(z0, z1)), X(max(x0, x1)), Z(max(z0, z1))), fill=255)
-
-    def dot(x, z, r):
-        d.ellipse((X(x - r), Z(z - r), X(x + r), Z(z + r)), fill=255)
-
-    def box(x0, z0, x1, z1):
-        rect(x0, z0, x1, z0 + lw)
-        rect(x0, z1 - lw, x1, z1)
-        rect(x0, z0, x0 + lw, z1)
-        rect(x1 - lw, z0, x1, z1)
-
-    rect(-lw / 2, -10, lw / 2, 10)     # Mittellinie
-    dot(0, 0, 0.15)                     # Mittelpunkt
-    for sx in (-1, 1):
-        # Torraum 4 x 5 m, Vorderlinie x = 13,5
-        x0, x1 = sorted((sx * 13.5, sx * 17.5))
-        box(x0, -2.5, x1, 2.5)
-        # Torwartraum 2,5 x 1,6 m
-        x0, x1 = sorted((sx * 15.5, sx * 17.1))
-        box(x0, -1.25, x1, 1.25)
-        # Torlinie zwischen den Pfosten
-        x0, x1 = sorted((sx * 17.125, sx * 17.175))
-        rect(x0, -0.8, x1, 0.8)
-        # Torpunkt (Penalty) 4 m vor der Torlinie, außerhalb des Torraums
-        dot(sx * 13.15, 0, 0.09)
-        # Bully-Punkte auf der gedachten Verlängerung der Torlinie, 1,5 m von der Bande
-        for sz in (-1, 1):
-            dot(sx * 17.15, sz * 8.5, 0.10)
-    for sz in (-1, 1):
-        dot(0, sz * 8.5, 0.10)              # Bully-Punkte auf der Mittellinie
-    return np.asarray(m.resize((FW, FH), Image.LANCZOS), dtype=np.float32) / 255.0
-
-
-def floor_logo():
-    """Dezentes Liga-Logo, Ton in Ton, kein Mittelkreis als Linie."""
-    s = 2
-    W, H = FW * s, FH * s
-    m = Image.new("L", (W, H), 0)
-    d = ImageDraw.Draw(m)
-    px = W / 40.0
-    cx, cy = 20 * px, 10 * px
-    # Schriftzug über 6,6 m Breite
-    f = font("BlackItalic", 1.05 * px)
-    t = "FLOORBALL"
-    tw = d.textlength(t, font=f)
-    f = font("BlackItalic", 1.05 * px * 6.6 * px / tw)
-    tw = d.textlength(t, font=f)
-    d.text((cx - tw / 2, cy - 0.12 * px), t, font=f, fill=255, anchor="ls")
-    f2 = font("BlackItalic", 1.5 * px)
-    tw2 = d.textlength("27", font=f2)
-    d.text((cx - tw2 / 2, cy + 1.35 * px), "27", font=f2, fill=255, anchor="ls")
-    # Unterstreichung als Kufe, links und rechts der 27
-    for sgn in (-1, 1):
-        x0, x1 = (cx + sgn * 1.25 * px, cx + sgn * 3.3 * px)
-        y = cy + 0.62 * px
-        d.polygon([(x0, y), (x1, y - 0.05 * px), (x1 - 0.1 * px * sgn, y + 0.12 * px), (x0, y + 0.14 * px)], fill=255)
-    return np.asarray(m.resize((FW, FH), Image.LANCZOS), dtype=np.float32) / 255.0
+FW, FH = 4096, 2304     # 48 x 27 m
 
 
 def make_floor():
-    base = np.array([0.098, 0.300, 0.590], np.float32)   # sRGB-Blau
+    """Grau-blauer Sportbelag mit dem Liniengewirr einer Mehrfachhalle, darüber die Floorball-Markierung."""
+    S = 2
+    W, H = FW * S, FH * S
+    px = W / 48.0
+    im = Image.new("RGB", (W, H), (140, 160, 176))
+    d = ImageDraw.Draw(im)
+    X = lambda x: (x + 24) * px
+    Z = lambda z: (z + 13.5) * px
+
+    def rect(x0, z0, x1, z1, col):
+        d.rectangle((X(min(x0, x1)), Z(min(z0, z1)), X(max(x0, x1)), Z(max(z0, z1))), fill=col)
+
+    def ln(x0, z0, x1, z1, col, w=0.05):
+        if x0 == x1:
+            rect(x0 - w / 2, z0, x0 + w / 2, z1, col)
+        else:
+            rect(x0, z0 - w / 2, x1, z0 + w / 2, col)
+
+    def box(x0, z0, x1, z1, col, w=0.05):
+        ln(x0, z0, x1, z0, col, w)
+        ln(x0, z1, x1, z1, col, w)
+        ln(x0, z0, x0, z1, col, w)
+        ln(x1, z0, x1, z1, col, w)
+
+    def arc(cx, cz, r, a0, a1, col, w=0.05):
+        d.arc((X(cx - r), Z(cz - r), X(cx + r), Z(cz + r)), a0, a1, fill=col, width=max(2, int(w * px)))
+
+    def dot(x, z, r, col):
+        d.ellipse((X(x - r), Z(z - r), X(x + r), Z(z + r)), fill=col)
+
+    GREEN, ORANGE, YELLOW, RED, DARK, LIGHT = (62, 150, 92), (214, 96, 44), (214, 190, 62), (190, 60, 58), (72, 88, 104), (112, 170, 216)
+    # Dunkleres Mittelfeld mit Volleyballfeld
+    rect(-9.0, -5.0, 9.0, 4.0, (84, 124, 160))
+    box(-9, -5.0, 9, 4.0, LIGHT, 0.06)
+    ln(0, -5.0, 0, 4.0, LIGHT, 0.06)
+    for sx in (-3, 3):
+        ln(sx, -5.0, sx, 4.0, LIGHT, 0.05)
+    # Drei Basketballfelder quer zur Halle
+    for cx in (-15.0, 0.0, 15.0):
+        box(cx - 6.8, -11.6, cx + 6.8, 11.6, GREEN, 0.06)
+        ln(cx - 6.8, 0, cx + 6.8, 0, GREEN, 0.05)
+        arc(cx, 0, 1.8, 0, 360, GREEN, 0.05)
+        for sz, a0, a1 in ((-1, 0, 180), (1, 180, 360)):
+            cz = sz * 10.0
+            arc(cx, cz, 6.25, a0, a1, GREEN, 0.05)
+            box(cx - 2.45, sz * 11.6, cx + 2.45, sz * 5.8, GREEN, 0.05)
+            arc(cx, sz * 5.8, 1.8, 0, 360, GREEN, 0.05)
+    # Handballfeld längs: Torkreise und Freiwurflinien
+    box(-20.4, -10.3, 20.4, 10.3, RED, 0.05)
+    for sx, a0, a1 in ((-1, 270, 450), (1, 90, 270)):
+        arc(sx * 20.4, 0, 6.0, a0, a1, RED, 0.05)
+        arc(sx * 20.4, 0, 9.0, a0, a1, DARK, 0.05)
+    # Querlinien und Badmintonfelder
+    for x in (-8.2, 8.2):
+        ln(x, -13.5, x, 13.5, ORANGE, 0.09)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            cx, cz = sx * 15.6, sz * 7.2
+            box(cx - 6.7, cz - 3.05, cx + 6.7, cz + 3.05, YELLOW, 0.04)
+            ln(cx, cz - 3.05, cx, cz + 3.05, YELLOW, 0.04)
+            ln(cx - 6.7, cz, cx + 6.7, cz, YELLOW, 0.04)
+    for z in (-9.0, 9.0):
+        ln(-24, z, 24, z, (66, 112, 170), 0.05)
+    # Weitere Felder: Hockey-Schusskreise, Volleyball quer, Futsal, Hilfslinien vom Vereinssport
+    for sx, a0, a1 in ((-1, 270, 450), (1, 90, 270)):
+        arc(sx * 21.0, 0, 4.2, a0, a1, GREEN, 0.05)
+        arc(sx * 14.4, 0, 7.5, a0, a1, (192, 196, 200), 0.04)
+    for cx in (-15.6, 15.6):
+        box(cx - 4.5, -9, cx + 4.5, 9, GREEN, 0.05)
+        ln(cx, -9, cx, 9, GREEN, 0.05)
+        ln(cx - 1.5, -9, cx - 1.5, 9, LIGHT, 0.04)
+        ln(cx + 1.5, -9, cx + 1.5, 9, LIGHT, 0.04)
+    for x in (-5.2, 5.2, -11.6, 11.6):
+        ln(x, -8.4, x, 8.4, GREEN, 0.05)
+    for z in (-3.1, 3.1):
+        ln(-14.2, z, 14.2, z, GREEN, 0.05)
+    for i in range(3):
+        arc(-9 + i * 9, -7.6, 3.2, 200, 340, YELLOW, 0.04)
+        arc(-9 + i * 9, 7.6, 3.2, 20, 160, RED, 0.04)
+    arc(0, 0, 6.75, 0, 360, DARK, 0.04)
+    # Floorball-Markierung nach rink.gd: gestrichelte Mittellinie, Torraum, Torwartraum, Bully-Punkte
+    W_ = (240, 242, 244)
+    z = -10.0
+    while z < 10.0:
+        ln(0, z, 0, min(z + 0.62, 10.0), W_, 0.07)
+        z += 1.0
+    dot(0, 0, 0.15, W_)
+    for sx in (-1, 1):
+        box(sx * 13.5, -2.5, sx * 17.5, 2.5, W_)
+        box(sx * 15.5, -1.25, sx * 17.1, 1.25, W_)
+        ln(sx * 17.15 - 0.025, -0.8, sx * 17.15 + 0.025, -0.8, W_, 0.0)
+        rect(sx * 17.125, -0.8, sx * 17.175, 0.8, W_)
+        dot(sx * 13.15, 0, 0.09, W_)
+        for sz in (-1, 1):
+            dot(sx * 17.15, sz * 8.5, 0.10, W_)
+    for sz in (-1, 1):
+        dot(0, sz * 8.5, 0.10, W_)
+    rgb = np.asarray(im.resize((FW, FH), Image.LANCZOS), np.float32) / 255.0
     lf = noise(FH, FW, 2.2, lo=1, hi=30, seed=1)
     mf = noise(FH, FW, 1.2, lo=30, hi=400, seed=2)
     hf = noise(FH, FW, 0.2, lo=400, seed=3)
-    # Bahnen des Bodenbelags (2 m breit entlang X) mit minimal anderem Farbton
-    y = (np.arange(FH, dtype=np.float32) + 0.5) / FH * 20
-    strip = np.floor(y / 2.0).astype(int)
-    strip_val = np.random.default_rng(5).normal(0, 1, 12)[strip][:, None]
-    seam = (np.abs((y / 2.0) % 1 - 0.0) < 0.0035)[:, None] * 0.018
-    bright = 1 + 0.014 * lf + 0.009 * mf + 0.010 * hf + 0.005 * strip_val
-    # Abrieb: Laufwege heller und stumpfer in der Spielfeldmitte und vor den Toren
-    uu, vv = np.meshgrid((np.arange(FW, dtype=np.float32) + .5) / FW * 40 - 20,
-                         (np.arange(FH, dtype=np.float32) + .5) / FH * 20 - 10)
-    wear = 0.55 * np.exp(-(uu ** 2 / 180 + vv ** 2 / 26))
-    for sx in (-1, 1):
-        wear += np.exp(-(((uu - sx * 14) ** 2) / 22 + vv ** 2 / 12))
-    wn = np.clip(noise(FH, FW, 1.6, lo=20, hi=500, seed=7) * 0.5 + 0.5, 0, 1)
-    wear = wear * wn * 0.7
-    rgb = base[None, None, :] * bright[..., None]
-    rgb = rgb + wear[..., None] * np.array([0.022, 0.03, 0.04], np.float32)
-    rgb = rgb - seam[..., None] * np.array([0.6, 0.8, 1.0], np.float32)
-    # Stockspuren/Schlieren: kleine dunkle Striche
-    streak = Image.new("L", (FW, FH), 0)
-    d = ImageDraw.Draw(streak)
+    # Bahnen des Belags, Abrieb in der Mitte, Schlieren vom Wischen
+    y = (np.arange(FH, dtype=np.float32) + 0.5) / FH * 27
+    seam = (np.abs((y / 2.0) % 1) < 0.003)[:, None] * 0.03
+    bright = 1 + 0.014 * lf + 0.016 * mf + 0.03 * hf - seam
+    rgb = rgb * bright[..., None]
+    st_im = Image.new("L", (FW, FH), 0)
+    ds = ImageDraw.Draw(st_im)
     r = np.random.default_rng(9)
-    for _ in range(2600):
+    for _ in range(3200):
         x, y0 = r.uniform(0, FW), r.uniform(0, FH)
         a = r.uniform(0, 2 * math.pi)
-        l = r.uniform(6, 70)
-        d.line((x, y0, x + l * math.cos(a), y0 + l * math.sin(a)), fill=int(r.uniform(20, 90)), width=1)
-    st = np.asarray(streak.filter(ImageFilter.GaussianBlur(0.8)), np.float32) / 255
-    rgb = rgb * (1 - 0.16 * st[..., None])
-    # Logo Ton in Ton
-    logo = floor_logo()
-    rgb = rgb * (1 - logo[..., None] * 0.17) + logo[..., None] * 0.17 * np.array([0.42, 0.62, 0.86], np.float32)
-    # Linien: weiß, leicht abgenutzt
-    lines = floor_lines()
-    wear_l = 1 - 0.10 * np.clip(noise(FH, FW, 1.0, lo=60, seed=11) * 0.5 + 0.4, 0, 1)
-    white = np.array([0.93, 0.94, 0.95], np.float32)
-    rgb = rgb * (1 - lines[..., None]) + (white[None, None, :] * wear_l[..., None]) * lines[..., None]
+        l = r.uniform(6, 60)
+        ds.line((x, y0, x + l * math.cos(a), y0 + l * math.sin(a)), fill=int(r.uniform(20, 80)), width=1)
+    st = np.asarray(st_im.filter(ImageFilter.GaussianBlur(0.8)), np.float32) / 255
+    rgb = rgb * (1 - 0.12 * st[..., None])
     save(rgb, "floor_albedo.png")
-
-    # Rauheit (halbe Auflösung): lackierter Boden, Linien etwas glatter, Abrieb stumpfer
-    r_ = 0.34 + 0.018 * lf + 0.02 * mf + 0.012 * hf + 0.11 * wear - 0.05 * lines + 0.06 * st
-    im = Image.fromarray(np.clip(r_ * 255, 0, 255).astype(np.uint8)).resize((2048, 1024), Image.LANCZOS)
-    im.save(os.path.join(OUT, "floor_roughness.png"), optimize=True)
-
-    # Normal: feine Noppen-Struktur + leichte Wellen des Belags
-    H, W = 1024, 2048
-    h_ = noise(H, W, 0.3, lo=250, seed=21) * 0.55 + noise(H, W, 1.8, lo=4, hi=120, seed=22) * 1.1
+    r_ = 0.36 + 0.016 * lf + 0.018 * mf + 0.010 * hf + 0.06 * st
+    Image.fromarray(np.clip(r_ * 255, 0, 255).astype(np.uint8)).resize((2048, 1152), Image.LANCZOS).save(os.path.join(OUT, "floor_roughness.png"), optimize=True)
+    H2, W2 = 1152, 2048
+    h_ = noise(H2, W2, 0.3, lo=250, seed=21) * 0.5 + noise(H2, W2, 1.8, lo=4, hi=120, seed=22) * 0.22
     dx = (np.roll(h_, -1, 1) - np.roll(h_, 1, 1)) * 0.5
     dy = (np.roll(h_, -1, 0) - np.roll(h_, 1, 0)) * 0.5
     k = 0.07
@@ -241,53 +238,33 @@ SPONSORS = [
 
 
 def plastic(h, w, seed):
-    """Weißer Kunststoff mit Schmutz unten und Ballabdrücken (float RGB)."""
-    base = 0.93 + 0.012 * noise(h, w, 1.8, lo=1, seed=seed)
+    """Schwarzer Kunststoff mit hellen Schrammen unten (float RGB)."""
+    base = 0.055 + 0.006 * noise(h, w, 1.8, lo=1, seed=seed)
     y = np.linspace(0, 1, h, dtype=np.float32)[:, None]
-    dirt = np.clip(noise(h, w, 1.4, lo=4, seed=seed + 1) * 0.5 + 0.5, 0, 1) * np.clip((y - 0.55) / 0.45, 0, 1) ** 1.5
-    a = base * (1 - 0.34 * dirt)
-    rgb = np.dstack((a * 0.985, a * 0.99, a))
-    return rgb
+    dirt = np.clip(noise(h, w, 1.4, lo=4, seed=seed + 1) * 0.5 + 0.5, 0, 1) * np.clip((y - 0.6) / 0.4, 0, 1) ** 1.5
+    a = base + 0.05 * dirt
+    return np.dstack((a, a, a * 1.04))
 
 
 def panel(i):
+    """Kleine weiße Sponsorenschrift auf der Bande, frei erfundene Namen."""
     S = 2
     W, H = PW * S, PH * S
     im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
     if i < len(SPONSORS):
-        name, sub, bg, fg, ic, style = SPONSORS[i]
-        x0, y0, x1, y1 = 30 * S, 22 * S, (PW - 30) * S, (PH - 36) * S
-        d.rectangle((x0, y0, x1, y1), fill=bg)
-        h = y1 - y0
-        f = font(style, h * 0.62)
-        f2 = font("Bold", h * 0.17)
-        tw = d.textlength(name, font=f)
-        tw2 = d.textlength(sub, font=f2)
-        ir = h * 0.36
-        block = ir * 2.5 + h * 0.2 + max(tw, tw2)
-        if block > (x1 - x0) * 0.95:
-            f = font(style, h * 0.62 * ((x1 - x0) * 0.95 - ir * 2.7) / max(tw, tw2))
-            tw = d.textlength(name, font=f)
-            block = ir * 2.5 + h * 0.2 + max(tw, tw2)
-        xs = (x0 + x1 - block) / 2
-        icon(d, ic, xs + ir * 1.25, (y0 + y1) / 2, ir, fg, bg)
-        tx = xs + ir * 2.5 + h * 0.2
-        d.text((tx, y0 + h * 0.70), name, font=f, fill=fg, anchor="ls")
-        d.text((tx + 4, y0 + h * 0.93), sub, font=f2, fill=fg, anchor="ls")
+        name, sub, _, _, ic, style = SPONSORS[i]
+        fg = "#f2f3f5"
     else:
-        # Liga-Tafel
-        x0, y0, x1, y1 = 30 * S, 22 * S, (PW - 30) * S, (PH - 36) * S
-        d.rectangle((x0, y0, x1, y1), fill="#0b2345")
-        f = font("BlackItalic", (y1 - y0) * 0.60)
-        t1, t2 = "FLOORBALL ", "27"
-        w1, w2 = d.textlength(t1, font=f), d.textlength(t2, font=f)
-        xs = (x0 + x1 - w1 - w2) / 2
-        yb = y0 + (y1 - y0) * 0.72
-        d.text((xs, yb), t1, font=f, fill="#ffffff", anchor="ls")
-        d.text((xs + w1, yb), t2, font=f, fill="#ff4a38", anchor="ls")
-        d.polygon([(x0, y1), (x0 + 200 * S, y1), (x0 + 240 * S, y0), (x0, y0)], fill="#d6112c")
-        d.polygon([(x1, y1), (x1 - 240 * S, y1), (x1 - 200 * S, y0), (x1, y0)], fill="#d6112c")
+        name, sub, ic, style, fg = "FLOORBALL 27", "", "star", "BlackItalic", "#f2f3f5"
+    h = H * 0.42
+    f = font(style, h)
+    tw = d.textlength(name, font=f)
+    # Zwei Wiederholungen je Tafel, wie die schmalen Schriftzüge am echten Vorbild
+    for cx in (W * 0.27, W * 0.73):
+        ir = h * 0.42
+        icon(d, ic, cx - tw / 2 - ir * 1.4, H * 0.5, ir, fg, "#101114")
+        d.text((cx - tw / 2, H * 0.68), name, font=f, fill=fg, anchor="ls")
     return im.resize((PW, PH), Image.LANCZOS)
 
 
@@ -302,13 +279,13 @@ def make_boards():
         bg.alpha_composite(panel(i))
         # Stoß zwischen Bandenelementen und Einzelspuren
         d = ImageDraw.Draw(bg)
-        d.line((1, 0, 1, PH), fill=(120, 124, 130, 255), width=3)
-        d.line((PW - 2, 0, PW - 2, PH), fill=(120, 124, 130, 255), width=3)
+        d.line((1, 0, 1, PH), fill=(60, 62, 66, 255), width=3)
+        d.line((PW - 2, 0, PW - 2, PH), fill=(60, 62, 66, 255), width=3)
         r2 = np.random.default_rng(100 + i)
         for _ in range(9):
             x, y = r2.uniform(0, PW), r2.uniform(90, PH - 8)
             l = r2.uniform(8, 60)
-            d.line((x, y, x + l, y + r2.uniform(-4, 4)), fill=(40, 40, 44, int(r2.uniform(35, 110))), width=2)
+            d.line((x, y, x + l, y + r2.uniform(-4, 4)), fill=(150, 152, 158, int(r2.uniform(25, 70))), width=2)
         atlas.paste(bg, (c * PW, r * PH))
     plain = plastic(AH - 1800, AW, 77)
     atlas.paste(Image.fromarray((np.clip(plain, 0, 1) * 255).astype(np.uint8)).convert("RGBA"), (0, 1800))
@@ -316,29 +293,34 @@ def make_boards():
 
 
 # ------------------------------------------------------------------- Banner, LED, Würfel
-TEAMS = [("stu", "HAMBURG", "#0b2345", "#ffffff"), ("kom", "BERLIN", "#3c1a78", "#ffd21f"),
-         ("foe", "MÜNCHEN", "#58b7ee", "#ffffff"), ("dom", "KÖLN", "#cf1020", "#111114"),
-         ("dra", "DRESDEN", "#121212", "#e0ad2c"), ("kes", "STUTTGART", "#f47a14", "#151515"),
-         ("see", "BREMEN", "#0d7a45", "#ffffff"), ("fun", "CHEMNITZ", "#ffd400", "#0f3d9c")]
+# Neutrale Liga-Motive; die Halle ersetzt jedes zweite Banner zur Laufzeit durch das Heimteam.
+BANNERS = [("FLOORBALL", "27", "#0b2345", "#ffffff", "#d6112c"), ("FAIR", "PLAY", "#f4f6fa", "#0b2345", "#0b2345"),
+           ("SPIEL", "TAG", "#d6112c", "#ffffff", "#0b2345"), ("TEAM", "GEIST", "#10151f", "#ffc22e", "#ffc22e"),
+           ("FLOORBALL", "27", "#f4f6fa", "#0b2345", "#d6112c"), ("VOLLE", "HALLE", "#0b2345", "#ffc22e", "#ffc22e"),
+           ("FAIR", "PLAY", "#10151f", "#ffffff", "#d6112c"), ("SPIEL", "TAG", "#1d5fa8", "#ffffff", "#f4f6fa")]
 
 
 def make_banners():
     W, H = 256, 704
     atlas = Image.new("RGB", (W * 8, H), (20, 20, 24))
-    for i, (tid, city, col, acc) in enumerate(TEAMS):
+    for i, (top, low, col, fg, acc) in enumerate(BANNERS):
         b = Image.new("RGBA", (W * 2, H * 2), col)
         d = ImageDraw.Draw(b)
         d.polygon([(0, H * 2), (W * 2, H * 2 - 300), (W * 2, H * 2)], fill=acc)
         d.rectangle((0, 0, W * 2, 26), fill=acc)
-        crest = Image.open(os.path.join(OUT, f"crest_{tid}.png")).resize((440, 440), Image.LANCZOS)
-        b.alpha_composite(crest, (36, 90))
-        f = font("Black", 62)
-        tw = d.textlength(city, font=f)
-        if tw > W * 2 - 40:
-            f = font("Black", 62 * (W * 2 - 40) / tw)
-        fg = "#ffffff" if tid not in ("fun", "foe") else "#0b2345"
-        d.text((W, 640), city, font=f, fill=fg, anchor="ms")
-        # Stofffalten
+        # Schläger und Lochball als Liga-Motiv
+        cx, cy = W, 400
+        d.line((cx - 170, cy - 210, cx + 90, cy + 170), fill=fg, width=26)
+        d.polygon([(cx + 76, cy + 150), (cx + 196, cy + 170), (cx + 210, cy + 236), (cx + 96, cy + 214)], fill=fg)
+        d.ellipse((cx - 170, cy + 80, cx - 40, cy + 210), fill=fg)
+        for dx, dy in ((-122, 118), (-82, 112), (-138, 158), (-96, 160), (-58, 148), (-110, 190), (-72, 186)):
+            d.ellipse((cx + dx - 9, cy + dy - 9, cx + dx + 9, cy + dy + 9), fill=col)
+        for k, (t, y, size) in enumerate(((top, 860, 150), (low, 1030, 170))):
+            f = font("BlackItalic", size)
+            tw = d.textlength(t, font=f)
+            if tw > W * 2 - 44:
+                f = font("BlackItalic", size * (W * 2 - 44) / tw)
+            d.text((W, y), t, font=f, fill=fg, anchor="ms")
         a = np.asarray(b.convert("RGB"), np.float32) / 255
         x = np.linspace(0, 1, W * 2, dtype=np.float32)[None, :, None]
         fold = 1 + 0.05 * np.sin(x * 19 + i) + 0.03 * np.sin(x * 47 + 2 * i)
@@ -347,37 +329,24 @@ def make_banners():
     atlas.save(os.path.join(OUT, "banners_atlas.png"), optimize=True)
 
 
-def make_ribbon():
-    W, H = 4096, 128
-    S = 2
-    im = Image.new("RGB", (W * S, H * S), (6, 12, 26))
-    d = ImageDraw.Draw(im)
-    n = len(SPONSORS)
-    seg = W * S / n
-    for i, (name, _, bg, fg, ic, style) in enumerate(SPONSORS):
-        x0 = i * seg
-        dark = bg == "#ffffff"
-        c = fg if not dark else fg
-        if dark:
-            c = {"#4a2a14": "#d09a62", "#5a2ca0": "#b58cff", "#0b6e4f": "#3bdca6", "#1565c0": "#5cb2ff"}.get(fg, fg)
-            back = "#0a1224"
-        else:
-            back = bg
-        d.rectangle((x0, 0, x0 + seg, H * S), fill=back)
-        f = font(style, H * S * 0.62)
+def make_signs():
+    """Sponsorenschilder an den Wänden, frei erfundene Namen. Sechs Zeilen zu 1024 x 256."""
+    W, H = 1024, 256
+    rows = [("GLÜHWURM", "SOLARTECHNIK", "#0d0e11", "#f4f4f4"), ("TROPFSTEIN", "MINERALWASSER", "#0d0e11", "#f4f4f4"),
+            ("SEEBRISE", "LIMONADE", "#1b9aa0", "#ffffff"), ("HALLENHELD", "SPORTSCHUHE", "#d8432a", "#ffffff"),
+            ("OSTWIND", "LOGISTIK", "#f2f3f0", "#30343a"), ("QUERPASS", "MOBILFUNK", "#0e3a8a", "#ffffff")]
+    atlas = Image.new("RGB", (W, H * len(rows)))
+    for i, (name, sub, bg, fg) in enumerate(rows):
+        b = Image.new("RGB", (W * 2, H * 2), bg)
+        d = ImageDraw.Draw(b)
+        f = font("BlackItalic", 210)
         tw = d.textlength(name, font=f)
-        room = seg - H * S * 1.2
-        if tw > room:
-            f = font(style, H * S * 0.62 * room / tw)
-            tw = d.textlength(name, font=f)
-        cx = x0 + seg / 2 + H * S * 0.32
-        d.text((cx - tw / 2, H * S * 0.72), name, font=f, fill=c, anchor="ls")
-        icon(d, ic, cx - tw / 2 - H * S * 0.55, H * S * 0.5, H * S * 0.32, c, back)
-    a = np.asarray(im.resize((W, H), Image.LANCZOS), np.float32) / 255
-    # LED-Raster
-    yy, xx = np.mgrid[0:H, 0:W]
-    g = 0.78 + 0.22 * (((xx % 3) != 2) & ((yy % 3) != 2))
-    save(a * g[..., None], "ribbon_led.png")
+        if tw > W * 2 - 120:
+            f = font("BlackItalic", 210 * (W * 2 - 120) / tw)
+        d.text((W, H * 1.2), name, font=f, fill=fg, anchor="ms")
+        d.text((W, H * 1.72), sub, font=font("Bold", 56), fill=fg, anchor="ms")
+        atlas.paste(b.resize((W, H), Image.LANCZOS), (0, i * H))
+    atlas.save(os.path.join(OUT, "hall_signs.png"), optimize=True)
 
 
 def make_screen():
@@ -408,13 +377,18 @@ def make_generic():
     save(tint((0.40, 0.41, 0.43), a), "mat_concrete.png")
     # Hallenboden um die Bande (dunkler Gummi)
     a = 1 + 0.10 * noise(S, S, 1.6, lo=3, seed=53) + 0.07 * noise(S, S, 0.2, lo=120, seed=54)
-    save(tint((0.115, 0.125, 0.15), a), "mat_rubber.png")
-    # Wand: Akustikpaneele 2 x 2 Felder pro Kachel
-    a = 1 + 0.06 * noise(S, S, 2.0, lo=2, seed=55) + 0.03 * noise(S, S, 0.3, lo=100, seed=56)
+    save(tint((0.20, 0.235, 0.285), a), "mat_rubber.png")
+    # Wand oben: gestrichenes Mauerwerk, hell beige bis creme
+    a = 1 + 0.008 * noise(S, S, 2.0, lo=1, hi=8, seed=55) + 0.004 * noise(S, S, 0.3, lo=100, seed=56)
     yy, xx = np.mgrid[0:S, 0:S]
-    joint = ((xx % (S // 2)) < 6) | ((yy % (S // 2)) < 6)
-    perf = (((xx % 16) < 5) & ((yy % 16) < 5)) * 0.10
-    save(tint((0.20, 0.235, 0.30), a * (1 - 0.55 * joint) * (1 - perf)), "mat_wall.png")
+    joint = ((yy % (S // 8)) < 2) | (((xx + (yy // (S // 8)) % 2 * S // 8) % (S // 4)) < 2)
+    save(tint((0.86, 0.82, 0.67), a * (1 - 0.018 * joint)), "mat_wall.png")
+    # Prallschutz unten: helle Holzplatten, vier je Kachel
+    n = noise(S, S, 1.8, lo=1, seed=70)
+    grain = np.sin((n * 2.5 + np.linspace(0, 60, S, dtype=np.float32)[None, :]))
+    plates = ((xx % (S // 4)) < 5)
+    plates = ((xx % (S // 2)) < 3)
+    save(tint((0.69, 0.65, 0.54), (1 + 0.006 * grain + 0.01 * noise(S, S, 1.2, lo=1, hi=20, seed=71)) * (1 - 0.26 * plates)), "mat_panel.png")
     # Dach: Trapezblech
     a = 1 + 0.05 * noise(S, S, 2.0, lo=2, seed=57) + 0.10 * np.sin(xx / S * 2 * math.pi * 12).astype(np.float32)
     save(tint((0.13, 0.145, 0.17), a), "mat_roof.png")
@@ -443,13 +417,13 @@ def make_net():
     m = Image.new("L", (S * SS_, S * SS_), 0)
     d = ImageDraw.Draw(m)
     p = S * SS_ / N
-    w = int(p * 0.13)
+    w = int(p * 0.07)
     for i in range(-N, 2 * N + 1):
         d.line((i * p, 0, i * p + S * SS_, S * SS_), fill=255, width=w)
         d.line((i * p, S * SS_, i * p + S * SS_, 0), fill=255, width=w)
     m = m.resize((S, S), Image.LANCZOS)
     a = np.asarray(m, np.float32) / 255
-    a = np.clip((a - 0.25) * 2.2, 0, 1)
+    a = np.clip(a * 1.5, 0, 1)
     rgb = np.zeros((S, S, 4), np.float32)
     v = 0.93 + 0.04 * noise(S, S, 1.0, lo=2, seed=62)
     rgb[..., 0] = rgb[..., 1] = v
@@ -473,12 +447,9 @@ def make_fan():
 
 
 if __name__ == "__main__":
+    import sys
     os.makedirs(OUT, exist_ok=True)
-    make_floor()
-    make_boards()
-    make_banners()
-    make_ribbon()
-    make_screen()
-    make_generic()
-    make_net()
-    make_fan()
+    parts = {"floor": make_floor, "boards": make_boards, "banners": make_banners, 
+             "screen": make_screen, "generic": make_generic, "net": make_net, "fan": make_fan, "signs": make_signs}
+    for k in (sys.argv[1:] or parts):
+        parts[k]()

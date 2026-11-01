@@ -23,6 +23,10 @@ s.display.render_aa = "8"
 w = s.world or bpy.data.worlds.new("w"); s.world = w
 w.color = (0.62, 0.65, 0.68)
 arm = next(o for o in s.objects if o.type == "ARMATURE")
+hide = opts.get("hide", "").split(",")
+for o in s.objects:
+    if o.type == "MESH" and any(h and h in o.name for h in hide):
+        o.hide_render = True
 cam = bpy.data.cameras.new("cam"); cam.lens = 60
 co = bpy.data.objects.new("cam", cam); s.collection.objects.link(co); s.camera = co
 pm = bpy.data.meshes.new("fl"); r = 6
