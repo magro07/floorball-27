@@ -183,8 +183,8 @@ def add_clips(rig):
     clip_keys(rig, "g_save_mid_R", [(0, G), (4, mirror(mi_m)), (8, mirror(mi)), (18, mirror(mi)), (24, mirror(mi_m)), (34, G)], 34)
 
     # Rueckpass darf nicht in die Hand: Mit dem Bein wegschieben
-    ki = merge(G, hip=(0.06, -0.04, 0.44), hipR=(10, 6, 2), chest=(10, 4, 0), fL=(0.36, -0.42, 0.06, 74, 0, 10), kL=(0.5, -1, 0.3),
-               wL=(0.46, -0.30, 0.58), wR=(-0.44, -0.34, 0.60))
+    ki = merge(G, hip=(0.10, -0.01, 0.44), hipR=(8, 8, 3), chest=(9, 5, 2), fL=(0.64, -0.22, 0.06, 82, 24, 40), kL=(1, 0, 0.8),
+               wL=(0.46, -0.32, 0.58), wR=(-0.40, -0.36, 0.62))
     clip_keys(rig, "g_kick", [(0, G), (5, ki), (10, ki), (20, G)], 20)
 
     # Pfosten abdichten: seitlich am Boden, Bein und Koerper am Pfosten, die Hand schuetzt die Luecke

@@ -29,8 +29,10 @@ func tick(dt: float) -> void:
 
 func _stance(k: SimPlayer, t: int, dt: float) -> void:
 	var side: int = -sim.attack_side(t)
+	if k.action == "g_getup" and k.action_t >= k.action_len - 0.04:
+		k.keeper_down = ""
 	if k.action == "" and k.keeper_down != "":
-		k.start_action("g_getup", 0.62)
+		k.start_action("g_getup", 0.66)
 	var gx := side * Rink.GOAL_X
 	var ball := sim.ball
 	var b := Vector2(ball.pos.x, ball.pos.z)
@@ -319,6 +321,7 @@ func smother(o: SimPlayer, dt: float) -> bool:
 func catch_ball(k: SimPlayer) -> void:
 	var b := sim.ball
 	k.keeper_low_catch = b.pos.y < 0.35
+	k.keeper_down = ""
 	b.owner = k
 	b.last_touch = k
 	b.shot_by = null
