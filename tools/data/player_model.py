@@ -13,10 +13,11 @@ import strength_model as M
 
 CURRENT = M.CURRENT
 PLAY_CLASSES = ("1H", "2H", "1D", "2D")
+RANK = {"1H": 1, "1D": 1, "2H": 2, "2D": 2, "RL": 3, "RD": 3}
 SEASON_DECAY = 0.65   # Gewicht je Saison Abstand
 TEAM_ADJUST = 0.5     # Anteil der Mannschaftsstärke, der aus der Produktion herausgerechnet wird
 LOG_GOALS_PER_ELO = 0.0009
-ELO_PARAMS = {"k": 50.0, "home": 50.0, "carry": 0.8, "cross": 0.8}
+ELO_PARAMS = {"k": 60.0, "home": 50.0, "carry": 0.8, "cross": 0.5}
 ELO_SCALE = 0.034     # Teamniveau je Elo-Punkt
 LEVEL_MID = {"H": 74.0, "D": 72.0}   # Teamniveau eines mittleren Erstligisten
 ATTR_MID = {"H": 66.0, "D": 64.0}    # Attributwert des Pool-Mittels
@@ -55,13 +56,30 @@ def build_world(arc, top_leagues):
     for r in arc["leagues"]:
         L[int(r[1])] = {"s": int(r[0]), "name": r[2], "type": r[3], "f": int(r[4]), "cls": M.league_class(r[2], bool(int(r[4])))}
     w["L"] = L
+    # Erster Durchgang: höchste Klasse jeder Kennung je Saison. Zweite Mannschaften heißen in unteren
+    # Ligen oft wie die erste. Tritt eine Kennung in einer Saison tiefer auf, ist sie ein eigenes Team.
+    top_cls = {}
+    for lid, rows in arc["sched"].items():
+        l = L[int(lid)]
+        if l["cls"] not in PLAY_CLASSES and l["cls"] not in ("RL", "RD"):
+            continue
+        for r in rows:
+            for club, tid, nm in ((r[5], r[3], r[7]), (r[6], r[4], r[8])):
+                k = (l["s"], M.team_key(club, tid, nm, bool(l["f"])))
+                if k not in top_cls or RANK[l["cls"]] < RANK[top_cls[k]]:
+                    top_cls[k] = l["cls"]
     games, lot, name_of, key_of = {}, {}, {}, {}
     for lid, rows in arc["sched"].items():
         l = L[int(lid)]
         f = bool(l["f"])
+        lower = l["cls"] in RANK
         for r in rows:
             gid, date, _gd, hid, aid, hc, ac, hn, an, gh, ga, ot, ff, _pf, st, end, _ser = r
             h, a = M.team_key(hc, hid, hn, f), M.team_key(ac, aid, an, f)
+            if lower and RANK[l["cls"]] > RANK[top_cls.get((l["s"], h), l["cls"])]:
+                h += "r"
+            if lower and RANK[l["cls"]] > RANK[top_cls.get((l["s"], a), l["cls"])]:
+                a += "r"
             name_of[hid], name_of[aid] = hn, an
             key_of[hid], key_of[aid] = h, a
             if gh is None or date is None or ff or not (end or st == "ended"):
@@ -69,10 +87,10 @@ def build_world(arc, top_leagues):
             games[gid] = {"id": gid, "season": l["s"], "league": int(lid), "kind": l["cls"], "date": date,
                           "day": datetime.date.fromisoformat(date).toordinal(), "h": h, "a": a, "gh": gh, "ga": ga, "ot": bool(ot),
                           "neutral": l["cls"] == "CH" or l["type"] == "champ"}
-            if l["cls"] in PLAY_CLASSES or l["cls"] == "RL":
+            if lower:
                 for t in (h, a):
                     old = lot.get((l["s"], t))
-                    if old is None or old == "RL" or l["cls"][0] < old[0]:
+                    if old is None or RANK[l["cls"]] < RANK[old]:
                         lot[(l["s"], t)] = l["cls"]
     G = sorted(games.values(), key=lambda g: (g["season"], g["date"]))
     w.update(games=G, by_id=games, lot=lot, name_of=name_of, key_of=key_of)
@@ -452,9 +470,8 @@ def build_teams(w, ident):
                 z = (raw[0] - ctx[0]) / ctx[1] if raw else -0.7
                 if raw:
                     z *= raw[1] / (raw[1] + 3.0)
-                z = clamp(z, -2.5, 2.8)
-                nudge = (level - LEVEL_MID[pl])
-                refl = 70.0 + 8.0 * z + nudge * 0.75
+                z = clamp(z, -2.2, 2.2)
+                refl = 72.0 + 6.0 * z + (level - LEVEL_MID[pl]) * 0.6
                 a = {"reflexes": refl, "positioning": refl * 0.7 + (dfn_cur.get(key, level) + 2.0) * 0.3 + stable(str(pid) + "s", 1.5),
                      "catching": refl * 0.5 + (level + 1.0) * 0.5 + stable(str(pid) + "f", 2.0),
                      "throwing": level + min((r["a"] / max(r["gp"], 1)) * 40.0, 8.0) + stable(str(pid) + "w", 2.0)}
@@ -544,9 +561,31 @@ def _assemble(w, t, key, level, cls, plist, att_cur, dfn_cur):
                 "goalkeeper": keepers[0]["ovr"], "depth": _cap(depth), "form": _cap(50.0 + form * 80.0, 10, 99),
                 "discipline": _cap(50.0 + (8.0 - pim_game) * 6.0, 10, 99), "overall": int(round(rating * 100))}
     return {"id": str(t["sm_id"]), "league": t["league"], "name": t["name"], "city": t["city"], "abbr": t["short"][:4].upper(), "arena": t["arena"],
-            "rating": rating, "strength": strength,
+            "rating": rating, "strength": strength, "history": _team_history(w, key),
             "table": {"rank": tb["rank"], "g": tb["games"], "w": tb["w"], "otw": tb["otw"], "otl": tb["otl"], "l": tb["l"], "gf": tb["gf"], "ga": tb["ga"], "pts": tb["pts"]},
             "players": six, "bench": bench, "spare_keepers": keepers[1:]}
+
+
+def _team_history(w, key):
+    """Ligaverlauf mit Platz, Auf- und Abstieg ("auf"/"ab"), neueste Saison zuerst."""
+    seen = {}
+    for lid, rows in w["arc"]["tables"].items():
+        l = w["L"][int(lid)]
+        if l["cls"] not in PLAY_CLASSES:
+            continue
+        for r in rows:
+            if w["key_of"].get(r[0]) == key:
+                seen[l["s"]] = {"s": M.SEASON_NAMES[l["s"]], "l": _clean_league(l["name"]), "rank": r[2], "pts": r[11], "cls": l["cls"]}
+    out = []
+    prev = None
+    for s in sorted(seen):
+        e = seen[s]
+        move = ""
+        if prev is not None and prev[0] != e["cls"][0]:
+            move = "auf" if e["cls"][0] < prev[0] else "ab"
+        prev = e["cls"]
+        out.append({"s": e["s"], "l": e["l"], "rank": e["rank"], "pts": e["pts"], "move": move})
+    return out[::-1][:9]
 
 
 def _cap(v, a=30, b=99):
@@ -583,10 +622,125 @@ def _clean_league(n):
     return re.sub(r"\s+", " ", n.replace("MaXxPrint ", "").replace("MaXxprint ", "").replace("Stena Line ", "")).strip()
 
 
+def spearman(a, b):
+    """Rangkorrelation zweier gleich langer Listen."""
+    def ranks(v):
+        order = sorted(range(len(v)), key=lambda i: v[i])
+        r = [0.0] * len(v)
+        i = 0
+        while i < len(order):
+            j = i
+            while j + 1 < len(order) and v[order[j + 1]] == v[order[i]]:
+                j += 1
+            for k in range(i, j + 1):
+                r[order[k]] = (i + j) / 2.0
+            i = j + 1
+        return r
+    ra, rb = ranks(a), ranks(b)
+    n = len(a)
+    ma, mb = sum(ra) / n, sum(rb) / n
+    cov = sum((x - ma) * (y - mb) for x, y in zip(ra, rb))
+    va = math.sqrt(sum((x - ma) ** 2 for x in ra))
+    vb = math.sqrt(sum((y - mb) ** 2 for y in rb))
+    return cov / (va * vb) if va and vb else 0.0
+
+
+def player_backtest(w, target=17):
+    """Sagt das geglättete Modell die Folgesaison besser voraus als der reine Vorjahreswert?
+
+    Nur Daten bis target-1, Ziel sind Scorerpunkte je Spiel der Saison target in Bezugseinheiten.
+    """
+    adj = w["adj"]
+    k = (w["kstat"]["g"] + w["kstat"]["a"]) * 0.5
+    raw, model, base = [], [], []
+    for (pid, s), e in adj.items():
+        if s != target or e["n"] < 10:
+            continue
+        prev = adj.get((pid, target - 1))
+        if prev is None or prev["n"] < 5:
+            continue
+        pos = _pos_of(w, pid)
+        if pos == "G":
+            continue
+        mean = w["rate_mu"].get(("g", prev["cls"], pos), 0.2) + w["rate_mu"].get(("a", prev["cls"], pos), 0.2)
+        num = den = 0.0
+        for q in range(target - 1, target - 9, -1):
+            o = adj.get((pid, q))
+            if o:
+                wt = SEASON_DECAY ** (target - 1 - q)
+                num += wt * (o["g"] + o["a"])
+                den += wt * o["n"]
+        y = (e["g"] + e["a"]) / e["n"]
+        raw.append(((prev["g"] + prev["a"]) / prev["n"], y))
+        model.append(((num + k * mean) / (den + k), y))
+        base.append((mean, y))
+    rmse = lambda v: math.sqrt(sum((a - b) ** 2 for a, b in v) / max(len(v), 1))
+    corr = lambda v: spearman([a for a, _ in v], [b for _, b in v])
+    print(f"Spieler-Rückrechnung {M.SEASON_NAMES[target]}: n={len(model)}, Fehler Vorjahr {rmse(raw):.3f}, Modell {rmse(model):.3f}, nur Ligamittel {rmse(base):.3f}; Rangkorrelation Vorjahr {corr(raw):.3f}, Modell {corr(model):.3f}")
+
+
+def cross_check(w):
+    """Elo-Erwartung gegen echte Siegquote der 1. Liga in Querspielen gegen die 2. Liga."""
+    out = {}
+    for g, e, _, _ in w["preds"]:
+        if g["season"] < 9:
+            continue
+        a, b = w["lot"].get((g["season"], g["h"])), w["lot"].get((g["season"], g["a"]))
+        d = g["gh"] - g["ga"]
+        if {a, b} != {"1H", "2H"} or d == 0:
+            continue
+        hi = a == "1H"
+        win = (d > 0) == hi
+        for k in ("alle", "ab 2024/25" if g["season"] > 15 else "bis 2023/24"):
+            c = out.setdefault(k, [0, 0.0, 0])
+            c[0] += 1
+            c[1] += e if hi else 1.0 - e
+            c[2] += win
+    print("Querspiele 1. gegen 2. Liga:", {k: f"n={v[0]} erwartet {v[1] / v[0]:.3f} echt {v[2] / v[0]:.3f}" for k, v in out.items()})
+
+
+def rank_checks(w, teams):
+    """Wie gut Werte vor der Saison und heute die Tabellen treffen."""
+    print("\nRangkorrelation Team-Wert zu aktueller Tabelle (8 Spieltage, enthält diese Spiele):")
+    for lid in w["top"]:
+        ts = [t for t in teams if t["league"] == lid and t["table"]["g"] > 0]
+        print(" ", w["L"][lid]["name"], round(spearman([t["rating"] for t in ts], [t["table"]["pts"] / t["table"]["g"] for t in ts]), 3), "bei", len(ts), "Teams")
+    print("Elo vor der Saison zu Abschlusstabelle (echte Vorhersage):")
+    for s in (15, 16, 17):
+        for lid, rows in w["arc"]["tables"].items():
+            l = w["L"][int(lid)]
+            if l["s"] != s or l["cls"] not in PLAY_CLASSES or l["type"] != "league" or len(rows) < 6:
+                continue
+            snap = w["elo"].snap.get(s - 1, {})
+            xs, ys = [], []
+            for r in rows:
+                k = w["key_of"].get(r[0])
+                if k in snap:
+                    xs.append(snap[k])
+                    ys.append(-r[2])
+            if len(xs) >= 6:
+                print(" ", M.SEASON_NAMES[s], l["name"], round(spearman(xs, ys), 3), "bei", len(xs), "Teams")
+
+
 def report(w, teams):
     print("Ligafaktoren:", {k: round(v, 3) for k, v in w["F"].items()}, "Wechsler:", w["F_n"], "Bayes-k:", {k: round(v, 1) for k, v in w["kstat"].items()})
     print("Rückrechnung:", M.backtest(w["preds"]))
     print("Spiele:", len(w["games"]), "Berichte:", len(w["arc"]["reports"]))
+    by = {}
+    for g in w["games"]:
+        by[g["season"]] = by.get(g["season"], 0) + 1
+    rep = {}
+    for r in w["arc"]["reports"]:
+        s = w["L"][r["l"]]["s"] if r["l"] in w["L"] else 0
+        rep[s] = rep.get(s, 0) + 1
+    sc = {}
+    for r in w["rows"]:
+        sc[r["s"]] = sc.get(r["s"], 0) + 1
+    print("Umfang je Saison (Spiele/Berichte/Scorerzeilen):", {M.SEASON_NAMES[s]: (by[s], rep.get(s, 0), sc.get(s, 0)) for s in sorted(by)})
+    cross_check(w)
+    rank_checks(w, teams)
+    for target in (16, 17):
+        player_backtest(w, target)
     allp = []
     for lid in w["top"]:
         ts = sorted([t for t in teams if t["league"] == lid], key=lambda t: -t["rating"])

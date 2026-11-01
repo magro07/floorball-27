@@ -17,6 +17,8 @@ def league_class(name, female):
     n = name
     if re.search(r"Regionalligameister", n):
         return "RL"
+    if re.search(r"Regionalliga|GF RL|Herren RL|Damen RL", n) and not re.search(r"\bFBL\b.*\bFBL\b|Relegation", n):
+        return "RD" if female else "RL"
     if re.search(r"Final ?4|final4|DM\b|Damen-DM|Herren-DM", n):
         return "CH"
     if re.search(r"Pokal|Deutschland Cup", n):
@@ -35,8 +37,9 @@ def team_key(club, team_id, name, female):
     m = re.search(r"\s(II|III|IV|2|3|4)\s*$", name or "")
     if m:
         level = {"II": 2, "III": 3, "IV": 4, "2": 2, "3": 3, "4": 4}[m.group(1)]
-    if club is None:
-        return f"t{team_id}"
+    # Jugendteams im Pokal sind nicht die erste Mannschaft ihres Vereins.
+    if club is None or re.search(r"\bU ?\d\d\b", name or ""):
+        return f"t{team_id}{'D' if female else ''}"
     return f"{club}{'D' if female else 'H'}{level}"
 
 
@@ -246,10 +249,10 @@ def tune(games, league_of_team, grid, cross=1.0):
 
 
 def tune_cross(games, league_of_team, grid, **kw):
-    """Stauchung an Querspielen 1. gegen tiefere Klasse wählen, nur aus Saisons vor der Prüfung."""
+    """Stauchung an Querspielen 1. gegen 2. Liga wählen, nur aus Saisons vor der Prüfung."""
     def cross(g):
-        a, b = league_of_team.get((g["season"], g["h"])), league_of_team.get((g["season"], g["a"]))
-        return 8 <= g["season"] <= 15 and g["kind"] in ("CUP", "REL") and a != b
+        pair = {league_of_team.get((g["season"], g["h"])), league_of_team.get((g["season"], g["a"]))}
+        return 8 <= g["season"] <= 15 and pair in ({"1H", "2H"}, {"1D", "2D"})
     best = None
     for c in grid:
         _, preds = run_elo(games, league_of_team, cross=c, **kw)

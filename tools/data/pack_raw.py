@@ -9,6 +9,7 @@ Zeilen bis zu dieser Saison heraus. Namen bleiben nur für erwachsene Spieler de
 import gzip
 import json
 import pathlib
+import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -33,16 +34,20 @@ def main():
     season_of = {}
     for f, d in rows(raw, "T.tsv"):
         if f[1] == "0":
-            cat = [r.split("|") for r in d]
+            cat += [r.split("|") for r in d]
             continue
         tables[f[2]] = d
+    # Keine Jugend- und Kinderwettbewerbe im Archiv, auch wenn der Name durch den Abruf-Filter rutscht.
+    cat = [r for r in cat if not re.search(r"\bU ?\d|Kleintor|Junior", r[2])]
     for r in cat:
         season_of[int(r[1])] = int(r[0])
     for f, d in rows(raw, "S.tsv"):
-        sched[f[2]] = d
+        if int(f[2]) in season_of:
+            sched[f[2]] = d
     for f, d in rows(raw, "C.tsv"):
-        scorers[f[2]] = d
-    reports = [d for _, d in rows(raw, "R.tsv")]
+        if int(f[2]) in season_of:
+            scorers[f[2]] = d
+    reports = [d for _, d in rows(raw, "R.tsv") if d["l"] in season_of]
 
     # Letzte Saison, in der jemand als Jugendspieler markiert ist.
     youth_until = {}

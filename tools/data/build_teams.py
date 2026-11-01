@@ -114,6 +114,13 @@ def main():
     print(len(hist["players"]), "Spieler nach", HISTORY)
     if "--bericht" in sys.argv:
         P.report(world, out)
+    if "--tune" in sys.argv:
+        # Prüft die festen Parameter in player_model.ELO_PARAMS, nur auf Saisons vor der Rückrechnung.
+        g, lot = world["games"], world["lot"]
+        kw = {k: v for k, v in P.ELO_PARAMS.items() if k != "cross"}
+        c = M.tune_cross(g, lot, [.5, .6, .65, .7, .75, .8, .85, .9, .95, 1.0], **kw)
+        print("Stauchung:", c)
+        print("k, Heim, Übertrag:", M.tune(g, lot, {"k": [30, 40, 50, 60, 70], "home": [30, 40, 50, 60, 70], "carry": [.7, .75, .8, .85, .9]}, cross=c[1]))
 
 
 if __name__ == "__main__":
