@@ -475,7 +475,7 @@ def make_generic():
     S = 1024
     # Beton der Stufen
     a = 1 + 0.075 * noise(S, S, 2.0, lo=2, seed=51) + 0.035 * noise(S, S, 0.6, lo=80, seed=52)
-    save(tint((0.40, 0.41, 0.43), a), "mat_concrete.png")
+    save(tint((0.93, 0.93, 0.93), a), "mat_concrete.png")
     # Wand oben: gestrichenes Mauerwerk, hell beige bis creme
     a = 1 + 0.008 * noise(S, S, 2.0, lo=1, hi=8, seed=55) + 0.004 * noise(S, S, 0.3, lo=100, seed=56)
     yy, xx = np.mgrid[0:S, 0:S]
@@ -523,6 +523,12 @@ def make_generic():
     band = ((yy % 0.5) > 0.40) & ((yy % 0.5) < 0.455)
     a = a * (1 - 0.16 * band[:, None])
     save(tint((0.97, 0.965, 0.95), np.clip(a, 0.4, 1.1)), "mat_towel.png")
+    # Holzlamellen: helle Stäbe, dunkle Fugen; 1,2 m breite Kachel mit vier Stäben
+    W = 256
+    xx = np.arange(W, dtype=np.float32) / W
+    a = np.where((xx * 4 % 1) < 0.62, 0.95 + 0.05 * np.sin(xx * 90), 0.1)
+    a = np.repeat(a[None, :], 32, axis=0) * (1 + 0.03 * noise(32, W, 1.0, lo=2, seed=66))
+    save(tint((1, 1, 1), a), "mat_slats.png")
     # Himmel hinter den Fenstern
     H = 128
     t = np.linspace(0, 1, H, dtype=np.float32)[:, None, None]

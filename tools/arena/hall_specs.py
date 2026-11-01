@@ -9,7 +9,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
 BASE_MATS = {
     "board_foot": {"tex": "mat_steel", "rough": 0.55, "metal": 0.7},
-    "stand_concrete": {"tex": "mat_concrete", "rough": 0.88},
+    "stand_concrete": {"tex": "mat_concrete", "tint": "#6c6e72", "rough": 0.88},
     "aisle_step": {"color": "#54565c", "rough": 0.8},
     "rail_steel": {"tex": "mat_steel", "rough": 0.35, "metal": 0.9},
     "wall_a": {"tex": "mat_wall", "tint": "#dbd1ab", "rough": 0.8},
@@ -109,7 +109,7 @@ HALLS = {
         "name": "Vereinsarena", "hx": 23.6, "zf": -20.5, "zn": 12.6, "ceil": 11.0, "roof": "lamellen", "bench": 1,
         "walls": [[0, 11.0, "wall_a", 6.0]],
         "mats": {"wall_a": {"tint": "#3b4048"}, "roof_sheet": {"color": "#1c1e24"}, "seat_a": {"tint": "#d43030", "tex": "mat_seat_navy"},
-                 "wall_trim": {"tint": "#c89a64"}, "stand_concrete": {"tint": "#70747c"},
+                 "wall_trim": {"tint": "#c89a64"}, "stand_concrete": {"tint": "#70747c"}, "slat_wall": {"tex": "mat_slats", "tint": "#c89a64", "rough": 0.6},
                  "lamp_emission": {"energy": 7.0}},
         "floor": {"base": "#3f4c5e", "detail": "floor_detail", "tile": 3.0, "lines": "verein", "rough": 0.3},
         "boards": {"bg": "#f2f3f5", "text": "#c01c1c"},
@@ -129,7 +129,7 @@ HALLS = {
         "name": "Alte Turnhalle", "hx": 22.6, "zf": -13.6, "zn": 12.8, "ceil": 11.2, "eave": 6.4, "roof": "sattel", "bench": 1,
         "walls": [[0, 2.5, "brick", 3.0], [2.5, 2.7, "wall_trim", 1.0], [2.7, 11.2, "wall_a", 6.0]],
         "mats": {"wall_a": {"tint": "#e8dcc0"}, "brick": {"tint": "#a65a44"}, "bench_wood": {"tint": "#9c7448"}, "wall_trim": {"tint": "#6e4a2c"}},
-        "floor": {"base": "#a07a4e", "detail": "mat_parquet", "tile": 4.0, "lines": "alt", "rough": 0.5},
+        "floor": {"base": "#a07a4e", "detail": "mat_parquet", "tile": 2.6, "lines": "alt", "rough": 0.5},
         "boards": {"bg": "#26221e", "text": "#d8d0bc"},
         "crowd": [{"kind": "wandbank", "side": -1, "rows": 2, "n": 44, "x0": -17.0, "x1": 17.0}],
         "windows": [{"side": "f", "n": 8, "x0": -20.0, "x1": 20.0, "y0": 2.9, "y1": 5.9, "gap": 2.4, "bars": 3}],
@@ -151,7 +151,7 @@ HALLS = {
         "name": "Parketthalle", "hx": 24.4, "zf": -13.4, "zn": 13.0, "ceil": 11.5, "eave": 7.0, "roof": "tonne", "bench": -1,
         "walls": [[0, 3.2, "wall_b", 4.0], [3.2, 11.5, "wall_a", 6.0]],
         "mats": {"wall_a": {"tint": "#f2f2ee"}, "wall_b": {"tint": "#c19a6c", "tex": "mat_wood"}, "roof_sheet": {"color": "#f4f4f2"}},
-        "floor": {"base": "#d0a76e", "detail": "mat_parquet", "tile": 4.0, "lines": "parkett", "rough": 0.32},
+        "floor": {"base": "#d0a76e", "detail": "mat_parquet", "tile": 2.6, "lines": "parkett", "rough": 0.32},
         "boards": {"bg": "#7c1420", "text": "#f6f2ea"},
         "crowd": [{"kind": "galerie", "side": 1, "rows": 4, "n": 130}],
         "windows": [{"side": "r", "n": 5, "x0": -11.0, "x1": 11.0, "y0": 0.7, "y1": 6.4, "gap": 0.3, "bars": 2}],
@@ -170,7 +170,7 @@ HALLS = {
     "rotbelag": {
         "name": "Stadtsporthalle", "hx": 29.0, "zf": -13.2, "zn": 13.2, "ceil": 10.0, "roof": "binder", "bench": 1,
         "walls": [[0, 2.2, "wall_b", 4.0], [2.2, 10.0, "wall_a", 6.0]],
-        "mats": {"wall_a": {"tex": "mat_concrete", "tint": "#b8b8b4"}, "wall_b": {"tint": "#2c4c7c"}, "roof_sheet": {"color": "#c0c2c4"}, "truss_steel": {"tint": "#3c5c88"}},
+        "mats": {"wall_a": {"tex": "mat_concrete", "tint": "#c8c8c2"}, "wall_b": {"tint": "#2c4c7c"}, "roof_sheet": {"color": "#c0c2c4"}, "truss_steel": {"tint": "#3c5c88"}},
         "floor": {"base": "#a84c3c", "detail": "floor_detail", "tile": 2.0, "lines": "rotbelag", "rough": 0.46},
         "boards": {"bg": "#f2d21c", "text": "#141416"},
         "crowd": [{"kind": "stirn", "side": 1, "rows": 7, "n": 210}],
@@ -188,7 +188,7 @@ HALLS = {
     "gruenbelag": {
         "name": "Stadtparkhalle", "hx": 23.4, "zf": -13.4, "zn": 12.9, "ceil": 9.0, "roof": "flach", "bench": -1,
         "walls": [[0, 9.0, "wall_a", 5.0]],
-        "mats": {"wall_a": {"tex": "mat_wood", "tint": "#d8b488"}, "roof_sheet": {"color": "#e4e0d8"}},
+        "mats": {"wall_a": {"tex": "mat_panel", "tint": "#d0ac80"}, "roof_sheet": {"color": "#e4e0d8"}},
         "floor": {"base": "#4d8a68", "detail": "floor_detail", "tile": 3.0, "lines": "gruenbelag", "rough": 0.42},
         "boards": {"bg": "#14361f", "text": "#f2efe4"},
         "crowd": [{"kind": "galerie", "side": -1, "rows": 3, "n": 90}],
@@ -208,7 +208,7 @@ HALLS = {
     "finale": {
         "name": "Finalarena", "hx": 23.5, "zf": -13.5, "zn": 13.5, "ceil": 20.0, "roof": "arena", "bench": 1, "bowl": True,
         "mats": {"lamp_emission": {"emis": "#fff8e6", "energy": 14.0}, "bench_wood": {"tint": "#30343c"},
-                 "wall_a": {"tint": "#3a4254"}, "roof_sheet": {"color": "#23262e"}, "truss_steel": {"metal": 0.85}},
+                 "wall_a": {"tint": "#3a4254"}, "wall_b": {"tint": "#141a28"}, "roof_sheet": {"color": "#23262e"}, "truss_steel": {"metal": 0.85}},
         "floor": {"base": "#26324a", "detail": "floor_detail", "tile": 3.0, "lines": "finale", "rough": 0.3},
         "boards": {"bg": "#0e1420", "text": "#f2f3f5"},
         "crowd": [{"kind": "schuessel"}],

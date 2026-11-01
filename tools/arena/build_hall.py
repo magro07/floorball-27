@@ -201,7 +201,7 @@ def towel_draped(mb, cx, cz, yaw, mat, rnd, w=0.21, lf=0.34, lb=0.26, seat=SIT_H
         for j in range(cols):
             u = j / (cols - 1) * 2 - 1
             lx = u * w * (1 + 0.04 * hang * math.sin(ph + i))
-            fold = 0.014 * hang * math.sin(u * 7 + ph + i * 0.5) + 0.006 * hang * math.sin(u * 13 + ph)
+            fold = 0.024 * hang * math.sin(u * 7 + ph + i * 0.5) + 0.009 * hang * math.sin(u * 13 + ph)
             yy = y + (skew * u * 0.5 if i < 2 or i >= len(path) - 2 else 0.0)
             nz = lz + (fold if abs(lz) > H else 0.0) * math.copysign(1, lz)
             pts.append((cx + lx * c - nz * s, yy, cz + lx * s + nz * c))
@@ -376,13 +376,9 @@ class Hall:
         mb.quad(*pts, "sun_patch", (0, 1, 0))
 
     def slats(self, mb, side):
-        """Senkrechte Holzlamellen als Wandverkleidung."""
+        """Holzlamellen als Wandverkleidung: Textur statt Geometrie, sonst flimmern sie im flachen Blickwinkel."""
         a, b = (-self.hx, self.hx) if side in "fn" else (self.zf, self.zn)
-        t = a + 0.15
-        while t < b - 0.1:
-            self.panel(mb, side, t, t + 0.09, 2.4, self.yc, 0.1, "wall_trim", ((0, 3), (0.2, 3), (0.2, 0), (0, 0)))
-            self.panel(mb, side, t, t + 0.09, 0, 2.4, 0.03, "wall_trim", ((0, 1), (0.2, 1), (0.2, 0), (0, 0)))
-            t += 0.3
+        self.band(mb, side, a, b, 0.0, self.yc, "slat_wall", 1.2, d=0.03)
 
     def wall_bars(self, mb, side, a, b):
         """Sprossenwand: je Feld zwei Holme und zwölf runde Sprossen."""
