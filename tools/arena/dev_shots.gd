@@ -100,18 +100,27 @@ func _process(dt: float) -> void:
 		_shoot(0.62)
 	if save_at >= 0.0 and play_t > save_at and m.sim.phase == MatchSim.Phase.PLAY:
 		save_at = -1.0
-		_shoot(0.0)
+		_shoot(0.0, 11.0)
 	if post_at >= 0.0 and play_t > post_at and m.sim.phase == MatchSim.Phase.PLAY:
 		post_at = -1.0
-		_shoot(0.82)
+		_shoot(0.86)
+		# Pfostentreffer lassen sich nicht zuverlässig schießen, darum direkt vormerken.
+		m.director._note_post()
+		m.director.note["at"] = m.sim.time + 0.7
 	# Überspringen prüfen: Die Bestätigung löst in jeder Szene ab Sekunde press_at einmal aus.
 	if press_at >= 0.0 and t > press_at and m.director.skip_to.is_valid() and not m.overlay.busy:
 		press_at = -1.0
 		m.demo = false
-		Input.action_press("ui_accept")
+		var ev := InputEventAction.new()
+		ev.action = "ui_accept"
+		ev.pressed = true
+		Input.parse_input_event(ev)
 		await get_tree().process_frame
 		await get_tree().process_frame
-		Input.action_release("ui_accept")
+		var up := InputEventAction.new()
+		up.action = "ui_accept"
+		Input.parse_input_event(up)
+		await get_tree().process_frame
 		m.demo = true
 	var s := m.director.scene
 	if every > 0.0 and t >= from_t and (t >= next_shot or s != scene):
@@ -175,8 +184,11 @@ func _report(tot: float) -> void:
 		" draws=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " prims=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
 
 ## Schuss aufs Tor des Teams 1. z bestimmt die Lage: 0 mittig, 0.62 Ecke, 0.82 Pfosten.
-func _shoot(z: float) -> void:
+func _shoot(z: float, speed := 24.0) -> void:
 	var sim := m.sim
+	print("dev: shoot z=", z, " t=", sim.time, " phase=", sim.phase)
+	if not sim.event.is_connected(_log_event):
+		sim.event.connect(_log_event)
 	var side := sim.attack_side(0)
 	var b := sim.ball
 	var p: SimPlayer = sim.roster[0][SimPlayer.Role.C]
@@ -186,5 +198,9 @@ func _shoot(z: float) -> void:
 	b.pass_to = null
 	b.pos = Vector3(side * 12.0, 0.15, z * 0.3)
 	var to := Vector3(side * Rink.GOAL_X, 0.28, z)
-	b.vel = (to - b.pos).normalized() * 24.0
+	b.vel = (to - b.pos).normalized() * speed
 	sim.event.emit("shot", {"player": p, "power": 0.9, "slap": false})
+
+func _log_event(kind: String, d: Dictionary) -> void:
+	if kind in ["save", "shot", "goal", "set_piece"] or (kind == "bounce" and d.kind == "post"):
+		print("dev: ", kind, " t=", snappedf(m.sim.time, 0.01), " caught=", d.get("caught", ""), " str=", d.get("strength", ""), " power=", d.get("power", ""))

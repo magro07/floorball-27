@@ -290,10 +290,12 @@ func _note_post() -> void:
 func _check_note() -> void:
 	if note.is_empty():
 		return
-	if sim.time - float(note.t) > NOTE_MAX_AGE or not sim.phase in [MatchSim.Phase.PLAY, MatchSim.Phase.SET_PIECE]:
+	var pause: bool = sim.phase in [MatchSim.Phase.SET_PIECE, MatchSim.Phase.SETUP, MatchSim.Phase.FACEOFF]
+	if sim.time - float(note.t) > NOTE_MAX_AGE or not (pause or sim.phase == MatchSim.Phase.PLAY):
 		note = {}
 		return
-	if note.has("at") and sim.time >= float(note.at) and cool <= 0.0 and replays_on() and replay.has_frames():
+	var due := pause or (note.has("at") and sim.time >= float(note.at))
+	if due and cool <= 0.0 and replays_on() and replay.has_frames():
 		_quick_replay()
 
 func _quick_replay() -> void:
