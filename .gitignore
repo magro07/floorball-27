@@ -1,0 +1,7 @@
+.godot/
+*.import.tmp
+__pycache__/
+*.blend1
+tools/blender_chars/_build/
+tools/arena/_build/
+*.blend

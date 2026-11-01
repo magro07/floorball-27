@@ -1,0 +1,107 @@
+"""Torwart-Clips. L/R aus Sicht des Torwarts (links = +X)."""
+import math
+from chars_lib import *
+from anims_player import merge, clip_keys
+
+BALL_Y, BALL_P = 0.36, 74      # Fussballen hinter dem Knie, Zehen aufgestellt
+
+
+def tuck(x, y=BALL_Y, z=0.022, yaw=0):
+    return (x, y, z, BALL_P, 0, yaw)
+
+
+G = {
+    "hip": (0, 0.03, 0.495), "hipR": (6, 0, 0), "spine": (7, 0, 0), "chest": (7, 0, 0),
+    "neck": (-8, 0, 0), "head": (-10, 0, 0),
+    "fL": tuck(0.34), "fR": tuck(-0.34), "kL": (0.45, -1, -0.9), "kR": (-0.45, -1, -0.9),
+    "hfL": 1.0, "hfR": 1.0, "wL": (0.40, -0.42, 0.72), "wR": (-0.40, -0.42, 0.72),
+    "hrL": (0, 0, 0), "hrR": (0, 0, 0), "eL": (0.9, 0.3, -0.6), "eR": (-0.9, 0.3, -0.6),
+}
+
+
+def add_clips(rig):
+    def idle(i, t):
+        a, b = math.sin(2 * math.pi * t), math.sin(4 * math.pi * t)
+        d = dict(G)
+        d["hip"] = (0.01 * a, 0.03, 0.495 + 0.005 * b)
+        d["chest"] = (7 + b, 0, 2 * a)
+        d["head"] = (-10, 0, 8 * math.sin(2 * math.pi * t + 1))
+        d["wL"] = (0.40, -0.42, 0.72 + 0.012 * b)
+        d["wR"] = (-0.40, -0.42, 0.72 + 0.012 * b)
+        return d
+    rig.bake("g_idle-loop", idle, 60, loop=True)
+
+    # Seitwaerts auf Knien: im Stand, Knie gleiten versetzt, Becken pendelt mit
+    def shuffle(i, t):
+        w = 2 * math.pi * t
+        s1, s2 = math.sin(w), math.sin(w - 1.0)
+        lift = lambda p: 0.018 * max(math.sin(p), 0)
+        d = dict(G)
+        d["hip"] = (0.09 * s1, 0.03, 0.495 + 0.016 * abs(math.sin(w)))
+        d["hipR"] = (6, 6 * s1, 0)
+        d["chest"] = (9, -4 * s1, 0)
+        d["fL"] = tuck(0.34 + 0.10 * s2, z=0.022 + lift(w))
+        d["fR"] = tuck(-0.34 + 0.10 * s2, z=0.022 + lift(w + math.pi))
+        d["wL"] = (0.40 + 0.05 * s1, -0.42, 0.72)
+        d["wR"] = (-0.40 + 0.05 * s1, -0.42, 0.72)
+        d["kL"] = (0.45 + 0.3 * s1, -1, -0.9)
+        d["kR"] = (-0.45 + 0.3 * s1, -1, -0.9)
+        return d
+    rig.bake("g_shuffle-loop", shuffle, 24, loop=True)
+
+    def mirror(p):
+        q = dict(p)
+        for k, v in p.items():
+            if k in ("hip", "wL", "wR", "kL", "kR", "eL", "eR"):
+                q[k] = (-v[0], v[1], v[2])
+            elif k in ("hipR", "spine", "chest", "neck", "head"):
+                q[k] = (v[0], -v[1], -v[2])
+            elif k in ("fL", "fR"):
+                q[k] = (-v[0], v[1], v[2], v[3], -v[4], -v[5])
+        q["wL"], q["wR"] = (q.get("wR"), q.get("wL"))
+        q["fL"], q["fR"] = (q.get("fR"), q.get("fL"))
+        q["kL"], q["kR"] = (q.get("kR"), q.get("kL"))
+        q["eL"], q["eR"] = (q.get("eR"), q.get("eL"))
+        return q
+
+    # Tief links: linkes Bein schiesst flach zur Seite, Handschuh am Boden
+    lo = merge(G, hip=(0.30, 0.0, 0.33), hipR=(4, 24, 8), spine=(4, 12, 4), chest=(6, 12, 6), neck=(-4, -10, 8), head=(-8, -14, 14),
+               fL=(0.98, -0.10, 0.075, 84, 40, 80), kL=(1, 0, 1),
+               fR=tuck(-0.14, y=0.38), kR=(-0.4, -1, -0.9),
+               wL=(0.86, -0.26, 0.12), wR=(0.02, -0.42, 0.62), eL=(0.6, 0.8, 0.9), eR=(-0.9, 0.3, -0.5))
+    lo_m = merge(G, hip=(0.16, 0.01, 0.42), hipR=(5, 14, 4), chest=(7, 8, 4), wL=(0.62, -0.36, 0.34), wR=(-0.12, -0.42, 0.66), fL=(0.62, 0.10, 0.07, 80, 20, 40))
+    clip_keys(rig, "g_save_low_L", [(0, G), (3, lo_m), (6, lo), (18, lo), (24, lo_m), (34, G)], 34)
+    clip_keys(rig, "g_save_low_R", [(0, G), (3, mirror(lo_m)), (6, mirror(lo)), (18, mirror(lo)), (24, mirror(lo_m)), (34, G)], 34)
+
+    # Hoch links: aufrichten auf die Knie, Arm streckt sich nach oben-aussen
+    hi = merge(G, hip=(0.16, -0.02, 0.60), hipR=(-4, 20, 4), spine=(-2, 12, 4), chest=(-2, 14, 8), neck=(0, -8, 10), head=(-6, -10, 16),
+               fL=tuck(0.46), fR=tuck(-0.20), kL=(0.6, -1, -0.6), kR=(-0.2, -1, -0.8),
+               wL=(0.80, -0.26, 1.34), wR=(0.30, -0.50, 1.02), eL=(1, 0.6, -0.8), eR=(-1, 0.5, -0.4))
+    hi_m = merge(G, hip=(0.08, 0.0, 0.56), hipR=(1, 10, 2), chest=(2, 8, 4), wL=(0.62, -0.36, 1.02), wR=(0.04, -0.46, 0.86))
+    clip_keys(rig, "g_save_high_L", [(0, G), (4, hi_m), (8, hi), (17, hi), (24, hi_m), (34, G)], 34)
+    clip_keys(rig, "g_save_high_R", [(0, G), (4, mirror(hi_m)), (8, mirror(hi)), (17, mirror(hi)), (24, mirror(hi_m)), (34, G)], 34)
+
+    # Fangen: beide Haende nach vorn, dann an die Brust ziehen
+    c1 = merge(G, hip=(0, -0.02, 0.52), hipR=(10, 0, 0), chest=(10, 0, 0), wL=(0.13, -0.52, 0.82), wR=(-0.13, -0.52, 0.82), hrL=(0, 0, 20), hrR=(0, 0, -20))
+    c2 = merge(G, hip=(0, 0.04, 0.48), hipR=(14, 0, 0), spine=(14, 0, 0), chest=(16, 0, 0), neck=(-14, 0, 0), head=(-14, 0, 0),
+               wL=(0.14, -0.33, 0.80), wR=(-0.14, -0.33, 0.80), eL=(1, 0.3, -0.9), eR=(-1, 0.3, -0.9))
+    clip_keys(rig, "g_catch", [(0, G), (6, c1), (10, c1), (16, c2), (30, c2), (40, G)], 40)
+
+    # Abwurf: rechter Arm ueberkopf, linker zeigt nach vorn
+    t1 = merge(G, hip=(-0.08, 0.04, 0.56), hipR=(-2, -6, -18), spine=(-4, -4, -14), chest=(-6, -4, -20), head=(-8, 0, 30),
+               wR=(-0.44, 0.22, 1.20), wL=(0.28, -0.50, 1.02), eR=(-1, 0.4, 0.0), eL=(1, 0.2, -0.6), hrR=(-30, 0, 0))
+    t2 = merge(G, hip=(0.04, -0.06, 0.58), hipR=(14, 4, 14), spine=(10, 3, 10), chest=(14, 3, 16), head=(-18, 0, -18),
+               wR=(0.12, -0.62, 1.12), wL=(0.30, -0.16, 0.88), eR=(-1, 0.3, -0.4), eL=(1, 0.5, -0.8), hrR=(26, 0, 0))
+    t3 = merge(t2, hip=(0.04, -0.08, 0.53), chest=(20, 3, 12), wR=(0.22, -0.56, 0.78))
+    clip_keys(rig, "g_throw", [(0, G), (9, t1), (13, t1), (18, t2), (22, t3), (28, t3), (42, G)], 42)
+
+    # Jubel: aufspringen, beide Arme hoch
+    def cele(i, t):
+        w = math.sin(2 * math.pi * t * 2)
+        a = 0.5 + 0.5 * w
+        return {"hip": (0, 0, 0.895 + 0.05 * a), "hipR": (1, 0, 3 * math.sin(2 * math.pi * t)), "spine": (-3, 0, 0), "chest": (-6, 0, 0),
+                "neck": (-4, 0, 0), "head": (-10, 0, 0), "fL": (0.19, -0.05, 0.022, 0, 0, 10), "fR": (-0.19, 0.05, 0.022, 0, 0, -10),
+                "kL": (0.2, -1, 0), "kR": (-0.2, -1, 0), "hfL": 1.0, "hfR": 1.0,
+                "wL": (0.36, -0.12, 1.74 + 0.13 * a), "wR": (-0.36, -0.12, 1.84 + 0.10 * (1 - a) * 0 + 0.07 * a),
+                "hrL": (0, 0, 0), "hrR": (0, 0, 0), "eL": (1, 0.3, -0.5), "eR": (-1, 0.3, -0.5)}
+    rig.bake("g_celebrate-loop", cele, 40, loop=True)
