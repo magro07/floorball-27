@@ -591,7 +591,8 @@ func apply_quality(q: int) -> void:
 	key_light.shadow_enabled = quality > 0
 	probe.visible = c.probe
 	if crowd_mm != null:
-		crowd_mm.visible_instance_count = int(crowd_full * c.crowd)
+		# Stufe 0: Die volle Finalarena würde die Bildrate halbieren, dort bleiben die Ränge lichter.
+		crowd_mm.visible_instance_count = mini(int(crowd_full * c.crowd), 1400 if quality == 0 else crowd_full)
 	if floor_mat != null:
 		floor_mat.set_shader_parameter("lamp_steps", c.lamp_steps)
 	var vp := get_viewport()
