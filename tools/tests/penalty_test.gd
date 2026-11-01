@@ -80,6 +80,11 @@ func _minor() -> void:
 	check(b.boxed and b.active and b.leaving, "Spieler geht noch zur Bank")
 	s._refresh_ice()
 	check(not s.ice[1].has(b) and s.ice[1].size() == 4, "Er zählt schon nicht mehr mit")
+	var order: Array = []
+	for e: Array in ev:
+		if e[0] in ["whistle", "foul", "penalty", "set_piece"]:
+			order.append(e[0])
+	check(order.slice(-4) == ["whistle", "foul", "penalty", "set_piece"], "Regie: Pfiff, Zeichen, Strafe, Fortsetzung")
 	var start := b.pos
 	var t0 := s.time
 	var i := 0

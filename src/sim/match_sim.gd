@@ -1119,6 +1119,8 @@ func start_set_piece(kind: String, team: int, at: Vector2) -> void:
 func _tick_set_piece(dt: float) -> void:
 	coach.tick(dt)
 	if set_taker == null or not set_taker.active:
+		if set_taker != null:
+			set_taker.locked = false
 		set_phase(Phase.PLAY)
 		return
 	var ready := set_taker.pos.distance_to(set_taker.setup_target) < 0.5 or phase_t > 2.2

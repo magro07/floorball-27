@@ -238,7 +238,7 @@ func _run_leaving(t: int, _dt: float) -> void:
 		if p.is_keeper() and not p.pulled:
 			continue
 		if not p.leaving:
-			if p == o or sim.ball.pass_to == p or p == sim.ai[t].chaser:
+			if p == o or sim.ball.pass_to == p or p == sim.ai[t].chaser or p == _set_taker():
 				continue
 			p.leaving = true
 		var gate := Rink.bench_gate(side, p.pos.x)
@@ -256,6 +256,10 @@ func _run_leaving(t: int, _dt: float) -> void:
 			continue
 		if Rink.in_sub_zone(p.pos, side) and p.pos.distance_to(gate) < 1.4:
 			_swap(p, p.replacement, gate, t)
+
+## Wer den Standard ausführt, bleibt auf dem Feld, bis er gespielt ist.
+func _set_taker() -> SimPlayer:
+	return sim.set_taker if sim.phase == MatchSim.Phase.SET_PIECE else null
 
 func _swap(p: SimPlayer, q: SimPlayer, gate: Vector2, t: int) -> void:
 	var role: int = p.role

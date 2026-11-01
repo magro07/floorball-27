@@ -37,7 +37,11 @@ func _team(GS, id: int) -> Dictionary:
 
 func _play(cfg: Dictionary, tr: Dictionary) -> MatchSim:
 	var s := MatchSim.new(cfg)
-	s.event.connect(func(k, d): _on_event(tr, k, d))
+	s.event.connect(func(k, d):
+		_on_event(tr, k, d)
+		if k == "shot":
+			var st: String = s.box.state(d.player.team)
+			tr["lage_" + st] = tr.get("lage_" + st, 0) + 1)
 	var steps := 0
 	var limit := int(cfg.period_sec * 6.0 * 60.0)
 	var stuck := 0.0
