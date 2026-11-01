@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://br0t505psha8c"
-path="res://.godot/imported/floor_nrm.png-5081299e5a37d4cef8bdc5e09105aae0.ctex"
+path.s3tc="res://.godot/imported/floor_nrm.png-5081299e5a37d4cef8bdc5e09105aae0.s3tc.ctex"
+path.etc2="res://.godot/imported/floor_nrm.png-5081299e5a37d4cef8bdc5e09105aae0.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/floor_nrm.png"
-dest_files=["res://.godot/imported/floor_nrm.png-5081299e5a37d4cef8bdc5e09105aae0.ctex"]
+dest_files=["res://.godot/imported/floor_nrm.png-5081299e5a37d4cef8bdc5e09105aae0.s3tc.ctex", "res://.godot/imported/floor_nrm.png-5081299e5a37d4cef8bdc5e09105aae0.etc2.ctex"]
 
 [params]
 

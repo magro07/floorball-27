@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://6jqd7koh7jk3"
-path="res://.godot/imported/lines_dreifach.png-7576862d9f6dd7c7f2ed2326c85ba3ab.ctex"
+path.s3tc="res://.godot/imported/lines_dreifach.png-7576862d9f6dd7c7f2ed2326c85ba3ab.s3tc.ctex"
+path.etc2="res://.godot/imported/lines_dreifach.png-7576862d9f6dd7c7f2ed2326c85ba3ab.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/lines_dreifach.png"
-dest_files=["res://.godot/imported/lines_dreifach.png-7576862d9f6dd7c7f2ed2326c85ba3ab.ctex"]
+dest_files=["res://.godot/imported/lines_dreifach.png-7576862d9f6dd7c7f2ed2326c85ba3ab.s3tc.ctex", "res://.godot/imported/lines_dreifach.png-7576862d9f6dd7c7f2ed2326c85ba3ab.etc2.ctex"]
 
 [params]
 

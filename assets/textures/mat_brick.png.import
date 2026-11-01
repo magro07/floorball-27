@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://6hxpqduupd0j"
-path="res://.godot/imported/mat_brick.png-13cc979ae65193de2f449695c83b501f.ctex"
+path.s3tc="res://.godot/imported/mat_brick.png-13cc979ae65193de2f449695c83b501f.s3tc.ctex"
+path.etc2="res://.godot/imported/mat_brick.png-13cc979ae65193de2f449695c83b501f.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/mat_brick.png"
-dest_files=["res://.godot/imported/mat_brick.png-13cc979ae65193de2f449695c83b501f.ctex"]
+dest_files=["res://.godot/imported/mat_brick.png-13cc979ae65193de2f449695c83b501f.s3tc.ctex", "res://.godot/imported/mat_brick.png-13cc979ae65193de2f449695c83b501f.etc2.ctex"]
 
 [params]
 

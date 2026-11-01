@@ -3,15 +3,17 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://clids1ybfuw1v"
-path="res://.godot/imported/lines_verein.png-68b9fe66d2e226aedc20975ea5e76eb2.ctex"
+path.s3tc="res://.godot/imported/lines_verein.png-68b9fe66d2e226aedc20975ea5e76eb2.s3tc.ctex"
+path.etc2="res://.godot/imported/lines_verein.png-68b9fe66d2e226aedc20975ea5e76eb2.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/lines_verein.png"
-dest_files=["res://.godot/imported/lines_verein.png-68b9fe66d2e226aedc20975ea5e76eb2.ctex"]
+dest_files=["res://.godot/imported/lines_verein.png-68b9fe66d2e226aedc20975ea5e76eb2.s3tc.ctex", "res://.godot/imported/lines_verein.png-68b9fe66d2e226aedc20975ea5e76eb2.etc2.ctex"]
 
 [params]
 
