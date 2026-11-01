@@ -46,6 +46,7 @@ func _ready() -> void:
 	stage = ArenaStage.new()
 	stage.home = sim.teams[0]
 	stage.away = sim.teams[1]
+	stage.kit_alt = _kit_clash()
 	add_child(stage)
 	_players()
 	shadows = ContactShadows.new()
@@ -179,8 +180,7 @@ func _process(dt: float) -> void:
 	director.update(dt)
 	shadows.update(visuals)
 	refs.visible = not replay.running
-	if director.sim_running():
-		refs.update(dt)
+	refs.update(dt, director.sim_running())
 	_flow(dt)
 	audio.update(dt)
 	_show_board()
@@ -278,6 +278,7 @@ func _leave() -> void:
 # ---------------------------------------------------------------- Ereignisse
 
 func _on_event(kind: String, d: Dictionary) -> void:
+	refs.on_event(kind, d)
 	director.on_event(kind, d)
 	match kind:
 		"goal":

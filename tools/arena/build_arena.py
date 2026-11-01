@@ -40,9 +40,6 @@ MATS = {m.name: m for m in [
     material("bottle_clear", color=(0.8, 0.85, 0.88), rough=0.2),
     material("towel", color=(0.88, 0.88, 0.86), rough=0.9, double=True),
     material("bag_dark", color=(0.05, 0.06, 0.09), rough=0.75),
-    material("stick_shaft", color=(0.03, 0.03, 0.035), rough=0.4),
-    material("stick_pink", color=(0.9, 0.12, 0.5), rough=0.4),
-    material("stick_red", color=(0.8, 0.08, 0.1), rough=0.4),
 ]}
 
 CS = 12          # Segmente je Ecke
@@ -413,13 +410,6 @@ for team, sx in enumerate((-1, 1)):
     for k in range(3):
         x = sx * (5.0 + k * 3.2)
         bn.box((x - 0.35, 0.0, BZ + 1.15), (x + 0.35, 0.3, BZ + 1.5), "bag_dark", 0.5)
-    # Ersatzschläger lehnen an der Bande, Griff oben auf der Kante, Schaufel auf dem Boden
-    for k in range(4):
-        x = sx * (4.4 + k * 2.6 + props.uniform(-0.3, 0.3))
-        foot = (x + props.uniform(-0.15, 0.15), 0.04, 10.72)
-        top = (x + props.uniform(-0.15, 0.15), 0.96, 10.0 + 0.1)
-        bn.beam(foot, top, 0.012, props.choice(("stick_shaft", "bottle_clear")), 5)
-        bn.box((foot[0] - 0.17, 0.0, 10.68), (foot[0] + 0.05, 0.08, 10.78), props.choice(("stick_pink", "stick_red")), 0.3)
 bn.build(MATS)
 
 # ------------------------------------------------------------------ Zeitnehmer-Tisch zwischen den Bänken

@@ -9,6 +9,8 @@ const TV_FOV := 44.0
 const TV_Y := 5.5
 const TV_Z := 13.42
 const TV_NEAR := 0.3
+const MAX_TURN := deg_to_rad(170.0)
+const MAX_TURN_ACC := deg_to_rad(1900.0)
 const SAFE_X := 0.78      ## Sicherer Bildbereich für den Ball, Anteil der halben Bildbreite.
 const SAFE_Y := 0.66
 
@@ -50,6 +52,8 @@ var want_near := TV_NEAR
 var tau_eye := 0.7
 var tau_look := 0.42
 var snapping := false
+var last_dir := Vector3.FORWARD
+var turn_rate := 0.0
 var dof: CameraAttributesPractical
 
 func _init(s: MatchSim) -> void:
@@ -247,6 +251,7 @@ func _apply(dt: float) -> void:
 	position = e + j + drift
 	look_at(l, Vector3.UP)
 	_keep_ball(l, dt)
+	_limit_turn(dt)
 
 func _half_extents() -> Vector2:
 	var hv := tan(deg_to_rad(fov) * 0.5)
@@ -277,9 +282,25 @@ func _keep_ball(l: Vector3, dt: float) -> void:
 		return
 	var h := _half_extents()
 	var k := 1.0 - exp(-dt * 42.0) if dt > 0.0 else 1.0
+	# Fliegt der Ball dicht an der Kamera vorbei, zählt er weniger: Dort dreht jeder Meter das ganze Bild.
+	k *= smoothstep(1.0, 4.0, -r.z)
 	var shift := global_transform.basis.x * ox * h.x * -r.z * k + global_transform.basis.y * oy * h.y * -r.z * k
 	look_s.x += shift
 	look_at(l + shift, Vector3.UP)
+
+## Begrenzt Drehtempo und dessen Änderung, damit Spitzen keinen Ruck ins Bild bringen. Schnitte zählen nicht.
+func _limit_turn(dt: float) -> void:
+	var d := -global_transform.basis.z
+	var ang := last_dir.angle_to(d)
+	if dt <= 0.0 or ang > 0.6:
+		last_dir = d
+		turn_rate = 0.0
+		return
+	turn_rate = move_toward(turn_rate, minf(ang / dt, MAX_TURN), MAX_TURN_ACC * dt)
+	var step := minf(ang, turn_rate * dt)
+	if ang > 0.0001 and step < ang:
+		look_at(global_position + last_dir.rotated(last_dir.cross(d).normalized(), step), Vector3.UP)
+	last_dir = -global_transform.basis.z
 
 # ---------------------------------------------------------------- Einstellungen der Regie
 
