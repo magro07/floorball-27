@@ -1,7 +1,7 @@
 """Torwart-Clips. L/R aus Sicht des Torwarts (links = +X)."""
 import math
 from chars_lib import *
-from anims_player import merge, clip_keys
+from anims_player import merge, clip_keys, gait
 
 BALL_Y, BALL_P = 0.36, 74      # Fussballen hinter dem Knie, Zehen aufgestellt
 
@@ -105,6 +105,14 @@ def add_clips(rig):
                 "wL": (0.36, -0.12, 1.74 + 0.13 * a), "wR": (-0.36, -0.12, 1.84 + 0.10 * (1 - a) * 0 + 0.07 * a),
                 "hrL": (0, 0, 0), "hrR": (0, 0, 0), "eL": (1, 0.3, -0.5), "eR": (-1, 0.3, -0.5)}
     rig.bake("g_celebrate-loop", cele, 40, loop=True)
+
+    # Laufen zum Tor beim Einlauf
+    def arms(i, t):
+        w = math.cos(2 * math.pi * (t - 0.02))
+        return {"hfL": 1.0, "hfR": 1.0, "hrL": (0, 0, 0), "hrR": (0, 0, 0),
+                "wL": (0.25, -0.18 - 0.22 * w, 1.00 + 0.07 * w), "wR": (-0.25, -0.18 + 0.22 * w, 1.00 - 0.07 * w),
+                "eL": (0.5, 1, -0.3), "eR": (-0.5, 1, -0.3)}
+    rig.bake("g_run-loop", gait(4.5, 20, 0.30, 0.22, 0.89, 0.022, 18, 10, 3, 0.08, 0.06, arms), 20, loop=True)
 
     # Pfosten abdichten: seitlich am Boden, Bein und Koerper am Pfosten, die Hand schuetzt die Luecke
     po = merge(G, hip=(0.34, 0.06, 0.26), hipR=(10, 58, 6), spine=(6, 14, 4), chest=(8, 14, 6), neck=(-6, -28, 12), head=(-8, -30, 18),

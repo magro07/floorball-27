@@ -16,6 +16,7 @@ var height := 1.0
 var look_y := 0.95
 var keeper := false
 var ref := false
+var team_list := PackedInt32Array()
 var many := PackedInt32Array()
 
 func _init():
@@ -28,6 +29,7 @@ func _init():
 			"team": team_i = int(kv[1])
 			"i": player_i = int(kv[1])
 			"ref": ref = true
+			"teams": team_list = PackedInt32Array(Array(kv[1].split_floats(",")))
 			"is": many = PackedInt32Array(Array(kv[1].split_floats(",")))
 			"clip": clips = kv[1].split(",")
 			"t": times = Array(kv[1].split_floats(","))
@@ -81,7 +83,13 @@ func _run() -> void:
 	if many.is_empty():
 		many = PackedInt32Array([player_i])
 	var figs: Array[PlayerVisual] = []
-	for k in many:
+	var pick := many
+	if not team_list.is_empty():
+		pick = team_list
+	for k in pick:
+		if not team_list.is_empty():
+			team = GS.teams[k]
+			k = player_i
 		var p := SimPlayer.new()
 		var plist: Array = team.players
 		var pd: Dictionary = plist[k % plist.size()]

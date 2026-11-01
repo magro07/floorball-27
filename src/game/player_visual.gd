@@ -230,6 +230,10 @@ const ACTION_CLIP := {"shot": "wrist", "wrist": "wrist", "snap": "sweep", "sweep
 	"pass": "pass", "pass_bh": "pass_bh", "receive": "receive", "tackle": "tackle", "block": "block",
 	"slide_block": "block", "stumble": "hit_stumble", "fall": "fall", "faceoff": "faceoff"}
 const KEEPER_CLIP := {"g_throw": "g_throw", "g_roll": "g_roll", "g_getup": "g_getup", "g_post": "g_post"}
+## Direkt gesetzte Namen (Einlauf, Wiederholung) auf die Clips von Torwart und Schiedsrichter abbilden.
+const KEEPER_ALIAS := {"idle": "g_idle", "walk": "g_run", "jog": "g_run", "run": "g_run", "sprint": "g_run",
+	"dribble": "g_run", "celebrate": "g_celebrate"}
+const REF_ALIAS := {"idle": "r_idle", "walk": "r_walk", "jog": "r_run", "run": "r_run", "sprint": "r_run", "celebrate": "r_idle"}
 ## Clips, die auch die Beine bestimmen, egal wie schnell die Figur ist.
 const PONY_STYLES := ["ponytail", "braid"]
 const FULL_BODY := ["tackle", "block", "hit_stumble", "fall", "spin", "tunnel", "faceoff", "celebrate", "celebrate2",
@@ -358,6 +362,10 @@ func play(name_: String, speed: float) -> void:
 		return
 	if name_ == "celebrate" and _mode == 0:
 		name_ = ["celebrate", "celebrate2", "celebrate3", "celebrate4"][_variant % 4]
+	elif _mode == 1:
+		name_ = KEEPER_ALIAS.get(name_, name_)
+	elif _mode == 2:
+		name_ = REF_ALIAS.get(name_, name_)
 	if name_ in LOCO:
 		_ball_want = 1.0 if BALL.has(name_) else 0.0
 		_in_place = _clip_speed(name_) * speed
@@ -555,7 +563,7 @@ func _locomotion(speed: float, dt: float) -> void:
 	var n := maxf(speed, 0.001)
 	var c := clampf(vf / n, -1.0, 1.0)
 	var s := clampf(vs / n, -1.0, 1.0)
-	if speed < 0.25:
+	if _vel.length() < 0.15:  # Auch für Laufclips auf der Stelle
 		c = 1.0
 		s = 0.0
 	var wf := maxf(c, 0.0) ** 2
