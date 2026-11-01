@@ -11,7 +11,7 @@ func check(ok: bool, what: String) -> void:
 		bad += 1
 
 func _sim(seed_: int, period := 180.0) -> MatchSim:
-	return MatchSim.new({"teams": [GS.teams[0], GS.teams[1]], "humans": [false, false], "diff": [2, 2], "period_sec": period, "seed": seed_})
+	return MatchSim.new({"teams": [GS.teams[0], GS.teams[1]], "humans": [false, false], "diff": [2, 2], "period_sec": period, "seed": seed_, "ref_error": 0.0})
 
 func _to_play(s: MatchSim) -> void:
 	var i := 0
@@ -116,7 +116,7 @@ func _foul_cases() -> void:
 	check(s.phase == MatchSim.Phase.PLAY and b.penalty_left == 0.0, "2 Minuten aufgeschoben (602)")
 	s.take_ball(b)
 	s.tick(DT)
-	check(b.penalty_left > 0.0 and not b.active, "Strafe beginnt, wenn der Täter den Ball hat")
+	check(b.penalty_left > 0.0 and b.boxed, "Strafe beginnt, wenn der Täter den Ball hat")
 	check(s.phase == MatchSim.Phase.SET_PIECE and s.set_kind == "hit_in", "Danach Einschlag am Bullypunkt (602.2)")
 	check(Rink.DOTS.has(s.faceoff_pos) or s.faceoff_pos.distance_to(Rink.nearest_dot(s.faceoff_pos)) < 1.6, "Ort ist der nächste Bullypunkt")
 	# Tor in Überzahl beendet die Strafe, 2+2 läuft zwei Minuten weiter.
@@ -130,12 +130,14 @@ func _foul_cases() -> void:
 	s.serve_penalty(b, 240.0)
 	s._refresh_ice()
 	s._goal_ends_penalty(1)
-	check(b.penalty_left == 240.0, "2+2: Die ersten zwei Minuten bleiben")
+	check(b.penalty_left == 120.0, "2+2: Das Tor beendet nur einen Teil (603.7)")
 	# Dritte Strafe wartet.
 	var c: SimPlayer = s.roster[1][SimPlayer.Role.LW]
 	var e: SimPlayer = s.roster[1][SimPlayer.Role.RW]
 	s.serve_penalty(c, 120.0)
 	s.serve_penalty(e, 120.0)
+	s.box._measure(1)
+	s.tick(DT)
 	s._refresh_ice()
 	check(not e.penalty_running and s.penalty_count(1) == 2, "Höchstens zwei Strafen laufen (603.3)")
 	check(s.ice[1].size() >= 3, "Mindestens drei Feldspieler bleiben: %d" % s.ice[1].size())
