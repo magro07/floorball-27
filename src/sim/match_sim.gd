@@ -670,6 +670,7 @@ func take_ball(p: SimPlayer) -> void:
 	# Von außen zugeteilter Ball (Einführung, Tests): Liegt sonst weit weg vom Schläger.
 	if Vector2(ball.pos.x, ball.pos.z).distance_to(p.blade_point()) > 1.2:
 		ball.place(p.blade_point())
+		ball.vel = Vector3(p.vel.x, 0.0, p.vel.y)
 	event.emit("touch", {"player": p})
 
 # ---------------------------------------------------------------- Aktionen
