@@ -6,7 +6,7 @@ const STIMMEN_2D := 10
 const STIMMEN_3D := 18
 const LEISE_REST := 5  ## So viele 3D-Stimmen bleiben für Priorität ab 4 frei.
 const MAX_VARIANTEN := 21
-const PAN_STAERKE := 0.62  ## Ball am Bandenende: rund 6 dB Unterschied zwischen den Kanälen.
+const PAN_STAERKE := 2.0  ## Mal 0,5 aus den Projekteinstellungen: Ball am Bandenende gibt rund 5 dB Unterschied.
 const BEZUG_M := 30.0  ## In diesem Abstand zur Kamera klingt alles wie erzeugt.
 const DB_JE_VERDOPPLUNG := 3.5  ## Sanfter als im Freien: Der Raum füllt auf.
 const FERN_M := 33.0  ## Ab hier läuft der Klang über den halligeren Bus.
@@ -51,9 +51,9 @@ const TABELLE := {
 }
 
 ## Schulsporthalle: Nachhallzeit etwa 1,8 s bei 1 kHz, Messung siehe tools/audio/pruefprotokoll.
-const HALL_NAH := {"room": 0.70, "damp": 0.60, "hipass": 0.20, "dry": 1.0, "wet": 0.20, "predelay": 26.0}
-const HALL_FERN := {"room": 0.72, "damp": 0.56, "hipass": 0.16, "dry": 0.8, "wet": 0.36, "predelay": 40.0}
-const HALL_PA := {"room": 0.76, "damp": 0.5, "hipass": 0.18, "dry": 0.65, "wet": 0.42, "predelay": 55.0}
+const HALL_NAH := {"room": 0.62, "damp": 0.5, "hipass": 0.20, "dry": 1.0, "wet": 0.30, "predelay": 26.0}
+const HALL_FERN := {"room": 0.62, "damp": 0.5, "hipass": 0.16, "dry": 0.8, "wet": 0.48, "predelay": 40.0}
+const HALL_PA := {"room": 0.66, "damp": 0.5, "hipass": 0.18, "dry": 0.65, "wet": 0.42, "predelay": 55.0}
 
 var _streams := {}
 var _zuletzt := {}
@@ -64,7 +64,7 @@ var _start := {}
 var _loops := {}
 var _orte := {}
 var _cooldown := {}
-var _werte := {}
+var _ohr: AudioListener3D
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -79,6 +79,8 @@ func _ready() -> void:
 		_richte_3d_ein(q)
 		add_child(q)
 		_s3d.append(q)
+	_ohr = AudioListener3D.new()
+	add_child(_ohr)
 	_uebernimm_regler()
 
 func _richte_3d_ein(q: AudioStreamPlayer3D) -> void:
@@ -90,6 +92,7 @@ func _richte_3d_ein(q: AudioStreamPlayer3D) -> void:
 
 func _process(delta: float) -> void:
 	_uebernimm_regler()
+	_folge_kamera()
 	for name_: String in _loops:
 		var l: Dictionary = _loops[name_]
 		var p: AudioStreamPlayer = l.player
@@ -100,6 +103,23 @@ func _process(delta: float) -> void:
 		q.volume_db = move_toward(q.volume_db, o.ziel, 90.0 * delta)
 		q.pitch_scale = lerpf(q.pitch_scale, o.pitch, clampf(12.0 * delta, 0.0, 1.0))
 		q.stream_paused = q.volume_db <= -59.0
+
+## Das Ohr sitzt an der Kamera, blickt aber zur Hallenmitte. Sonst stünde der Ball immer in der Mitte,
+## denn die TV-Kamera schwenkt mit ihm, und das Panorama wäre tot.
+func _folge_kamera() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		if _ohr.is_current():
+			_ohr.clear_current()
+		return
+	var auge := cam.global_position
+	var mitte := Vector3(0.0, auge.y * 0.5, 0.0)
+	if Vector2(auge.x, auge.z).length() < 4.0:
+		_ohr.global_transform = cam.global_transform
+	else:
+		_ohr.look_at_from_position(auge, mitte, Vector3.UP)
+	if not _ohr.is_current():
+		_ohr.make_current()
 
 # ---------------------------------------------------------------- Busse
 

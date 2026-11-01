@@ -11,8 +11,8 @@ extends RefCounted
 
 const HEIM := 0
 const EREIGNISSE := {
-	"whistle": {"ohne_ort": "pfiff", "db": -3.0},
-	"whistle_long": {"ohne_ort": "pfiff_lang", "db": -2.0},
+	"whistle": {"ohne_ort": "pfiff", "db": -6.0},
+	"whistle_long": {"ohne_ort": "pfiff_lang", "db": -5.0},
 	"foul": {"halle": "reakt_buh", "halle_db": -13.0, "erregung": 0.3, "bank": true},
 	"penalty": {"halle": "reakt_buh", "halle_db": -9.0, "erregung": 0.4, "bank": true},
 	"out": {"erregung": 0.2},
@@ -21,12 +21,14 @@ const EREIGNISSE := {
 	"shot_blocked": {"klang": "parade", "db": -5.0, "erregung": 0.35, "bank": true},
 	"miscontrol": {"klang": "annahme", "db": -3.0},
 	"lost_control": {"klang": "boden", "db": -9.0},
-	"period_end": {"ohne_ort": "horn", "db": -5.0, "halle": "reakt_applaus", "halle_db": -10.0},
+	"beaten": {"erregung": 0.3},
+	"line_change": {"bank": true},
+	"period_end": {"ohne_ort": "horn", "db": -9.0, "halle": "reakt_applaus", "halle_db": -10.0},
 	"period_start": {"halle": "reakt_applaus", "halle_db": -14.0},
-	"full_time": {"ohne_ort": "horn", "db": -4.0, "halle": "reakt_applaus", "halle_db": -7.0, "erregung": 0.7},
+	"full_time": {"ohne_ort": "horn", "db": -8.0, "halle": "reakt_applaus", "halle_db": -7.0, "erregung": 0.7},
 	"shootout_next": {"erregung": 0.55},
 	"miss": {"halle": "reakt_ooh", "halle_db": -8.0},
-	"horn": {"ohne_ort": "horn", "db": -5.0},
+	"horn": {"ohne_ort": "horn", "db": -9.0},
 }
 
 ## Anlauf einer Aktion. "vor": so viele Sekunden vor dem Lösen des Balls beginnt der Klang.
@@ -45,6 +47,7 @@ const AKTIONEN := {
 	"spin": {"klang": "stock_boden", "db": -13.0},
 	"drag": {"klang": "dribbel", "db": -5.0},
 	"deke": {"klang": "dribbel", "db": -5.0},
+	"bauer": {"klang": "dribbel", "db": -4.0},
 }
 
 ## Klang des Abschlusses nach Schussart, sonst nach dem Feld "slap".
@@ -92,7 +95,7 @@ func _init(s: MatchSim, st: ArenaStage) -> void:
 	sim.event.connect(on_event)
 	sim.ball.bounced.connect(on_bounce)
 	Sfx.vorladen(VORLADEN)
-	Sfx.loop("crowd_loop", "Crowd", -12.0, 1.5)
+	Sfx.loop("crowd_loop", "Crowd", -9.0, 1.5)
 	Sfx.loop("crowd_erregt_loop", "Crowd", -36.0, 1.5)
 	Sfx.loop("einlauf_loop", "HallPA", -6.0, 0.3)
 
@@ -103,7 +106,7 @@ func stop() -> void:
 	Sfx.stop_orte()
 
 func quiet() -> void:
-	Sfx.fade("crowd_loop", -16.0, 1.5)
+	Sfx.fade("crowd_loop", -14.0, 1.5)
 	Sfx.fade("crowd_erregt_loop", -36.0, 1.5)
 
 func update(dt: float) -> void:
@@ -135,7 +138,7 @@ func _stimmung(dt: float) -> void:
 	excite = maxf(lerpf(excite, want, 0.5 * dt), 0.0)
 	stage.set_excite(excite)
 	# Der Grundton bleibt ruhig, die Gruppe kommt nur bei Chancen dazu: Die Stimmung kippt, sie pumpt nicht.
-	Sfx.fade("crowd_loop", -12.0 + excite * 1.5, 1.0)
+	Sfx.fade("crowd_loop", -9.0 + excite * 1.5, 1.0)
 	Sfx.fade("crowd_erregt_loop", lerpf(-36.0, -11.0, clampf(excite, 0.0, 1.0)), 1.2)
 
 ## Keine Gesänge: Gemeinsames Klatschen kommt in Abschnitten, die Trommel nur in etwa jedem dritten.
@@ -222,7 +225,8 @@ func _anlaeufe() -> void:
 		var warte := maxf(o.release_at - float(e.get("vor", 0.0)), 0.0) if o.release_at >= 0.0 else 0.0
 		var db := float(e.db)
 		if warte > 0.0:
-			Sfx.spaeter(warte, func(): Sfx.play_at(e.klang, sim.ball.pos, db, 0.1))
+			var b := sim.ball  # Lambda ohne self: Sie darf das Ende der Partie überleben.
+			Sfx.spaeter(warte, func(): Sfx.play_at(e.klang, b.pos, db, 0.1))
 		else:
 			Sfx.play_at(e.klang, sim.ball.pos, db, 0.1)
 	_anlauf[o] = a
@@ -350,7 +354,7 @@ func _bei_goal(d: Dictionary) -> void:
 	# Der Ball läuft noch bis ins Netz, der Schiedsrichter pfeift danach.
 	var bis := clampf(Rink.GOAL_D / maxf(_v_ball, 3.0), 0.01, 0.2)
 	Sfx.spaeter(bis, func(): Sfx.play_at("netz", pos, -2.0))
-	Sfx.spaeter(0.45, func(): Sfx.play("pfiff", -3.0))
+	Sfx.spaeter(0.45, func(): Sfx.play("pfiff", -6.0))
 	_halle("reakt_jubel" if heim else "reakt_jubel_gast", -5.0 if heim else -11.0, 0.5)
 	if heim:
 		Sfx.spaeter(1.3, func(): Sfx.play("tor_jingle", -6.0, 0.0, 1.0, "HallPA"))
