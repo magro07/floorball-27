@@ -20,6 +20,12 @@
 Aufstellung und Reihen lassen sich vor dem Spiel und in der Pause ändern. Alles ist mit Tastatur,
 Maus und Gamepad bedienbar.
 
+## Karriere
+
+Eigene Figur im Editor (Gesicht, Körper, Ausrüstung, Jubel) mit drehbarer 3D-Vorschau, Start bei einem Verein der 2. Liga. Die Zentrale zeigt Kalender, Postfach, Schlagzeilen, Transfers, Profil und Tabelle. Training zwischen den Spieltagen, Interviews mit Ton (Daten in `assets/data/career_interviews.json`, 166 Fragen, 480 Antworten), Auf- und Abstieg, Sommer- und Winterfenster mit Verhandlung, Leihe, Ablöse und Marktwert, Nationalteam, Auszeichnungen, Karriereende. Trainer, Reporter, Berater, Funktionäre und das Ausland (Nordavia) sind erfunden (`assets/data/career_world.json`). Interviews, Gerüchte und Verletzungsmeldungen gibt es nur zur eigenen Figur. Transfers anderer Vereine ändern nur den Spielstand und erscheinen als „Spielwelt-Transfer“ ohne Gründe oder Aussagen.
+
+Aufstellung in Schnellspiel, Saison und Karriere: Reihen, Tribüne, Überzahl, Unterzahl, Torwart, automatisch per Knopf, gespeichert je Team. Vor der Partie wählbar: ganzes Team oder ein bestimmter echter Spieler über `cfg.career_player`, ohne Interviews oder Karrierefolgen.
+
 ## Steuerung
 
 Tasten und Gamepad sind unter Einstellungen frei belegbar, die Moves haben einen eigenen Reiter.
@@ -59,6 +65,7 @@ Einstellungen und Spielstand in einen eigenen Ordner, die echten bleiben unberü
 
 ```bash
 godot --path . -- --profil=/tmp/fb27 --uitest
+godot --headless --path . -- --profil=/tmp/fb27 --careertest
 ```
 
 Die Schrift Barlow Condensed steht unter der SIL Open Font License (`assets/fonts/OFL.txt`).

@@ -271,7 +271,7 @@ func _money(v: int) -> String:
 func _transfers() -> void:
 	var row: Control = _fill(UI.hbox(24))
 	var left := UI.vbox(8)
-	left.custom_minimum_size.x = 430
+	left.custom_minimum_size.x = 400
 	row.add_child(left)
 	left.add_child(UI.label("MARKTWERT", UI.SIZE_TINY, UI.MUTED))
 	left.add_child(UI.display(_money(c.my_value()), 58, UI.VOLT))
@@ -280,7 +280,10 @@ func _transfers() -> void:
 	left.add_child(_para("STATUS", "%s · %s · Vertrag noch %d Jahr(e)" % [fenster, PLANS.get(String(c.d.plan), ""), int(ct.years)]))
 	if not (c.d.loan as Dictionary).is_empty():
 		left.add_child(_para("LEIHE", "Stammverein: %s" % Game.teams[int(c.d.loan.parent)].name))
-	var wish := OptionRow.choice("Wechselwunsch", ["Nein", "Ja"], int(c.d.wish), func(i: int): c.request_transfer(i == 1))
+	var wish := MenuTile.new("WECHSELWUNSCH ZURÜCKZIEHEN" if c.d.wish else "WECHSELWUNSCH ÄUSSERN", "Kostet Ansehen, bringt mehr Angebote", "", Vector2(0, 110), 26)
+	wish.pressed.connect(func():
+		c.request_transfer(not c.d.wish)
+		_tab(4))
 	left.add_child(wish)
 	first = wish
 	left.add_child(UI.spacer(6))
@@ -293,7 +296,7 @@ func _transfers() -> void:
 	left.add_child(UI.spacer(6))
 	left.add_child(UI.label(PlayerStats.NOTE, UI.SIZE_TINY - 1, UI.MUTED, "Medium"))
 	row.add_child(_list_box("TRANSFERLISTE", c.transfer_list(30).map(func(e): return [String(e.name), "%s · %s %d" % [e.club, e.role, int(e.ovr)], _money(int(e.value))])))
-	var log_: Array = (c.d.market.log as Array).slice(0, 30).map(func(e): return [String(e.name), "%s → %s · %d" % [e.from, e.to, int(e.year)], _money(int(e.value))])
+	var log_: Array = (c.d.market.log as Array).slice(0, 30).map(func(e): return [String(e.name), "%s zu %s" % [e.from, e.to], _money(int(e.value))])
 	row.add_child(_list_box("WECHSEL IN DER SPIELWELT", log_))
 
 func _list_box(head: String, rows_: Array) -> Control:
@@ -306,20 +309,7 @@ func _list_box(head: String, rows_: Array) -> Control:
 	var v := UI.grow(UI.vbox(4))
 	s.add_child(v)
 	for r: Array in rows_:
-		var e := UI.vbox(-3)
-		var top := UI.hbox(8)
-		var n := UI.grow(UI.label(String(r[0]), UI.SIZE_SMALL, UI.CHALK, "Bold"))
-		n.clip_text = true
-		top.add_child(n)
-		top.add_child(UI.label(String(r[2]), UI.SIZE_SMALL, UI.VOLT, "Bold"))
-		e.add_child(top)
-		var sub := UI.label(String(r[1]), UI.SIZE_TINY, UI.MUTED, "Medium")
-		sub.clip_text = true
-		e.add_child(sub)
-		v.add_child(e)
-		var tile := RowTile.new([], false, 8.0)
-		tile.custom_minimum_size.y = 8
-		v.add_child(tile)
+		v.add_child(RowTile.new([[String(r[0]), 0, RowTile.LEFT, UI.CHALK, "Bold"], [String(r[1]), 270, RowTile.LEFT, UI.MUTED], [String(r[2]), 104, RowTile.RIGHT, UI.VOLT, "Bold"]], false, 46.0))
 	if rows_.is_empty():
 		v.add_child(UI.label("Noch nichts", UI.SIZE_SMALL, UI.MUTED, "Medium"))
 	return box

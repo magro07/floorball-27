@@ -63,7 +63,7 @@ var data_stand := ""
 var settings := default_settings()
 var lineups: Dictionary = {}
 var season: Dictionary = {}
-var career: Career = null
+var career = null  ## Laufende Karriere (Career). Ohne Typ, damit Testskripte ohne Autoload kompilieren.
 var extra_leagues: Dictionary = {}  ## Erfundene Ligen der Karriere
 var _season_stash: Dictionary = {}
 var season_note := ""  ## Hinweis, falls ein Spielstand repariert oder verworfen wurde
@@ -719,7 +719,7 @@ func delete_file(file: String) -> void:
 
 ## Solange die Karriere läuft, ist ihre Saison die Saison des Spiels. Tabelle, Spieltage und
 ## Drittelpausen-Tafel funktionieren dadurch unverändert.
-func enter_career(c: Career) -> void:
+func enter_career(c: RefCounted) -> void:
 	if career == null:
 		_season_stash = season
 	career = c
