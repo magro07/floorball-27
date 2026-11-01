@@ -6,6 +6,7 @@ Nach glTF-Export: blickt nach +Z, oben +Y, links +X.
 import bpy, bmesh, math, os
 import numpy as np
 from mathutils import Vector, Matrix, Quaternion
+from mathutils.bvhtree import BVHTree
 
 FPS = 30
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -25,6 +26,9 @@ HIPJ_L = np.array((0.095, 0.0, 0.93))
 KNEE_L = np.array((0.102, -0.005, 0.505))
 ANKLE_L = np.array((0.108, 0.0, 0.092))
 BALL_L = np.array((0.112, -0.135, 0.022))
+TOE_L = np.array((0.116, -0.205, 0.024))
+PONY_ROOT = np.array((0.0, 0.098, 1.725))
+CLAV_L = np.array((0.032, -0.012, 1.442))
 L_THIGH = float(np.linalg.norm(KNEE_L - HIPJ_L))
 L_SHIN = float(np.linalg.norm(ANKLE_L - KNEE_L))
 GRIP_PN, GRIP_Y = 0.030, 0.085      # Griffachse im Hand-Raum (Handflaeche, Laenge)
@@ -37,7 +41,9 @@ def mir(v):
 
 
 def bone_table(with_stick=True):
-    """name, parent, head, tail, z-hint"""
+    """name, parent, head, tail, z-hint.
+    Helfer: clav_ (Schulterguertel), forearm_tw_ (Unterarmdrehung), elbow_/knee_ (halber
+    Gelenkwinkel, halten das Volumen an der Beuge), toe_ (Abrollen ueber den Ballen)."""
     t = [
         ("root", None, (0, 0, 0), (0, 0, 0.12), FRONT),
         ("hips", "root", (0, 0, 0.96), (0, 0, 1.08), FRONT),
@@ -45,21 +51,29 @@ def bone_table(with_stick=True):
         ("chest", "spine", (0, 0, 1.22), (0, 0, 1.45), FRONT),
         ("neck", "chest", (0, 0.005, 1.455), (0, 0.0, 1.555), FRONT),
         ("head", "neck", (0, 0.0, 1.555), (0, 0, 1.78), FRONT),
+        ("pony_1", "head", tuple(PONY_ROOT), tuple(PONY_ROOT + (0, 0.022, -0.125)), BACK),
+        ("pony_2", "pony_1", tuple(PONY_ROOT + (0, 0.022, -0.125)), tuple(PONY_ROOT + (0, 0.026, -0.265)), BACK),
     ]
     for tag, s, sh, ad in (("L", 1, SHOULDER_L, ARM_DIR_L), ("R", -1, SHOULDER_R, ARM_DIR_R)):
+        cl = CLAV_L * (s, 1, 1)
         el = sh + ad * L_UP
         wr = el + ad * L_FORE
         tip = wr + ad * L_HAND
         t += [
-            ("upper_arm_" + tag, "chest", tuple(sh), tuple(el), FRONT),
+            ("clav_" + tag, "chest", tuple(cl), tuple(sh), FRONT),
+            ("upper_arm_" + tag, "clav_" + tag, tuple(sh), tuple(el), FRONT),
+            ("elbow_" + tag, "upper_arm_" + tag, tuple(el), tuple(el + ad * 0.05), FRONT),
             ("forearm_" + tag, "upper_arm_" + tag, tuple(el), tuple(wr), FRONT),
+            ("forearm_tw_" + tag, "forearm_" + tag, tuple(el + ad * L_FORE * 0.5), tuple(wr), FRONT),
             ("hand_" + tag, "forearm_" + tag, tuple(wr), tuple(tip), FRONT),
         ]
-        hp, kn, an, bl = [p * (s, 1, 1) for p in (HIPJ_L, KNEE_L, ANKLE_L, BALL_L)]
+        hp, kn, an, bl, tp = [p * (s, 1, 1) for p in (HIPJ_L, KNEE_L, ANKLE_L, BALL_L, TOE_L)]
         t += [
             ("thigh_" + tag, "hips", tuple(hp), tuple(kn), BACK),
+            ("knee_" + tag, "thigh_" + tag, tuple(kn), tuple(kn + (an - kn) * 0.12), BACK),
             ("shin_" + tag, "thigh_" + tag, tuple(kn), tuple(an), BACK),
             ("foot_" + tag, "shin_" + tag, tuple(an), tuple(bl), UP),
+            ("toe_" + tag, "foot_" + tag, tuple(bl), tuple(tp), UP),
         ]
     return t
 
@@ -178,6 +192,45 @@ def loft(secs, n=20, sub=3, cap0=True, cap1=True, fwd=(0, -1, 0), e=2.0):
     if cap1:
         Fc.append(tuple((m - 1) * n + j for j in range(n)))
     return V, Fc
+
+
+def uv_rect_loft(ob, n, m, rect, along_u=False, flip_ring=False):
+    """UV eines loft(): Ring n, Abschnitte m, auf rect=(u0,v0,u1,v1). Laenge nach Bogenmass."""
+    u0, v0, u1, v1 = rect
+    me = ob.data
+    uv = me.uv_layers.get("UVMap") or me.uv_layers.new(name="UVMap")
+    C = verts(ob)[:n * m].reshape(m, n, 3).mean(1)
+    S = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(C, axis=0), axis=1))])
+    S = S / (S[-1] + 1e-9)
+    def co(i, j):
+        a = j / n
+        if flip_ring:
+            a = 1 - a
+        b = float(S[i])
+        if along_u:
+            return (u0 + (u1 - u0) * b, v0 + (v1 - v0) * a)
+        return (u0 + (u1 - u0) * a, v0 + (v1 - v0) * b)
+    quads = (m - 1) * n
+    for k, poly in enumerate(me.polygons):
+        ls = list(poly.loop_indices)
+        if k < quads:
+            i, j = k // n, k % n
+            cs = [(i, j), (i, j + 1), (i + 1, j + 1), (i + 1, j)]
+            for li, c in zip(ls, cs):
+                uv.data[li].uv = co(*c)
+        else:
+            for li in ls:
+                uv.data[li].uv = ((u0 + u1) * 0.5, (v0 + v1) * 0.5)
+
+
+def loft_ob(name, secs, n=12, sub=2, mat="body", wmode=0, rect=None, along_u=False, flip_ring=False, ao=1.0, **kw):
+    """Loft als fertiges Teil mit Ring-Topologie und UV aus Ring und Laenge."""
+    V, F = loft(secs, n=n, sub=sub, **kw)
+    ob = new_obj(name, V, F)
+    if rect is not None:
+        uv_rect_loft(ob, n, len(V) // n, rect, along_u, flip_ring)
+    ob["ao"] = ao
+    return finish(ob, mat, wmode)
 
 
 def new_obj(name, V, F):
@@ -334,6 +387,8 @@ def finish(ob, mat, wmode):
     me.update()
     ob["mat"] = mat
     ob["wmode"] = wmode
+    if "ao" not in ob:
+        ob["ao"] = 1.0
     return ob
 
 
@@ -385,7 +440,7 @@ def hand_geo(sgn, rest, scale=1.0, n_f=6):
 # Skinning: eine einzige analytische Funktion fuer alle Lagen -> Kleidung und
 # Haut bewegen sich gleich und durchdringen sich nicht.
 # ---------------------------------------------------------------------------
-BODY, HEAD, HAND, FOOT, STICK = 0, 1, 2, 3, 4
+BODY, HEAD, HAND, FOOT, STICK, PONY = 0, 1, 2, 3, 4, 5
 
 
 def _sm(a, b, x):
@@ -410,37 +465,45 @@ def compute_weights(P, mode, names):
     limb_w = np.zeros(len(P))
     for tag, s in (("L", 1), ("R", -1)):
         side = _sm(-0.015, 0.015, x * s)
-        # Arm
+        # Arm: Oberarm, Ellbogen-Helfer, Unterarm, Drehteil, Hand
         Sh = SHOULDER_L * (s, 1, 1)
         ad = ARM_DIR_L * (s, 1, 1)
         v = P - Sh
         t = v @ ad
         rad = np.linalg.norm(v - np.outer(t, ad), axis=1)
         m = _sm(-0.045, 0.085, t) * (1 - _sm(0.095, 0.135, rad)) * (x * s > 0.05)
-        wrist_t = L_UP + L_FORE
-        wu = 1 - _sm(L_UP - 0.05, L_UP + 0.05, t)
-        wf = (1 - wu) * (1 - _sm(wrist_t - 0.035, wrist_t + 0.01, t))
-        wha = 1 - wu - wf
-        W[:, idx["upper_arm_" + tag]] += m * wu
-        W[:, idx["forearm_" + tag]] += m * wf
-        W[:, idx["hand_" + tag]] += m * wha
+        wt = L_UP + L_FORE
+        a1, a2 = _sm(L_UP - 0.058, L_UP - 0.006, t), _sm(L_UP + 0.006, L_UP + 0.058, t)
+        a3, a4 = _sm(L_UP + 0.07, L_UP + 0.21, t), _sm(wt - 0.035, wt + 0.01, t)
+        wu = 1 - a1
+        cl = 1 - _sm(-0.03, 0.075, t)
+        W[:, idx["upper_arm_" + tag]] += m * wu * (1 - cl)
+        W[:, idx["clav_" + tag]] += m * wu * cl
+        W[:, idx["elbow_" + tag]] += m * a1 * (1 - a2)
+        W[:, idx["forearm_" + tag]] += m * a2 * (1 - a3)
+        W[:, idx["forearm_tw_" + tag]] += m * a3 * (1 - a4)
+        W[:, idx["hand_" + tag]] += m * a4
         limb_w += m
+        # Trapez und Schulteransatz gehen mit dem Schluesselbein
+        tr = _sm(0.055, 0.155, x * s) * _sm(1.29, 1.40, z) * (1 - _sm(1.50, 1.54, z)) * (1 - m) * 0.85
+        W[:, idx["clav_" + tag]] += tr
+        limb_w += tr
         # Bein
         d = _sm(1.015, 0.875, z) * side
         back = _sm(0.03, 0.12, y)             # Gesaess bleibt laenger am Becken
         d = d * (1 - 0.35 * back * _sm(0.84, 0.95, z))
-        wth = _sm(0.455, 0.555, z)
-        wsh = (1 - wth) * _sm(0.065, 0.125, z)
-        wft = 1 - wth - wsh
-        W[:, idx["thigh_" + tag]] += d * wth
-        W[:, idx["shin_" + tag]] += d * wsh
-        W[:, idx["foot_" + tag]] += d * wft
+        tz = KNEE_L[2] - z
+        b1, b2, b3 = _sm(-0.078, -0.012, tz), _sm(0.012, 0.078, tz), _sm(0.38, 0.44, tz)
+        W[:, idx["thigh_" + tag]] += d * (1 - b1)
+        W[:, idx["knee_" + tag]] += d * b1 * (1 - b2)
+        W[:, idx["shin_" + tag]] += d * b2 * (1 - b3)
+        W[:, idx["foot_" + tag]] += d * b3
         limb_w += d
     rest = np.clip(1 - limb_w, 0, 1)
     for k, n in enumerate(chain):
         W[:, idx[n]] += rest * trunk[:, k]
     # Starre Bereiche
-    m = mode == HEAD
+    m = (mode == HEAD)
     W[m] = 0
     W[m, idx["head"]] = 1
     for tag, s in (("L", 1), ("R", -1)):
@@ -450,13 +513,23 @@ def compute_weights(P, mode, names):
         W[m, hb] = 1
         m = (mode == FOOT) & (x * s > 0)
         keep = _sm(0.115, 0.15, z[m])
+        toe = _sm(BALL_L[1] + 0.03, BALL_L[1] - 0.02, y[m]) * (1 - keep)
         W[m] = 0
-        W[m, idx["foot_" + tag]] = 1 - keep
+        W[m, idx["foot_" + tag]] = (1 - keep) * (1 - toe)
+        W[m, idx["toe_" + tag]] = toe
         W[m, idx["shin_" + tag]] = keep
     if "stick" in idx:
         m = mode == STICK
         W[m] = 0
         W[m, idx["stick"]] = 1
+    if "pony_1" in idx:
+        m = mode == PONY
+        t = np.clip((PONY_ROOT[2] - z[m]) / 0.30, 0, 1)
+        W[m] = 0
+        a, b = _sm(0.0, 0.34, t), _sm(0.40, 0.75, t)
+        W[m, idx["head"]] = 1 - a
+        W[m, idx["pony_1"]] = a * (1 - b)
+        W[m, idx["pony_2"]] = a * b
     # max. 4 Einfluesse
     order = np.argsort(-W, axis=1)
     for i in range(len(W)):
@@ -465,11 +538,10 @@ def compute_weights(P, mode, names):
     return W
 
 
-def assemble(name, parts, arm_ob, materials):
-    """Parts zu EINEM Mesh verbinden, Materialien/Slots und Gewichte setzen."""
-    names = [b.name for b in arm_ob.data.bones]
+def make_materials(table):
+    """table: name -> (rgb, roughness). Die Farben sind nur Platzhalter; Godot ersetzt sie."""
     mats = {}
-    for mn, (col, rough) in materials.items():
+    for mn, (col, rough) in table.items():
         m = bpy.data.materials.new(mn)
         m.use_nodes = True
         b = m.node_tree.nodes.get("Principled BSDF")
@@ -477,7 +549,13 @@ def assemble(name, parts, arm_ob, materials):
         b.inputs["Roughness"].default_value = rough
         m.diffuse_color = (*col, 1)
         mats[mn] = m
-    slot_names = list(materials.keys())
+    return mats
+
+
+def assemble(name, parts, arm_ob, mats, ao=True):
+    """Parts zu EINEM Mesh verbinden, Materialien, Gewichte und Verdeckung setzen."""
+    names = [b.name for b in arm_ob.data.bones]
+    slot_names = list(mats.keys())
     for p in parts:
         me = p.data
         if "UVMap" not in me.uv_layers:
@@ -490,12 +568,16 @@ def assemble(name, parts, arm_ob, materials):
         me.polygons.foreach_set("material_index", idx)
         at = me.attributes.new("wmode", "INT", "POINT")
         at.data.foreach_set("value", np.full(len(me.vertices), int(p["wmode"]), dtype=np.int32))
-        me.polygons.foreach_set("use_smooth", np.ones(len(me.polygons), dtype=bool))
+        at = me.attributes.new("seen", "FLOAT", "POINT")
+        at.data.foreach_set("value", np.full(len(me.vertices), float(p.get("ao", 1.0)), dtype=np.float32))
+        if not p.get("keep_normals"):
+            me.polygons.foreach_set("use_smooth", np.ones(len(me.polygons), dtype=bool))
     bpy.ops.object.select_all(action="DESELECT")
     for p in parts:
         p.select_set(True)
     bpy.context.view_layer.objects.active = parts[0]
-    bpy.ops.object.join()
+    if len(parts) > 1:
+        bpy.ops.object.join()
     ob = bpy.context.view_layer.objects.active
     ob.name = name
     ob.data.name = name
@@ -509,10 +591,95 @@ def assemble(name, parts, arm_ob, materials):
         nz = np.nonzero(W[:, bi] > 1e-4)[0]
         for vi in nz:
             g.add([int(vi)], float(W[vi, bi]), "REPLACE")
+    if ao:
+        bake_ao(ob)
+    ob.data.attributes.remove(ob.data.attributes["seen"])
     ob.parent = arm_ob
     m = ob.modifiers.new("Armature", "ARMATURE")
     m.object = arm_ob
     return ob
+
+
+_DIRS = None
+
+
+def bake_ao(ob, reach=0.22, extra=()):
+    """Verdeckung je Vertex in die Vertexfarbe (R). Stoff und Haut teilen sich so die Schatten."""
+    global _DIRS
+    if _DIRS is None:
+        g = np.pi * (3 - 5 ** 0.5)
+        k = np.arange(26)
+        zz = 1 - (k + 0.5) / 26
+        rr = np.sqrt(1 - zz * zz)
+        _DIRS = np.stack([np.cos(g * k) * rr, np.sin(g * k) * rr, zz], 1)
+    me = ob.data
+    dg = bpy.context.evaluated_depsgraph_get()
+    tree = BVHTree.FromObject(ob, dg)
+    trees = [tree] + [BVHTree.FromObject(o, dg) for o in extra]
+    P = verts(ob)
+    N = normals(ob)
+    seen = np.zeros(len(P), dtype=np.float32)
+    me.attributes["seen"].data.foreach_get("value", seen)
+    out = np.ones(len(P))
+    for i in range(len(P)):
+        if seen[i] <= 0.0:
+            out[i] = 0.0
+            continue
+        n = N[i]
+        t = np.array((1, 0, 0)) if abs(n[0]) < 0.8 else np.array((0, 1, 0))
+        u = np.cross(n, t); u /= np.linalg.norm(u) + 1e-9
+        w = np.cross(n, u)
+        D = np.outer(_DIRS[:, 0], u) + np.outer(_DIRS[:, 1], w) + np.outer(_DIRS[:, 2], n)
+        o = Vector(P[i] + n * 0.004)
+        hit = 0.0
+        for d, c in zip(D, _DIRS[:, 2]):
+            for tr in trees:
+                r = tr.ray_cast(o, Vector(d), reach)
+                if r[0] is not None:
+                    hit += c * (1 - r[3] / reach * 0.6)
+                    break
+        out[i] = 1 - hit / _DIRS[:, 2].sum()
+    # Einmal entlang der Kanten glaetten
+    bm = bmesh.new(); bm.from_mesh(me); bm.verts.ensure_lookup_table()
+    sm = out.copy()
+    for v in bm.verts:
+        ne = [e.other_vert(v).index for e in v.link_edges]
+        if ne:
+            sm[v.index] = 0.5 * out[v.index] + 0.5 * out[ne].mean()
+    bm.free()
+    col = np.ones((len(P), 4), dtype=np.float32)
+    col[:, 0] = np.clip(sm, 0, 1) ** 1.2 * 0.92 + 0.08
+    ca = me.color_attributes.new("Col", "BYTE_COLOR", "POINT")
+    ca.data.foreach_set("color", col.reshape(-1))
+    me.color_attributes.active_color = ca
+    return ca
+
+
+def transfer_normals(ob, hi):
+    """Glatte Normalen des dichten Modells auf das reduzierte uebertragen: Falten bleiben
+    sichtbar, die Dreiecksstruktur der Reduktion verschwindet aus der Schattierung."""
+    hi.data.calc_loop_triangles()
+    bvh = BVHTree.FromObject(hi, bpy.context.evaluated_depsgraph_get())
+    Nh = normals(hi)
+    ids = np.empty(len(hi.data.polygons) * 3, dtype=np.int32) if False else None
+    polys = hi.data.polygons
+    co_h = verts(hi)
+    P = verts(ob)
+    out = []
+    for p in P:
+        loc, nor, idx, dist = bvh.find_nearest(Vector(p))
+        if idx is None:
+            out.append((0, 0, 1))
+            continue
+        vs = list(polys[idx].vertices)
+        d = np.linalg.norm(co_h[vs] - np.array(loc), axis=1) + 1e-5
+        w = 1 / d
+        n = (Nh[vs] * w[:, None]).sum(0)
+        n /= np.linalg.norm(n) + 1e-9
+        out.append(tuple(float(c) for c in n))
+    ob.data.polygons.foreach_set("use_smooth", np.ones(len(ob.data.polygons), dtype=bool))
+    ob.data.normals_split_custom_set_from_vertices(out)
+    ob["keep_normals"] = 1
 
 
 # ---------------------------------------------------------------------------
@@ -566,6 +733,22 @@ def limb(a, c, pole, l1, l2):
     return b, c2, n, (b - a).normalized(), (c2 - b).normalized(), over
 
 
+def hinge(n, y1, y2, b, r):
+    """Helfer-Matrix am Gelenk: halber Winkel, an der Aussenseite um den Gehrungsbetrag geschoben."""
+    ym = (y1 + y2).normalized()
+    M = frame(n, ym, b)
+    c = max(ym.dot(y1), 0.35)
+    out = y1 - y2
+    if out.length > 1e-4:
+        M.translation = b + out.normalized() * r * (1 / c - 1) * 0.6
+    return M
+
+
+def _sc(a, b, x):
+    t = min(max((x - a) / (b - a), 0.0), 1.0)
+    return t * t * (3 - 2 * t)
+
+
 def _twist_y(q):
     return 2 * math.atan2(q.y, q.w)
 
@@ -581,11 +764,15 @@ DEFAULT = {
     "sA": 1.0,     # 1 = Schaufelebene senkrecht auf den Boden ausrichten
     "sG": 1.0,     # 1 = Unterkante der Schaufel exakt auf Bodenniveau ziehen
     "sF": 0.0,     # 1 = Schlaeger im Brustraum, 0 = Weltraum (Armature)
-    "fkR": 0.0,    # 1 = rechte Hand frei wie linke (Torwart)
+    "sW": 0.0,     # Drehung des Schlaegers um den Schaft (Grad, + oeffnet die Vorhand nach oben)
+    "cL": (0, 0), "cR": (0, 0),   # Schulterguertel: Zusatz Hub, Vorschub (Grad)
     # freie linke/rechte Hand: Gewicht, Handgelenkziel, Handdrehung gegen Unterarm
     "hfL": 0.0, "wL": (0.3, -0.2, 0.9), "hrL": (0, 0, 0),
     "hfR": 0.0, "wR": (-0.3, -0.2, 0.9), "hrR": (0, 0, 0),
 }
+
+
+POS_BONES = ("hips", "stick", "knee_L", "knee_R", "elbow_L", "elbow_R")
 
 
 class Rig:
@@ -620,10 +807,12 @@ class Rig:
         for n, par in (("spine", "hips"), ("chest", "spine"), ("neck", "chest"), ("head", "neck")):
             Tb[n] = Tb[par] @ _pivot(self.head(n), eul(q[n]))
             M[n] = Tb[n] @ R[n]
+        M["pony_1"] = Tb["head"] @ R["pony_1"]
+        M["pony_2"] = Tb["head"] @ R["pony_2"]
         # Beine
         for tag in "LR":
             f = q["f" + tag]
-            ball0 = R["foot_" + tag].to_translation() + R["foot_" + tag].to_3x3().col[1] * self._len("foot_" + tag)
+            ball0 = self.head("toe_" + tag)
             D = eul((f[3], f[4], f[5]))
             Tf = _T(f[:3]) @ D.to_4x4() @ _T(-ball0)
             ankle = Tf @ self.head("foot_" + tag)
@@ -631,9 +820,15 @@ class Rig:
             b, c, n, y1, y2, over = limb(a, ankle, Vector(q["k" + tag]), self._len("thigh_" + tag), self._len("shin_" + tag))
             M["thigh_" + tag] = frame(n, y1, a)
             M["shin_" + tag] = frame(n, y2, b)
+            M["knee_" + tag] = hinge(n, y1, y2, b, 0.052)
             Mf = Tf @ R["foot_" + tag]
             Mf.translation = c
             M["foot_" + tag] = Mf
+            # Zehen bleiben am Boden, solange der Ballen dort steht, und heben sich mit dem Fuss ab
+            flat = 1 - _sc(0.012, 0.075, f[2] - 0.022)
+            pz = min(max(f[3], -10), 62) * flat
+            Dt = eul((f[3] - pz, f[4], f[5]))
+            M["toe_" + tag] = _T(Mf @ Vector((0, self._len("foot_" + tag), 0))) @ Dt.to_4x4() @ _T(-ball0) @ R["toe_" + tag]
             E["leg"] = max(E["leg"], over)
         # Schlaeger
         M_stick = None
@@ -655,6 +850,10 @@ class Rig:
                 sT = (sT.normalized() * (1 - a) + hz * a)
             t = sT - d * sT.dot(d)
             M_stick = frame(d.cross(t.normalized()), d, Gr)  # X = Y x Z
+            if q["sW"]:
+                tt = M_stick.translation.copy()
+                M_stick = M_stick @ Matrix.Rotation(math.radians(q["sW"]), 4, "Y")
+                M_stick.translation = tt
             if q["sG"] > 0:
                 la = math.radians(LIE_DEG)
                 Y_, Z_ = Vector((0, 1, 0)), Vector((0, 0, 1))
@@ -664,6 +863,21 @@ class Rig:
                 Gr = Gr + Vector((0, 0, (0.004 - low) * q["sG"]))
                 M_stick.translation = Gr
             Gl = Gr + d * q["gL"]
+        # Schulterguertel folgt dem Handziel: heben, vorschieben, ueber die Brust greifen
+        Tcl = {}
+        for tag, sg in (("L", 1.0), ("R", -1.0)):
+            if self.has_stick and q["hf" + tag] <= 0.5:
+                tgt = Gr if tag == "R" else Gl
+            else:
+                tgt = Vector(q["w" + tag])
+            sh0 = self.head("upper_arm_" + tag)
+            dd = (Tb["chest"].inverted() @ tgt) - sh0
+            dd.normalize()
+            up, fw, ou = dd.z, -dd.y, dd.x * sg
+            el = 21 * _sc(0.15, 0.95, up) - 5 * _sc(0.2, 0.9, -up) + q["c" + tag][0]
+            pr = 12 * _sc(0.1, 0.9, fw) + 10 * _sc(0.0, 0.8, -ou) - 9 * _sc(0.2, 0.9, -fw) + q["c" + tag][1]
+            Tcl[tag] = Tb["chest"] @ _pivot(self.head("clav_" + tag), Rz(-sg * pr) @ Ry(-sg * el))
+            M["clav_" + tag] = Tcl[tag] @ R["clav_" + tag]
         # Schlaeger-Griff: Haende bleiben IMMER am Schaft. Rechts: Schlaeger gibt nach,
         # links: Griff rutscht am Schaft. Beides stetig, damit nichts springt.
         def grip_solve(tag, sg, G, sh, l1, l2, pole):
@@ -685,7 +899,7 @@ class Rig:
         REACH = 0.975
         if self.has_stick:
             for tag, sg, pole_key in (("R", -1.0, "eR"),):
-                sh = Tb["chest"] @ self.head("upper_arm_R")
+                sh = Tcl["R"] @ self.head("upper_arm_R")
                 l1, l2 = self._len("upper_arm_R"), self._len("forearm_R")
                 Y, X, wrist = grip_solve("R", -1.0, Gr, sh, l1, l2, Vector(q["eR"]))
                 dist = (wrist - sh).length
@@ -694,7 +908,7 @@ class Rig:
                     Gr = Gr + (sh - wrist).normalized() * (dist - lim)
                     M_stick.translation = Gr
                     E["slip"] = max(E.get("slip", 0.0), dist - lim)
-            shL = Tb["chest"] @ self.head("upper_arm_L")
+            shL = Tcl["L"] @ self.head("upper_arm_L")
             l1, l2 = self._len("upper_arm_L"), self._len("forearm_L")
             if q["hfL"] <= 0.5:
                 lo, hi = 0.17, float(q["gL"])
@@ -719,7 +933,7 @@ class Rig:
                         E["slip"] = max(E.get("slip", 0.0), ex)
         # Arme
         for tag, sg in (("L", 1.0), ("R", -1.0)):
-            sh = Tb["chest"] @ self.head("upper_arm_" + tag)
+            sh = Tcl[tag] @ self.head("upper_arm_" + tag)
             l1, l2 = self._len("upper_arm_" + tag), self._len("forearm_" + tag)
             free = q["hf" + tag] > 0.5 or not self.has_stick
             pole = Vector(q["e" + tag])
@@ -738,15 +952,19 @@ class Rig:
             if Mh_rot is None:
                 Mh_rot = Mfo @ eul(q["hr" + tag]).to_4x4()
                 Mh_rot.translation = c
-            else:
-                rel = (Mfo.to_3x3().inverted() @ Mh_rot.to_3x3()).to_quaternion()
-                tw = _twist_y(rel)
-                tw = (tw + math.pi) % (2 * math.pi) - math.pi
-                Mfo = Mfo @ Matrix.Rotation(tw * 0.65, 4, "Y")
-                Mfo.translation = b
+            rel = (Mfo.to_3x3().inverted() @ Mh_rot.to_3x3()).to_quaternion()
+            tw = (_twist_y(rel) + math.pi) % (2 * math.pi) - math.pi
+            lo = l2 * 0.5
+            Mtw = Mfo @ Matrix.Rotation(tw * 0.8, 4, "Y")
+            Mtw.translation = b + y2 * lo
+            Mfo = Mfo @ Matrix.Rotation(tw * 0.25, 4, "Y")
+            Mfo.translation = b
+            if not free:
                 ang = math.degrees(Vector(Mh_rot.col[1][:3]).angle(Vector(Mfo.col[1][:3])))
                 E["wrist"] = max(E["wrist"], ang)
             M["upper_arm_" + tag], M["forearm_" + tag], M["hand_" + tag] = Mu, Mfo, Mh_rot
+            M["forearm_tw_" + tag] = Mtw
+            M["elbow_" + tag] = hinge(n, y1, y2, b, 0.036)
         if self.has_stick:
             # Griffkorrektur: Schlaeger haengt an hand_R (M_stick exakt, wenn erreichbar)
             M["stick"] = M_stick
@@ -807,7 +1025,7 @@ class Rig:
                 fc.update()
             for c in range(4):
                 put("rotation_quaternion", quats[:, c], c)
-            if n in ("hips", "stick"):
+            if n in POS_BONES:
                 for c in range(3):
                     put("location", locs[:, c], c)
         self.ob.animation_data_create()
@@ -890,7 +1108,8 @@ def export_glb(path, objs):
         export_materials="EXPORT", export_skins=True, export_animations=True,
         export_animation_mode="ACTIONS", export_force_sampling=True, export_frame_step=1,
         export_optimize_animation_size=False, export_anim_slide_to_zero=True,
-        export_morph=False, export_def_bones=False, export_rest_position_armature=True,
-        export_extras=False, export_tangents=False,
+        export_morph=True, export_morph_normal=True, export_morph_tangent=False,
+        export_def_bones=False, export_rest_position_armature=True,
+        export_extras=False, export_tangents=False, export_vertex_color="ACTIVE",
     )
     print("EXPORT", path, os.path.getsize(path) // 1024, "KB")

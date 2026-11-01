@@ -10,9 +10,6 @@ var anim: AnimationPlayer
 var cur_anim := ""
 var model: Node3D
 
-const SKINS := ["#f2c9a8", "#e8b48c", "#c98f62", "#8d5a3a", "#f6d6bd", "#5e3a26"]
-const HAIRS := ["#2a1c12", "#6e4a24", "#c9a55c", "#141210", "#8a3c1e"]
-
 static func _scene(keeper: bool) -> PackedScene:
 	var path := "res://assets/models/goalie.glb" if keeper else "res://assets/models/player.glb"
 	if not ResourceLoader.exists(path):
@@ -27,12 +24,7 @@ static func _scene(keeper: bool) -> PackedScene:
 
 func setup(p: SimPlayer, team: Dictionary, kit_alt: bool) -> void:
 	sim_player = p
-	var c1 := Color(team.c1)
-	var c2 := Color(team.c2)
-	if kit_alt:
-		var t := c1
-		c1 = c2
-		c2 = t
+	var woman := int(team.get("league", 0)) == 2448
 	var ps := _scene(p.is_keeper())
 	if ps == null:
 		var mi := MeshInstance3D.new()
@@ -42,59 +34,62 @@ func setup(p: SimPlayer, team: Dictionary, kit_alt: bool) -> void:
 		mi.mesh = cap
 		mi.position.y = 0.9
 		var m := StandardMaterial3D.new()
-		m.albedo_color = c1
+		m.albedo_color = Color(team.c1)
 		mi.material_override = m
 		add_child(mi)
 		return
 	model = ps.instantiate()
 	add_child(model)
-	var seed_ := hash(p.name_)
-	var colors := {
-		"jersey": c1, "shorts": c2.darkened(0.05) if not p.is_keeper() else c1, "socks": c1, "skin": Color(SKINS[seed_ % SKINS.size()]),
-		"hair": Color(HAIRS[(seed_ >> 4) % HAIRS.size()]), "shoes": Color("#e9e9ee") if seed_ & 1 else Color("#1b1b20"),
-		"stick_shaft": Color("#181a20"), "stick_blade": c2.lerp(Color.WHITE, 0.1), "pants": Color("#1b1d24"),
-		"pads": c2.darkened(0.15), "mask": Color("#dcdfe4"), "gloves": c2,
+	var look := PlayerKit.look_of(p.name_, woman, p.is_keeper())
+	var last := _last_name(p, team)
+	var mats := {
+		"kit": PlayerKit.kit_material(team, kit_alt, p.is_keeper(), p.number, last),
+		"body": PlayerKit.body_material(look, team, kit_alt),
+		"head": PlayerKit.head_material(look),
 	}
-	_apply_materials(model, colors)
+	_dress(model, mats, look, woman)
 	anim = _find_anim(model)
-	var skel := _find_skeleton(model)
-	if skel != null:
-		var at := BoneAttachment3D.new()
-		at.bone_name = "chest"
-		skel.add_child(at)
-		var back := _number_label(str(p.number), c2 if c1.get_luminance() < 0.75 else Color("#16181d"))
-		at.add_child(back)
 	if anim != null:
 		anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 
-func _number_label(txt: String, col: Color) -> Label3D:
-	var l := Label3D.new()
-	l.text = txt
-	l.font_size = 96
-	l.pixel_size = 0.0028
-	l.modulate = col
-	l.outline_size = 0
-	l.billboard = BaseMaterial3D.BILLBOARD_DISABLED
-	l.double_sided = false
-	l.position = Vector3(0, 0.02, -0.15)
-	l.rotation.y = PI
-	l.shaded = true
-	return l
+func _last_name(p: SimPlayer, team: Dictionary) -> String:
+	for key in ["players", "bench", "spare_keepers"]:
+		for q in team.get(key, []):
+			if q is Dictionary and q.get("name", "") == p.name_:
+				return q.get("last", "")
+	return p.name_.get_slice(" ", p.name_.get_slice_count(" ") - 1)
 
-func _apply_materials(n: Node, colors: Dictionary) -> void:
-	if n is MeshInstance3D:
-		var mi: MeshInstance3D = n
+## Nur die passenden Teile behalten: Körper, Kopf, eine Frisur.
+func _dress(root: Node, mats: Dictionary, look: Dictionary, woman: bool) -> void:
+	var want_body := "body_f" if woman else "body_m"
+	var want_hair: String = "hair_" + look.style
+	var meshes: Array[MeshInstance3D] = []
+	_collect_meshes(root, meshes)
+	for mi in meshes:
+		var n := String(mi.name)
+		var keep := n == want_body or n == "head" or n == want_hair
+		if not keep:
+			mi.get_parent().remove_child(mi)
+			mi.free()
+			continue
 		for i in mi.mesh.get_surface_count():
 			var src := mi.mesh.surface_get_material(i)
 			if src == null:
 				continue
 			var key := src.resource_name.to_lower().get_slice(".", 0)
-			if colors.has(key):
-				var m: BaseMaterial3D = src.duplicate()
-				m.albedo_color = colors[key]
-				mi.set_surface_override_material(i, m)
+			if mats.has(key):
+				mi.set_surface_override_material(i, mats[key])
+		if n == "head":
+			for k: String in look.morph:
+				var bi := mi.find_blend_shape_by_name(k)
+				if bi >= 0:
+					mi.set_blend_shape_value(bi, look.morph[k])
+
+func _collect_meshes(n: Node, out: Array[MeshInstance3D]) -> void:
+	if n is MeshInstance3D:
+		out.append(n)
 	for c in n.get_children():
-		_apply_materials(c, colors)
+		_collect_meshes(c, out)
 
 func _find_anim(n: Node) -> AnimationPlayer:
 	if n is AnimationPlayer:
@@ -171,3 +166,15 @@ func pose_at(pos: Vector2, facing: float) -> void:
 	position = Vector3(pos.x, 0, pos.y)
 	var d := Vector2.from_angle(facing)
 	rotation.y = atan2(d.x, d.y)
+
+## Nur für tools/blender_chars/viewer.gd: feste Pose eines Clips.
+func viewer_pose(clip: String, t: float) -> void:
+	if clip == "REST":
+		anim.stop()
+		_find_skeleton(model).reset_bone_poses()
+		return
+	if anim == null or not anim.has_animation(clip):
+		print("Clip fehlt: ", clip)
+		return
+	anim.play(clip, 0.0)
+	anim.seek(t, true)

@@ -76,7 +76,7 @@ def gait(v, T_frames, duty, lift, hip_z, bob, lean, yaw, roll, foot_x, yc, stick
     return sample
 
 
-def add_clips(rig):
+def add_clips(rig, quick=False):
     # --- idle: leichtes Atmen und Gewichtsverlagern, Schlaeger am Boden --------------
     def idle(i, t):
         a, b = math.sin(2 * math.pi * t), math.sin(4 * math.pi * t)
