@@ -103,14 +103,13 @@ def dehne(x, k):
     return np.interp(i, np.arange(x.size), x)
 
 
-def schuss_handgelenk(s):
-    # Zug-Schuss nach Aufnahme 418535: Der Ball liegt an, kein harter Anfangsklick. Schaufel und Ball
-    # wischen über den Boden, das Rauschen wächst um 3 bis 5 kHz bis zum Lösen des Balls.
+def zug_kern(s):
+    """Zug-Schuss nach Aufnahme 418535: kein harter Anfangsklick, das Wischen wächst bis zum Lösen des Balls."""
     r = rnd(s)
     n = secs(.42)
     t = tv(n)
     z = dehne(lies("zug.wav"), r.uniform(.9, 1.14))
-    p0 = int(np.argmax(np.abs(np.convolve(z ** 2, np.ones(400) / 400, "same"))))
+    p0 = int(np.argmax(np.convolve(z ** 2, np.ones(400) / 400, "same")))
     t0 = .2
     y = np.zeros(n)
     i0 = secs(t0) - p0
@@ -121,28 +120,108 @@ def schuss_handgelenk(s):
         k = min(z.size + i0, n)
         y[:k] += z[-i0:-i0 + k]
     y = y / np.abs(y).max()
-    wisch = spec(noise(n, r=r), band(r.uniform(3200, 4800), .8)) * np.clip((t - t0 + .09) / .09, 0, 1) ** 2 * (t < t0 + .012)
-    y += wisch / np.abs(wisch).max() * .3
-    h = stockschlag(r.uniform(12.0, 18.0), s, mix=.5, k_serie=9e4, breite=1.5, tilt=r.normal(-.6, .7), dauer=.2)
-    h = h / (pegel(h)) * .085
+    wisch_ = spec(noise(n, r=r), band(r.uniform(3200, 4800), .8)) * np.clip((t - t0 + .09) / .09, 0, 1) ** 2 * (t < t0 + .012)
+    return y + wisch_ / np.abs(wisch_).max() * .3, t0, r
+
+
+def schuss_handgelenk(s, tilt=-.6):
+    # Beginnt 12 ms vor dem Lösen: Das Spiel startet den Klang beim Abschuss, das Wischen läuft schon.
+    y, t0, r = zug_kern(s)
+    h = stockschlag(r.uniform(12.0, 18.0), s, mix=.5, k_serie=9e4, breite=1.5, tilt=r.normal(tilt, .7), dauer=.2)
+    h = h / pegel(h) * .085
     setze(y, h, t0 + .012)
-    return fade(y, .002, .06)
+    return fade(y[secs(t0 - .012):], .004, .06)
+
+
+def schuss_rueckhand(s):
+    return schuss_handgelenk(s, -2.0)
+
+
+def wisch(s, lang=.115):
+    """Anlauf des Handgelenkschusses bis zum Lösen, läuft in den Schuss hinein."""
+    y, t0, _ = zug_kern(s)
+    return fade(y[secs(t0 - lang):secs(t0 + .03)], .004, .03)
+
+
+def wisch_lang(s):
+    return wisch(s, .19)
 
 
 def schuss_schlag(s):
-    # Golf-Schlag nach Aufnahme 418536: Schaufel trifft fast zugleich Boden und Ball. Tiefer Stoß
-    # bei 60 bis 300 Hz, sehr trockener Klick mit viel Energie über 8 kHz, Ausholen kaum hörbar.
+    # Zuerst die Schaufel auf den Hallenboden, direkt danach der Ball. Tiefer Stoß und trockener Klick
+    # wie in Aufnahme 418536, nur mit hörbarem Abstand von 14 bis 24 ms: So gibt es die Referenz vor.
     r = rnd(s)
-    n = secs(.4)
-    t0 = r.uniform(.1, .13)
-    dv = r.uniform(.002, .008)
-    schwung = luftzug(n, r, t0 - .03, .04, 300, 2600)
+    n = secs(.3)
+    dv = r.uniform(.014, .024)
     h = stockschlag(r.uniform(27.0, 35.0), s, mix=.6, tilt=r.normal(1.0, .7), dauer=.26)
     pg = pegel(h)
-    y = schwung / np.abs(schwung).max() * .05 * pg
-    y = setze(y, stock_boden_kern(r, .7) * 2.4 * pg, t0)
-    y = setze(y, h, t0 + dv)
-    return fade(y, .002, .06)
+    y = np.zeros(n)
+    y = setze(y, stock_boden_kern(r, 1.0) * 3.0 * pg, .001)
+    y = setze(y, h, .001 + dv)
+    return fade(y, .0003, .06)
+
+
+def direktschuss(s):
+    # Ball kommt an, kein Anlauf: reiner harter Klack, leichter Bodenkontakt
+    r = rnd(s)
+    h = stockschlag(r.uniform(20.0, 28.0), s, mix=.65, tilt=r.normal(.6, .6), dauer=.24)
+    y = setze(np.zeros(h.size), stock_boden_kern(r, .8) * .9 * pegel(h), .001)
+    return fade(y + h, .0003, .06)
+
+
+def ausholen(s):
+    r = rnd(s)
+    n = secs(.3)
+    y = luftzug(n, r, .24, .05, 300, 2600)
+    return fade(y / np.abs(y).max(), .004, .03)
+
+
+# ------------------------------------------------- Moves
+def zorro_heben(s):
+    # Schaufel fährt unter den Ball: kurzes Schaben am Boden, Ball kippt, rastet mit zwei Klacks ein
+    r = rnd(s)
+    n = secs(.26)
+    t = tv(n)
+    sch = spec(noise(n, r=r), bandpass(900, 6000, 1)) * np.exp(-((t - .05) / .03) ** 2)
+    y = sch / np.abs(sch).max() * .25
+    for z, g in ((.085, 1.0), (.13 + r.uniform(0, .03), .6)):
+        k = schlag(r.uniform(1.5, 2.6), s + int(z * 1000), .1, schaufel=1.4, kugel=.8, spaet=.3)
+        y = setze(y, k / pegel(k) * .16 * g, z)
+    return fade(y, .003, .04)
+
+
+def zorro_klack(s):
+    # Ball im Haken der Schaufel: wackelt beim Tragen, klappert fein gegen den Kunststoff
+    r = rnd(s)
+    x = schlag(r.uniform(.8, 1.8), s, .08, schaufel=1.5, kugel=.7, spaet=.25, tilt=r.uniform(-.5, .8), tief=620.0)
+    return fade(x, .0002, .025)
+
+
+def zorro_schuss(s):
+    # Abschluss aus der Hand: Peitschen durch die Luft, Ball löst sich mit leichtem Klack, kein Boden
+    r = rnd(s)
+    n = secs(.3)
+    y = luftzug(n, r, .03, .03, 500, 3800)
+    y = y / np.abs(y).max() * .3
+    h = schlag(r.uniform(7.0, 11.0), s, .2, schaufel=1.2, kugel=.9, spaet=.4)
+    return fade(setze(y, h / pegel(h) * .12, .05), .002, .05)
+
+
+def finte(s):
+    # Schussfinte: Schaufel setzt auf und bricht ab
+    r = rnd(s)
+    x = stock_boden_kern(r, .6)[:secs(.12)]
+    return fade(x * .6, .0002, .04)
+
+
+def schritt(s):
+    # Hallenschuh: weicher Gummiauftritt, fast nur Tiefton
+    r = rnd(s)
+    n = secs(.11)
+    k = r.uniform(.85, 1.15)
+    x = modal_ir(n, [(92 * k, 1.0, .016), (165 * k, .7, .011), (310 * k, .35, .006)], r, .08, .2)
+    x = x + spec(noise(n, r=r) * np.exp(-tv(n) / .006), bandpass(500, 3000)) * .12
+    return fade(x, .001, .03)
 
 
 def stock_boden_kern(r, st):
@@ -375,6 +454,16 @@ KLAENGE = [
     ("dribbel", 12, dribbel, -21.0),
     ("schuss_handgelenk", 8, schuss_handgelenk, -5.0),
     ("schuss_schlag", 8, schuss_schlag, -2.5),
+    ("schuss_rueckhand", 6, schuss_rueckhand, -7.0),
+    ("direktschuss", 8, direktschuss, -3.5),
+    ("wisch", 6, wisch, -16.0),
+    ("wisch_lang", 4, wisch_lang, -16.0),
+    ("ausholen", 4, ausholen, -26.0),
+    ("zorro_heben", 6, zorro_heben, -16.0),
+    ("zorro_klack", 10, zorro_klack, -20.0),
+    ("zorro_schuss", 6, zorro_schuss, -9.0),
+    ("finte", 4, finte, -15.0),
+    ("schritt", 8, schritt, -18.0),
     ("stock_boden", 8, stock_boden, -12.0),
     ("stock_stock", 10, stock_stock, -11.0),
     ("boden", 12, boden, -12.0),
