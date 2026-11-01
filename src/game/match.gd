@@ -20,6 +20,7 @@ var director: MatchDirector
 var replay: MatchReplay
 var ball: BallVisual
 var shadows: ContactShadows
+var refs: MatchRefs
 var visuals: Array[PlayerVisual] = []
 var marker: Array[MeshInstance3D] = []
 var meter: Array[Label3D] = []
@@ -50,6 +51,9 @@ func _ready() -> void:
 	shadows = ContactShadows.new()
 	add_child(shadows)
 	shadows.setup(visuals.size())
+	refs = MatchRefs.new()
+	add_child(refs)
+	refs.setup(sim)
 	cam = MatchCamera.new(sim)
 	add_child(cam)
 	ball = BallVisual.new()
@@ -174,6 +178,9 @@ func _process(dt: float) -> void:
 		ball.show_at(_ball_anchor(dt), dt, cam)
 	director.update(dt)
 	shadows.update(visuals)
+	refs.visible = not replay.running
+	if director.sim_running():
+		refs.update(dt)
 	_flow(dt)
 	audio.update(dt)
 	_show_board()

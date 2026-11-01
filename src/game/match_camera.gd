@@ -4,10 +4,11 @@ extends Camera3D
 ## kritisch gedämpfte Federn, darum gibt es weder Sprünge noch Ruckeln. Die Regie setzt eigene
 ## Einstellungen mit aim() und holt die Spielkamera mit snap() ohne Fahrt zurück.
 
-const TV_FOV := 26.5
-const TV_Y := 11.2
-const TV_Z := 26.2
-const TV_NEAR := 13.0     ## Blendet die Ränge unter der TV-Kamera aus.
+# Sendekamera wie im Stream: fest auf der Galerie an der Mittellinie, hinter den Bänken. Sie schwenkt nur.
+const TV_FOV := 42.0
+const TV_Y := 5.5
+const TV_Z := 13.42
+const TV_NEAR := 0.3
 const SAFE_X := 0.84      ## Sicherer Bildbereich für den Ball, Anteil der halben Bildbreite.
 const SAFE_Y := 0.80
 
@@ -158,20 +159,20 @@ func _chance() -> float:
 
 func _rig_tv(f: Vector3) -> void:
 	var c := chance_s.x.x
-	want_eye = Vector3(clampf(f.x * 0.62, -12.5, 12.5), TV_Y - c * 0.6, TV_Z - c * 1.2)
-	want_look = Vector3(clampf(f.x * 0.96, -16.8, 16.8), 0.25, f.z * 0.5 - 0.7)
-	want_fov = lerpf(TV_FOV, TV_FOV * 0.82, c)
+	want_eye = Vector3(0, TV_Y, TV_Z)
+	want_look = Vector3(clampf(f.x * 0.92, -15.5, 15.5), 0.2, f.z * 0.42 - 1.0)
+	want_fov = lerpf(TV_FOV, TV_FOV * 0.8, c)
 	want_near = TV_NEAR
 	tau_eye = 0.75
 	tau_look = 0.42
 
-## Nah und tiefer: Kamera über der ersten Reihe, läuft mit dem Spiel an der Bande entlang.
+## Nah und tiefer: Kamera über den Bänken, läuft mit dem Spiel an der Bande entlang.
 func _rig_low(f: Vector3) -> void:
 	var c := chance_s.x.x
-	want_eye = Vector3(clampf(f.x * 0.85, -15.5, 15.5), 4.5, 14.2 + f.z * 0.2)
+	want_eye = Vector3(clampf(f.x * 0.85, -15.5, 15.5), 3.5, 12.9 + minf(f.z, 0.0) * 0.1)
 	want_look = Vector3(clampf(f.x, -18.0, 18.0), 0.45, f.z * 0.78 - 0.3)
-	want_fov = lerpf(40.0, 34.0, c)
-	want_near = 1.5
+	want_fov = lerpf(52.0, 44.0, c)
+	want_near = 0.3
 	tau_eye = 0.6
 	tau_look = 0.34
 

@@ -125,7 +125,7 @@ func _camera(view: String, dt: float, zoom: float) -> void:
 	match view:
 		"bande":
 			# Tief an der Bande auf Kameraseite, mit langem Brennweitenzoom zum Tor hin.
-			eye = Vector3(side * (Rink.GOAL_X - 6.5), 1.25, 10.7)
+			eye = Vector3(side * (Rink.GOAL_X - 6.5), 1.25, -10.7)
 			look = b.lerp(goal_mid, 0.18)
 			look.y = maxf(look.y, 0.45)
 			var d := eye.distance_to(b)
@@ -146,11 +146,11 @@ func _camera(view: String, dt: float, zoom: float) -> void:
 			look.y = maxf(look.y, 0.5)
 			fov = 44.0
 		"hoch":
-			eye = Vector3(side * (Rink.GOAL_X - 4.5), 7.2, -13.0)
+			eye = Vector3(side * (Rink.GOAL_X - 8.0), 6.1, 13.4)
 			look = b.lerp(goal_mid, 0.35)
 			fov = 26.0
 		_:
-			eye = Vector3(0, 11, 26)
+			eye = Vector3(0, MatchCamera.TV_Y, MatchCamera.TV_Z)
 			fov = 28.0
 	if fresh:
 		fresh = false

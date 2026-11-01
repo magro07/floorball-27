@@ -1,19 +1,19 @@
 class_name ArenaStage
 extends Node3D
-## Halle: Geometrie, Materialien, Flutlicht, Tore, Publikum, Videowürfel und Qualitätsstufen.
+## Schulsporthalle nach docs/REFERENZ.md: Geometrie, Hallenlicht, Tore, Bänke, Galerie, Anzeigetafel, Qualitätsstufen.
 ## Ohne Heimteam (Menü-Hintergrund) bleibt sie neutral.
 
-const LAMP_HALF := 64.0
-const LAMP_Y := 14.0
+const LAMP_HALF := 30.0
+const LAMP_Y := 9.5
 
 ## Stufe 0 läuft auf der Intel-Grafik, Stufe 2 hält Full HD auf der RTX 4050.
 const QUALITY := [
-	{"ssr": false, "ssao": false, "ssil": false, "glow": false, "shadow": 2048, "soft": RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW,
-		"floods": 0, "shadow_floods": 0, "crowd": 0.42, "msaa": Viewport.MSAA_DISABLED, "fxaa": true, "height": 720, "probe": false, "lamp_steps": 1, "dof": false},
+	{"ssr": false, "ssao": false, "ssil": false, "glow": false, "shadow": 1024, "soft": RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW,
+		"crowd": 0.6, "msaa": Viewport.MSAA_DISABLED, "fxaa": true, "height": 720, "probe": false, "lamp_steps": 1, "dof": false},
 	{"ssr": false, "ssao": true, "ssil": false, "glow": true, "shadow": 2048, "soft": RenderingServer.SHADOW_QUALITY_SOFT_LOW,
-		"floods": 4, "shadow_floods": 0, "crowd": 0.75, "msaa": Viewport.MSAA_2X, "fxaa": true, "height": 1080, "probe": true, "lamp_steps": 3, "dof": true},
+		"crowd": 0.85, "msaa": Viewport.MSAA_2X, "fxaa": true, "height": 1080, "probe": true, "lamp_steps": 3, "dof": true},
 	{"ssr": true, "ssao": true, "ssil": false, "glow": true, "shadow": 4096, "soft": RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM,
-		"floods": 10, "shadow_floods": 4, "crowd": 1.0, "msaa": Viewport.MSAA_4X, "fxaa": false, "height": 1440, "probe": true, "lamp_steps": 5, "dof": true},
+		"crowd": 1.0, "msaa": Viewport.MSAA_4X, "fxaa": false, "height": 1440, "probe": true, "lamp_steps": 5, "dof": true},
 ]
 
 var home: Dictionary = {}
@@ -21,20 +21,18 @@ var away: Dictionary = {}
 var quality := 2
 var env: Environment
 var key_light: DirectionalLight3D
-var floods: Array[SpotLight3D] = []
 var probe: ReflectionProbe
 var floor_mat: ShaderMaterial
-var ribbon_mat: ShaderMaterial
 var net_mats: Array[ShaderMaterial] = [null, null]
 var net_t: Array[float] = [9.0, 9.0]
 var crowd_mm: MultiMesh
 var crowd_mat: ShaderMaterial
 var crowd_full := 0
+var seat_list: Array = []
 var excite := 0.15
 var cheer := [0.0, 0.0]
 var cheer_hold := [0.0, 0.0]
 var gasp := 0.0
-var flash := 0.0
 var board: ArenaBoard
 
 func _ready() -> void:
@@ -43,6 +41,7 @@ func _ready() -> void:
 	_build_hall()
 	_goals()
 	_crowd()
+	_bench_people()
 	apply_quality(int(Game.settings.get("quality", 2)))
 
 func _process(dt: float) -> void:
@@ -51,13 +50,10 @@ func _process(dt: float) -> void:
 		var want := 1.0 if cheer_hold[t] > 0.0 else 0.0
 		cheer[t] = move_toward(cheer[t], want, dt * (2.4 if want > 0.0 else 0.32))
 	gasp = maxf(0.0, gasp - dt * 0.8)
-	flash = maxf(0.0, flash - dt * 0.14)
 	if crowd_mat != null:
 		crowd_mat.set_shader_parameter("cheer_home", cheer[0])
 		crowd_mat.set_shader_parameter("cheer_away", cheer[1])
 		crowd_mat.set_shader_parameter("gasp", gasp)
-	if ribbon_mat != null:
-		ribbon_mat.set_shader_parameter("flash", clampf(flash * 1.6, 0.0, 1.0))
 	for i in 2:
 		if net_mats[i] != null and net_t[i] < 6.0:
 			net_t[i] += dt
@@ -70,113 +66,69 @@ func _environment() -> void:
 	var we := WorldEnvironment.new()
 	var e := Environment.new()
 	e.background_mode = Environment.BG_COLOR
-	e.background_color = Color("#05070c")
+	e.background_color = Color("#d8d6cc")
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color("#cfd8e8")
-	e.ambient_light_energy = 0.42
+	e.ambient_light_color = Color("#f1f1ec")
+	e.ambient_light_energy = 0.66
 	e.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
-	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	e.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	e.tonemap_exposure = 1.0
-	e.tonemap_white = 5.0
-	e.ssao_radius = 1.1
-	e.ssao_intensity = 2.0
-	e.ssao_power = 1.3
+	e.ssao_radius = 0.7
+	e.ssao_intensity = 1.1
+	e.ssao_power = 1.2
 	e.ssao_detail = 0.6
-	e.ssr_max_steps = 56
+	e.ssr_max_steps = 48
 	e.ssr_depth_tolerance = 0.35
 	e.ssr_fade_in = 0.12
 	e.ssr_fade_out = 1.6
-	e.glow_intensity = 0.42
-	e.glow_strength = 0.9
+	e.glow_intensity = 0.14
+	e.glow_strength = 0.8
 	e.glow_bloom = 0.0
-	e.glow_hdr_threshold = 1.15
+	e.glow_hdr_threshold = 1.4
 	e.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
-	e.fog_enabled = true
-	e.fog_mode = Environment.FOG_MODE_EXPONENTIAL
-	e.fog_density = 0.0028
-	e.fog_light_color = Color("#8a97ab")
-	e.fog_light_energy = 0.55
-	e.fog_sky_affect = 0.0
 	e.adjustment_enabled = true
-	e.adjustment_contrast = 1.05
-	e.adjustment_saturation = 0.98
+	e.adjustment_contrast = 1.0
+	e.adjustment_saturation = 0.94
 	env = e
 	we.environment = e
 	add_child(we)
 
 func _lights() -> void:
-	# Das Hauptlicht kommt fast senkrecht; viele Lampen über dem Feld ergeben weiche, kurze Schatten.
+	# LED-Felder über der ganzen Decke: viel Grundlicht, nur eine leichte Richtung, kaum Schatten.
 	key_light = DirectionalLight3D.new()
-	key_light.rotation_degrees = Vector3(-79, 24, 0)
-	key_light.light_energy = 0.92
-	key_light.light_color = Color("#fff6ea")
+	key_light.rotation_degrees = Vector3(-84, 18, 0)
+	key_light.light_energy = 0.44
+	key_light.light_color = Color("#fffaf2")
+	key_light.light_specular = 0.25
 	key_light.shadow_enabled = true
 	key_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	key_light.directional_shadow_max_distance = 95.0
-	key_light.shadow_blur = 2.2
-	key_light.shadow_opacity = 0.72
+	key_light.directional_shadow_max_distance = 70.0
+	key_light.shadow_blur = 2.6
+	key_light.shadow_opacity = 0.3
 	add_child(key_light)
-	# Flutlichtfelder: zwei Reihen über dem Feld, die ersten vier werfen in Stufe 2 eigene Schatten.
-	var spots: Array[Vector2] = [Vector2(-9, -5), Vector2(9, 5), Vector2(-9, 5), Vector2(9, -5),
-		Vector2(0, -5), Vector2(0, 5), Vector2(-17, -4), Vector2(17, 4), Vector2(-17, 4), Vector2(17, -4)]
-	for p in spots:
-		var s := SpotLight3D.new()
-		s.position = Vector3(p.x, LAMP_Y, p.y)
-		s.rotation_degrees = Vector3(-90, 0, 0)
-		s.spot_range = 24.0
-		s.spot_angle = 52.0
-		s.spot_angle_attenuation = 0.8
-		s.spot_attenuation = 0.65
-		s.light_energy = 3.4
-		s.light_specular = 0.6
-		s.light_color = Color("#fff8ee")
-		s.shadow_blur = 1.6
-		s.shadow_opacity = 0.55
-		add_child(s)
-		floods.append(s)
-	# Dezentes Licht auf die Ränge
-	for z: float in [-21.0, 21.0]:
-		var o := OmniLight3D.new()
-		o.position = Vector3(0, 12, z)
-		o.omni_range = 34.0
-		o.light_energy = 0.7
-		o.light_color = Color("#ffe2c0")
-		o.light_specular = 0.0
-		add_child(o)
 	probe = ReflectionProbe.new()
-	probe.size = Vector3(62, 21, 46)
-	probe.position = Vector3(0, 7.0, 0)
-	probe.origin_offset = Vector3(0, -4.0, 0)
+	probe.size = Vector3(48.4, 9.8, 31.4)
+	probe.position = Vector3(0, 4.75, 2.0)
+	probe.origin_offset = Vector3(0, -2.5, -2.0)
 	probe.box_projection = true
 	probe.interior = true
 	probe.update_mode = ReflectionProbe.UPDATE_ONCE
-	probe.intensity = 0.8
+	probe.intensity = 0.55
 	probe.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
 	add_child(probe)
 
-## Lampenkarte für die Bodenspiegelung: Lichtfelder in der Ebene LAMP_Y, von oben gesehen.
+## Lampenkarte für die Bodenspiegelung: LED-Bänder der Decke, von oben gesehen.
 func _lamp_map() -> ImageTexture:
 	var n := 512
 	var img := Image.create(n, n, false, Image.FORMAT_RGB8)
-	img.fill(Color(0.03, 0.034, 0.042))
+	img.fill(Color(0.1, 0.1, 0.095))
 	var px := func(w: float) -> int: return int((w + LAMP_HALF) / (LAMP_HALF * 2.0) * n)
-	var lamp := Color(1.0, 0.97, 0.9)
-	var field := func(x: float, z: float, hx: float, hz: float, c: Color) -> void:
-		var r := Rect2i(px.call(x - hx), px.call(z - hz), maxi(2, px.call(x + hx) - px.call(x - hx)), maxi(2, px.call(z + hz) - px.call(z - hz)))
-		img.fill_rect(r, c)
-	for i in 11:
-		for sz: float in [-1.0, 1.0]:
-			field.call(-20.0 + i * 4.0, sz * 7.5, 0.5, 0.5, lamp)
-	# Scheinwerferreihen über den Rängen; aus Kamerahöhe sind sie es, die der Boden spiegelt.
-	for i in 7:
-		for sz: float in [-1.0, 1.0]:
-			field.call(-24.0 + i * 8.0, sz * 19.0, 1.3, 0.8, lamp)
-			field.call(-24.0 + i * 8.0, sz * 33.0, 1.8, 1.2, lamp)
-			field.call(-24.0 + i * 8.0, sz * 45.0, 2.0, 1.6, lamp * 0.8)
+	var lamp := Color(1.0, 0.98, 0.94)
 	for i in 5:
-		for sx: float in [-1.0, 1.0]:
-			field.call(sx * 33.0, -16.0 + i * 8.0, 1.0, 1.4, lamp)
-			field.call(sx * 47.0, -16.0 + i * 8.0, 1.6, 2.0, lamp * 0.8)
+		for k in 5:
+			var x := -18.0 + i * 9.0
+			var z := -10.0 + k * 5.0
+			img.fill_rect(Rect2i(px.call(x - 2.4), px.call(z - 0.2), px.call(x + 2.4) - px.call(x - 2.4), maxi(2, px.call(z + 0.2) - px.call(z - 0.2))), lamp)
 	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
 
@@ -187,19 +139,19 @@ func _build_hall() -> void:
 	add_child(a)
 	_no_shadows(a)
 	_floor_material(a)
-	_ribbon(a)
 	board = ArenaBoard.new()
 	add_child(board)
 	board.setup(home, away)
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.albedo_texture = board.texture()
+	mat.albedo_color = Color(0.82, 0.82, 0.82)
 	_replace_mat(a, "cube_screen", mat)
 	var banners := ArenaBanners.new()
 	add_child(banners)
 	banners.setup(home, func(tex: Texture2D) -> void: _swap_banners(a, tex))
 
-## Nur die Bande wirft Schatten; Dach, Traversen und Würfel würden das Feld zerschneiden.
+## Nur die Bande wirft Schatten; das Hallenlicht kommt von überall.
 func _no_shadows(n: Node) -> void:
 	if n is MeshInstance3D and not String(n.name).begins_with("boards"):
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -219,21 +171,9 @@ func _floor_material(root: Node) -> void:
 	floor_mat.set_shader_parameter("lamp_tex", _lamp_map())
 	floor_mat.set_shader_parameter("lamp_y", LAMP_Y)
 	floor_mat.set_shader_parameter("lamp_half", LAMP_HALF)
-	floor_mat.set_shader_parameter("lamp_gain", 1.15)
-	floor_mat.set_shader_parameter("lamp_stretch", 0.9)
+	floor_mat.set_shader_parameter("lamp_gain", 0.34)
+	floor_mat.set_shader_parameter("lamp_stretch", 1.0)
 	mi.material_override = floor_mat
-
-func _ribbon(root: Node) -> void:
-	var n := root.find_child("ribbon", true, false)
-	var mi := _first_mesh(n) if n != null else null
-	if mi == null:
-		return
-	var src := mi.mesh.surface_get_material(0)
-	ribbon_mat = ShaderMaterial.new()
-	ribbon_mat.shader = load("res://src/game/ribbon.gdshader")
-	if src is BaseMaterial3D:
-		ribbon_mat.set_shader_parameter("led_tex", src.albedo_texture)
-	mi.material_override = ribbon_mat
 
 func _swap_banners(root: Node, tex: Texture2D) -> void:
 	var mat := StandardMaterial3D.new()
@@ -299,6 +239,7 @@ func _shirt_colors() -> Array[Color]:
 
 func _crowd() -> void:
 	var seats: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/seats.json"))
+	seat_list = seats
 	var scene: Node3D = load("res://assets/models/fan.glb").instantiate()
 	var fan := _first_mesh(scene)
 	crowd_mm = MultiMesh.new()
@@ -306,8 +247,7 @@ func _crowd() -> void:
 	crowd_mm.use_colors = true
 	crowd_mm.use_custom_data = true
 	crowd_mm.mesh = fan.mesh
-	var bench := _bench_seats()
-	crowd_mm.instance_count = seats.size() + bench.size()
+	crowd_mm.instance_count = seats.size()
 	crowd_full = seats.size()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
@@ -318,34 +258,26 @@ func _crowd() -> void:
 		var t: int = order[i]
 		order[i] = order[j]
 		order[j] = t
-	# Ersatzspieler auf den Bänken sitzen vorn im Puffer und bleiben in jeder Stufe sichtbar.
 	var plain := _shirt_colors()
-	for k in bench.size():
-		var e: Array = bench[k]
-		var t: Dictionary = (home if int(e[1]) == 0 else away)
-		crowd_mm.set_instance_transform(k, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * rng.randf_range(0.98, 1.08)), e[0]))
-		crowd_mm.set_instance_color(k, Color(t.get("c1", "#7f8590")))
-		crowd_mm.set_instance_custom_data(k, Color(rng.randf(), rng.randf(), rng.randf_range(0.8, 1.2), float(e[1])))
 	var has_team := not home.is_empty()
 	var hc1 := Color(home.get("c1", "#7f8590")).lerp(Color("#808080"), 0.12)
 	var hc2 := Color(home.get("c2", "#a9abb0")).lerp(Color("#808080"), 0.12)
 	var ac1 := Color(away.get("c1", "#7f8590")).lerp(Color("#808080"), 0.12)
 	for n in seats.size():
-		var k := n + bench.size()
+		var k := n
 		var s: Array = seats[order[n]]
-		var empty := rng.randf() < 0.06
-		var b := Basis(Vector3.UP, float(s[3])).scaled(Vector3.ONE * (0.0 if empty else rng.randf_range(0.92, 1.06)))
+		var b := Basis(Vector3.UP, float(s[3])).scaled(Vector3.ONE * rng.randf_range(0.92, 1.06))
 		crowd_mm.set_instance_transform(k, Transform3D(b, Vector3(s[0], s[1], s[2])))
-		# Gästeblock hinter dem rechten Tor, sonst überwiegt das Heimteam.
-		var guest: bool = float(s[0]) > 24.0 and absf(float(s[2])) < 9.0
+		# Ein paar mitgereiste Gäste auf der rechten Seite der Galerie.
+		var guest: bool = float(s[0]) > 9.0
 		var c: Color = plain[rng.randi() % plain.size()]
 		var roll := rng.randf()
 		if has_team:
 			if guest:
-				c = ac1 if roll < 0.72 else c
-			elif roll < 0.42:
+				c = ac1 if roll < 0.5 else c
+			elif roll < 0.3:
 				c = hc1
-			elif roll < 0.54:
+			elif roll < 0.38:
 				c = hc2
 		crowd_mm.set_instance_color(k, c)
 		crowd_mm.set_instance_custom_data(k, Color(rng.randf(), rng.randf(), rng.randf_range(0.7, 1.3), 1.0 if guest else 0.0))
@@ -362,23 +294,87 @@ func _crowd() -> void:
 	add_child(mmi)
 	scene.free()
 
-## Sitzplätze der Ersatzspieler: [Position, Team]. Im Menü bleiben die Bänke leer.
-func _bench_seats() -> Array:
-	var out: Array = []
+# ---------------------------------------------------------------- Bank
+
+## Ersatzspieler und Betreuer als feste Figuren. Sie sitzen zwischen Bande und Kamera, darum tragen sie Rückennummern.
+func _bench_people() -> void:
 	if home.is_empty():
-		return out
+		return
+	var scene: Node3D = load("res://assets/models/bench_figures.glb").instantiate()
+	var sit := _find_mesh(scene, "bench_sit")
+	var stand := _find_mesh(scene, "bench_stand")
+	var seats: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/bench_seats.json"))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
 	for team in 2:
-		var s := -1.0 if team == 0 else 1.0
-		var x := 4.4
-		while x < 13.8:
-			if rng.randf() < 0.82:
-				out.append([Vector3(s * x, 0.47, -12.35), team])
-			x += rng.randf_range(0.72, 1.05)
-	return out
+		var t: Dictionary = home if team == 0 else away
+		var free: Array = seats.filter(func(e: Array) -> bool: return int(e[0]) == team)
+		var people: Array = t.get("bench", [])
+		var coach := {"jersey": Color("#1b1d24"), "shorts": Color("#17181d"), "socks": Color("#17181d")}
+		var c1 := Color(t.c1)
+		var c2 := Color(t.c2)
+		var kit := {"jersey": c1, "shorts": c2.darkened(0.05), "socks": c1}
+		for i in mini(people.size(), 7):
+			var e: Array = free.pop_at(rng.randi() % free.size())
+			var body := _bench_body(sit, kit, rng)
+			body.position = Vector3(e[1], 0.0, e[3])
+			body.rotation.y = float(e[4]) + rng.randf_range(-0.12, 0.12)
+			add_child(body)
+			var l := Label3D.new()
+			l.text = str(people[i].num)
+			l.font_size = 96
+			l.pixel_size = 0.0028
+			l.modulate = c2 if c1.get_luminance() < 0.75 else Color("#16181d")
+			l.position = Vector3(0, 0.84, -0.17)
+			l.rotation = Vector3(0.12, PI, 0)
+			l.shaded = true
+			body.add_child(l)
+		# Betreuer stehen vor der Bank an der Bande.
+		for x: float in [6.6, 10.0]:
+			var body := _bench_body(stand, coach, rng)
+			body.position = Vector3((-1.0 if team == 0 else 1.0) * (x + rng.randf_range(-0.7, 0.7)), 0.0, 10.5)
+			body.rotation.y = PI + rng.randf_range(-0.5, 0.5)
+			add_child(body)
+	scene.free()
 
-## Grundstimmung der Ränge, 0..1. Kommt aus dem Ton (MatchAudio).
+func _bench_body(src: MeshInstance3D, colors: Dictionary, rng: RandomNumberGenerator) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = src.mesh
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var skins := ["#e8b98f", "#d9a877", "#c28f65", "#8d5a3a"]
+	var hairs := ["#2a1d14", "#5a3a1e", "#a97c3f", "#141414"]
+	var all := {"skin": Color(skins[rng.randi() % skins.size()]), "hair": Color(hairs[rng.randi() % hairs.size()]),
+		"shoes": Color("#e9e9ee") if rng.randf() < 0.5 else Color("#1b1b20")}
+	all.merge(colors)
+	for i in mi.mesh.get_surface_count():
+		var m := mi.mesh.surface_get_material(i)
+		if m == null:
+			continue
+		var key := m.resource_name.to_lower().get_slice(".", 0)
+		if all.has(key):
+			var d: BaseMaterial3D = m.duplicate()
+			d.albedo_color = all[key]
+			mi.set_surface_override_material(i, d)
+	return mi
+
+## Dichteste Stelle der Galerie auf der Seite eines Teams, Wert auf der x-Achse. Für die Publikumseinstellung.
+func fan_spot(team: int) -> float:
+	var best := 0.0
+	var most := -1
+	var x := -17.0 if team == 0 else 9.0
+	var stop := 7.0 if team == 0 else 18.0
+	while x <= stop:
+		var n := 0
+		for s: Array in seat_list:
+			if absf(float(s[0]) - x) < 3.0:
+				n += 1
+		if n > most:
+			most = n
+			best = x
+		x += 1.0
+	return best
+
+## Grundstimmung der Galerie, 0..1. Kommt aus dem Ton (MatchAudio).
 func set_excite(v: float) -> void:
 	excite = v
 	if crowd_mat != null:
@@ -388,7 +384,7 @@ func set_excite(v: float) -> void:
 func crowd_gasp(v := 1.0) -> void:
 	gasp = maxf(gasp, v)
 
-## Torjubel: Netz, Lager des Schützen, LED-Band und Videowürfel.
+## Torjubel: Netz, Lager des Schützen und Anzeigetafel.
 func on_goal(team: int, ball_pos: Vector3) -> void:
 	var s := 1 if ball_pos.x > 0.0 else 0
 	net_hit(s, ball_pos)
@@ -396,16 +392,8 @@ func on_goal(team: int, ball_pos: Vector3) -> void:
 	cheer_hold[team] = 6.5
 	if team == 1:
 		cheer_hold[0] = 0.0
-	flash = 1.0
-	if ribbon_mat != null and not t.is_empty():
-		ribbon_mat.set_shader_parameter("flash_a", _color_vec(t.c1))
-		ribbon_mat.set_shader_parameter("flash_b", _color_vec(t.c2))
 	if board != null and not t.is_empty():
 		board.goal(t)
-
-func _color_vec(c: Variant) -> Vector3:
-	var col := Color(c)
-	return Vector3(col.r, col.g, col.b)
 
 func net_hit(index: int, world_pos: Vector3) -> void:
 	var m := net_mats[index]
@@ -433,15 +421,10 @@ func apply_quality(q: int) -> void:
 	RenderingServer.directional_shadow_atlas_set_size(c.shadow, true)
 	RenderingServer.directional_soft_shadow_filter_set_quality(c.soft)
 	RenderingServer.positional_soft_shadow_filter_set_quality(c.soft)
-	key_light.shadow_blur = 1.0 if quality == 0 else 2.2
-	for i in floods.size():
-		floods[i].visible = i < c.floods
-		floods[i].shadow_enabled = i < c.shadow_floods
-	# Wenige Felder müssen dieselbe Helligkeit liefern.
-	key_light.light_energy = [1.75, 1.3, 0.92][quality]
+	key_light.shadow_blur = 1.0 if quality == 0 else 2.6
 	probe.visible = c.probe
 	if crowd_mm != null:
-		crowd_mm.visible_instance_count = crowd_mm.instance_count - crowd_full + int(crowd_full * c.crowd)
+		crowd_mm.visible_instance_count = int(crowd_full * c.crowd)
 	if floor_mat != null:
 		floor_mat.set_shader_parameter("lamp_steps", c.lamp_steps)
 	var vp := get_viewport()

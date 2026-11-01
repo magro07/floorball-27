@@ -174,7 +174,7 @@ func _intro() -> void:
 
 func _shot_hall(t: float, _dt: float) -> void:
 	var k := smoothstep(0.0, 1.0, t)
-	cam.aim(Vector3(-31, 16, 23).lerp(Vector3(-16, 8.6, 21.5), k), Vector3(0, 1.5, -3).lerp(Vector3(0, 0.4, 0), k), lerpf(46.0, 34.0, k), 0.4)
+	cam.aim(Vector3(-22.5, 7.8, 12.6).lerp(Vector3(-8.0, MatchCamera.TV_Y, MatchCamera.TV_Z), k), Vector3(2, 1.8, -5).lerp(Vector3(0, 0.4, -1), k), lerpf(62.0, 50.0, k), 0.2)
 
 ## Spielerpositionen in der Aufstellung: beide Teams nebeneinander, Blick zur Hauptkamera.
 func _line_pos(team: int, i: int) -> Vector2:
@@ -211,7 +211,7 @@ func _shot_line(team: int, t: float, _dt: float) -> void:
 func _shot_wide(t: float, _dt: float) -> void:
 	cam.set_dof(false)
 	var k := smoothstep(0.0, 1.0, t)
-	cam.aim(Vector3(lerpf(-9.0, 9.0, k), 6.0, 15.5), Vector3(lerpf(-3.0, 3.0, k), 0.6, 0.0), 40.0, 0.5)
+	cam.aim(Vector3(lerpf(-5.0, 5.0, k), MatchCamera.TV_Y, MatchCamera.TV_Z), Vector3(lerpf(-3.0, 3.0, k), 0.6, -1.0), 46.0, 0.3)
 
 func _intro_end() -> void:
 	overlay.hide_card()
@@ -270,7 +270,7 @@ func on_event(kind: String, d: Dictionary) -> void:
 func _shot_break(dt: float) -> void:
 	orbit_t += dt * 0.055
 	var a := orbit_t + 1.1
-	cam.aim(Vector3(cos(a) * 28.0, 12.5, sin(a) * 19.0), Vector3(0, 0.4, 0), 38.0, 0.4)
+	cam.aim(Vector3(cos(a) * 20.0, 7.6, sin(a) * 11.0 + 1.0), Vector3(0, 0.4, 0), 54.0, 0.3)
 
 ## Merkt sich eine große Parade; beim Fangen läuft die Wiederholung gleich, sonst bei der nächsten Unterbrechung.
 func _note_save(d: Dictionary) -> void:
@@ -388,13 +388,9 @@ func _shot_hero(t: float, dt: float) -> void:
 
 func _shot_fans(t: float, _dt: float) -> void:
 	cam.set_dof(false)
-	# Langes Tele quer durch die Halle, wie eine Publikumskamera.
-	if goal_team == 0:
-		var x := lerpf(-7.5, -3.5, t)
-		cam.aim(Vector3(x * 0.4, 2.2, 7.0), Vector3(x, 4.0, -18.5), 15.0, 0.1)
-	else:
-		var z := lerpf(-3.5, -0.5, t)
-		cam.aim(Vector3(4.0, 2.4, z * 0.4), Vector3(28.0, 4.2, z), 13.0, 0.1)
+	# Tele quer durch die Halle auf die Galerie, dorthin, wo die Leute des Schützen sitzen.
+	var x := m.stage.fan_spot(goal_team) + lerpf(-1.2, 1.2, t)
+	cam.aim(Vector3(x * 0.6, 1.5, -5.0), Vector3(x, 4.5, 15.0), 17.0, 0.1)
 
 func _goal_replay() -> void:
 	if not replays_on() or not replay.has_frames():
