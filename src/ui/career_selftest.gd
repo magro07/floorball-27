@@ -32,6 +32,7 @@ func _ok(c: bool, what: String) -> void:
 func _run() -> void:
 	Career.load_world()
 	_counts()
+	var before := JSON.stringify(Game.teams)
 	for t: Dictionary in Game.teams:
 		if t.get("fictional", false):
 			continue
@@ -50,10 +51,11 @@ func _run() -> void:
 	# Lange Laufbahnen bis zum Karriereende, Auf- und Abstieg und Wechsel kommen dabei vor.
 	for i in 6:
 		_career(_setup(women if i % 3 == 2 else men, i % 3 == 2, "figur", 100 + i), 40, false)
-	for e: String in ["aufstieg", "abstieg", "meister", "wechsel", "ausland", "national", "ende"]:
+	for e: String in ["aufstieg", "abstieg", "meister", "wechsel", "ausland", "national", "ende", "leihe", "winterwechsel", "verhandelt", "ki_transfer", "scout"]:
 		_ok(events.has(e), "Ereignis nie aufgetreten: " + e)
 	for k: String in ["interview", "offer", "summary", "training", "match", "new_season"]:
 		_ok(kinds.has(k), "Schritt nie aufgetreten: " + k)
+	_ok(JSON.stringify(Game.teams) == before, "Originaldaten verändert")
 	print("Ereignisse: ", events)
 	print("Schritte: ", kinds)
 	Game.leave_career()
@@ -140,11 +142,25 @@ func _act(c: Career, s: Dictionary, step: int) -> void:
 			_interview(c, s)
 			c.answer(int(c.d.tick) % (s.answers as Array).size())
 		"offer":
-			if not s.own:
+			_ok(int(s.salary) > 0 and int(s.years) >= 1, "Angebot unvollständig")
+			if int(c.d.tick) % 2 == 0:
+				var greedy := {"salary": int(s.salary) * 2, "years": 2, "role": 3, "line": 1}
+				var r: Dictionary = c.negotiate(greedy)
+				_ok(not String(r.text).contains("{") and int(c.next_step().salary) <= int(s.cap.salary), "Verhandlung sprengt den Rahmen")
+				events["verhandelt"] = true
+			var yes := int(c.d.tick) % 4 != 0
+			var card := c.next_step()
+			var winter: bool = c.d.window == "winter"
+			if yes and bool(card.loan):
+				events["leihe"] = true
+			if yes and not bool(card.own):
 				events["wechsel"] = true
-				if int(Career.TIER[c._league_of(int(s.club))]) == 0:
+				events["winterwechsel" if winter else "sommerwechsel"] = true
+				if int(Career.TIER[c._league_of(int(card.club))]) == 0:
 					events["ausland"] = true
-			c.answer_offer(int(c.d.tick) % 4 != 0)
+			c.answer_offer(yes)
+			if yes and winter and not bool(card.own):
+				_ok(int(c.d.team) == int(card.club) and c.league_id() == c._league_of(int(card.club)), "Winterwechsel nicht wirksam")
 		"summary":
 			for e: String in s.row.events:
 				events[e] = true
@@ -198,6 +214,26 @@ func _clean(text: String) -> void:
 			_ok(false, "Echter Name im Text: " + text)
 			return
 
+## Jeder Spieler in genau einem Kader, Mindestgröße, gleiche Geschlechter, Marktwerte positiv.
+func _squads(c: Career) -> void:
+	var seen := {}
+	for i: int in c._universe():
+		var o: Dictionary = Game.teams[i]
+		var t := c.squad(o)
+		_ok((t.players as Array).size() == 6, "Startsechs unvollständig")
+		_ok((t.bench as Array).size() + 5 >= mini(Career.MIN_FIELD, (o.bench as Array).size() + 5), "Kader zu klein")
+		_ok((t.bench as Array).size() + 5 <= Career.MAX_FIELD + (o.bench as Array).size(), "Kader zu groß")
+		var nums := {}
+		for p: Dictionary in (t.players as Array) + (t.bench as Array):
+			var key := "%s|%d|%s" % [p.name, int(p.get("spd", 0) * 1000), bool(o.get("fictional", false))]
+			_ok(not seen.has(key), "Spieler doppelt: " + String(p.name))
+			seen[key] = true
+			_ok(not nums.has(int(p.num)), "Rückennummer doppelt")
+			nums[int(p.num)] = true
+			_ok(c.player_value(p, Career.best_role(p)) >= 500, "Marktwert fehlt")
+	_ok(c.my_value() >= 500, "Eigener Marktwert fehlt")
+	_ok(not c.transfer_list().is_empty(), "Transferliste leer")
+
 func _check(c: Career) -> void:
 	var d: Dictionary = c.d
 	var p: Dictionary = d.player
@@ -217,6 +253,14 @@ func _check(c: Career) -> void:
 		_clean(String(m.text))
 	for n: Dictionary in (d.news as Array).slice(0, 3):
 		_ok(not String(n.text).contains("{"), "Platzhalter in Schlagzeile: " + String(n.text))
-		_clean(String(n.text))
+		if n.kind == "transfer":  # Einzige Ausnahme: nackter Wechsel ohne Grund, klar als Spielwelt.
+			_ok(String(n.text).begins_with("Spielwelt-Transfer: ") and String(n.text).contains(" wechselt von "), "Transfer-Schlagzeile: " + String(n.text))
+			events["ki_transfer"] = true
+		else:
+			_clean(String(n.text))
+	if not (d.scouts as Dictionary).is_empty():
+		events["scout"] = true
+	if int(d.tick) % 40 == 0:
+		_squads(c)
 	if not (d.history as Array).is_empty() and int(d.national.caps) > 0:
 		events["national"] = true

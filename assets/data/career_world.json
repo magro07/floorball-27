@@ -743,6 +743,67 @@
     "betreff": "Auszeichnung: {preis}",
     "text": "Herzlichen Glückwunsch, {vorname}. Die Liga ehrt dich für diese Saison als {preis}."
    }
+  ],
+  "scout": [
+   {
+    "von": "agent",
+    "betreff": "Scouts waren da",
+    "text": "{vorname}, bei deinem letzten Spiel saßen Beobachter von {verein2} auf der Tribüne. Bleib dran."
+   },
+   {
+    "von": "agent",
+    "betreff": "Interesse aus {verein2}",
+    "text": "Mein Telefon klingelt: {verein2} erkundigt sich nach dir. Noch nichts Konkretes, aber ein gutes Zeichen."
+   }
+  ],
+  "fenster_sommer": [
+   {
+    "von": "agent",
+    "betreff": "Transferfenster offen",
+    "text": "Die Sommerpause läuft, {vorname}. Dein Marktwert liegt bei {wert} Euro. Ich sage dir, sobald etwas auf dem Tisch liegt."
+   }
+  ],
+  "fenster_winter": [
+   {
+    "von": "agent",
+    "betreff": "Winterfenster offen",
+    "text": "Das Winterfenster ist kurz, {vorname}. Dein Marktwert liegt aktuell bei {wert} Euro. Ein Wechsel gälte sofort für die Rückrunde."
+   }
+  ],
+  "leihe": [
+   {
+    "von": "agent",
+    "betreff": "Leihe fix",
+    "text": "Abgemacht, {vorname}: Du spielst ab sofort leihweise für {verein2}. Danach geht es zurück zu deinem Stammverein."
+   }
+  ],
+  "leihe_ende": [
+   {
+    "von": "verein",
+    "betreff": "Rückkehr von der Leihe",
+    "text": "Willkommen zurück, {vorname}. Die Leihe ist beendet, dein Vertrag bei uns läuft weiter."
+   }
+  ],
+  "zusage": [
+   {
+    "von": "agent",
+    "betreff": "Zusage nicht eingehalten",
+    "text": "{vorname}, dir wurde mehr Einsatzzeit zugesagt, als du bekommst. Das drückt auf die Stimmung. Wir sollten im nächsten Fenster reden."
+   }
+  ],
+  "plan_abgabe": [
+   {
+    "von": "verein",
+    "betreff": "Kaderplanung",
+    "text": "Hallo {vorname}, in der Kaderplanung für die nächste Zeit bist du nicht fest eingeplant. Angebote prüfen wir offen."
+   }
+  ],
+  "plan_schluessel": [
+   {
+    "von": "verein",
+    "betreff": "Kaderplanung",
+    "text": "Hallo {vorname}, du bist fester Teil unserer Planung. Wer dich holen will, muss tiefer in die Tasche greifen."
+   }
   ]
  },
  "von": {
@@ -807,6 +868,30 @@
   ],
   "ende": [
    "{figur} beendet die Karriere"
+  ],
+  "transfer": [
+   "Spielwelt-Transfer: {spieler} wechselt von {von} zu {zu}"
+  ],
+  "leihe": [
+   "Leihe: {figur} spielt vorerst für {verein}"
+  ],
+  "wechselwunsch": [
+   "{figur} bittet um Freigabe bei {verein}",
+   "Wechselwunsch: {figur} will {verein} verlassen"
+  ]
+ },
+ "verhandlung": {
+  "ok": [
+   "Einverstanden. So machen wir es.",
+   "Das passt für uns. Dann gilt das."
+  ],
+  "gegen": [
+   "So weit können wir nicht gehen. Unser Gegenvorschlag steht auf dem Papier.",
+   "Das sprengt unseren Rahmen. Schau dir unser neues Angebot an."
+  ],
+  "final": [
+   "Das ist unser letztes Wort. Mehr geht nicht.",
+   "Weiter können wir nicht gehen, entscheide dich jetzt."
   ]
  }
 }

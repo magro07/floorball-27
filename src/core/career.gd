@@ -19,6 +19,12 @@ const START_LEAGUES := {false: [2449, 2450], true: [9002]}
 const TIER := {9001: 0, 9003: 0, 2447: 1, 2448: 1, 2449: 2, 2450: 2, 9002: 2}
 const ATTRS := ["spd", "sho", "pas", "tkl", "dri"]
 const ATTR_NAMES := {"spd": "Tempo", "sho": "Schuss", "pas": "Pass", "tkl": "Zweikampf", "dri": "Dribbling"}
+const ROLES := ["Perspektivspieler", "Rotation", "Stammspieler", "Führungsspieler"]
+const ROLE_BONUS := [-0.1, 0.0, 0.1, 0.2]
+const SUMMER_MOVES := [10, 16]
+const WINTER_MOVES := [3, 5]
+const MIN_FIELD := 9  ## So viele Feldspieler bleiben einem Verein mindestens
+const MAX_FIELD := 16
 const RETIRE_ASK := 34
 const RETIRE_FORCE := 40
 const MILESTONES := {"g": [1, 10, 25, 50, 100, 150, 200, 300], "p": [50, 100, 200, 300, 500], "gp": [50, 100, 200, 300]}
@@ -27,6 +33,8 @@ static var world: Dictionary = {}
 
 var d: Dictionary = {}
 var rng := RandomNumberGenerator.new()
+var _incoming: Dictionary = {}  ## Verein-ID -> zugegangene Spieler, aus d.market.moved
+var _built := false
 
 # ---------------------------------------------------------------- Welt
 
@@ -99,6 +107,7 @@ static func create(setup: Dictionary) -> Career:
 		"stats": {"gp": 0, "g": 0, "a": 0, "mvp": 0, "best": 0}, "ss": {"gp": 0, "g": 0, "a": 0, "rate": 0.0},
 		"history": [], "awards": [], "records": [], "national": {"caps": 0, "goals": 0, "called": false},
 		"streak": {"loss": 0, "goal": 0, "nogoal": 0, "low": 0}, "tones": [], "asked": [], "asked_a": [],
+		"market": {"moved": {}, "log": [], "delta": {}}, "scouts": {}, "wish": false, "window": "", "loan": {}, "plan": "kader", "broken": 0,
 		"agent": agent[r.randi_range(0, agent.size() - 1)], "official": int(r.randi_range(0, 3)), "club_games": 0, "retired": false, "ended": false,
 	}
 	c.d.leagues = c._initial_leagues()
@@ -140,6 +149,7 @@ static func from_dict(v: Dictionary) -> Career:
 			return null
 	var c := Career.new()
 	c.d = v
+	c._built = false
 	for lid: String in (v.leagues as Dictionary).keys():
 		v.leagues[lid] = (v.leagues[lid] as Array).map(func(x): return int(x))
 	if not c._remap():
@@ -161,6 +171,8 @@ func _remap() -> bool:
 	d.team = to[int(d.team)]
 	if int(d.next_team) >= 0:
 		d.next_team = to.get(int(d.next_team), -1)
+	if not (d.loan as Dictionary).is_empty():
+		d.loan.parent = to.get(int(d.loan.parent), int(d.team))
 	for lid: String in (d.leagues as Dictionary).keys():
 		d.leagues[lid] = (d.leagues[lid] as Array).map(func(x): return to.get(int(x), -1)).filter(func(x): return x >= 0)
 	for card: Dictionary in d.todo:
@@ -211,7 +223,8 @@ func trainer_name(idx := -1) -> String:
 
 ## Reihe aus Leistung, Form, Vertrauen und Moral. 1 ist die erste Reihe.
 func line_for() -> int:
-	var s: float = (float(ovr()) / 100.0 - float(team().rating)) * 7.0
+	var s: float = (float(ovr()) / 100.0 - Game.rating_of(int(d.team))) * 7.0
+	s += float(ROLE_BONUS[maxi(0, ROLES.find(String(d.contract.role)))])
 	s += float(d.player.form) * 0.35 + (float(d.rel.trainer) - 50.0) / 90.0 + (float(d.rel.moral) - 50.0) / 220.0
 	if s > 0.15:
 		return 1
@@ -279,6 +292,8 @@ func _tick() -> void:
 ## Training vor dem Spieltag. Bei Verletzung zählt nur Erholung.
 func train(focus: String) -> void:
 	_tick()
+	if d.window == "winter":
+		d.window = ""
 	var plan: Dictionary = {}
 	for t: Dictionary in world.training:
 		if t.id == focus:
@@ -342,7 +357,7 @@ func _facts(other: int, g: Array) -> Dictionary:
 		"abstieg": int(d.season.round) > 4 and rank > n - 2,
 		"tor": [], "serie": 0, "vorlagen": 0, "tore": 0, "wochen": int(d.player.injury_len), "verletzt": injured(), "comeback": false,
 	}
-	var gap := float(Game.teams[other].rating) - float(team().rating)
+	var gap := Game.rating_of(other) - Game.rating_of(int(d.team))
 	f.staerke = "stark" if gap > 0.05 else ("schwach" if gap < -0.06 else "gleich")
 	return f
 
@@ -412,9 +427,19 @@ func dress_team(t: Dictionary) -> Dictionary:
 	else:
 		var i: int = (int(d.line) - 2) * 5 + role - 1
 		bench.insert(mini(i, bench.size()), fig)
-	# Doppelte Rückennummern vermeiden: Der Mitspieler weicht aus.
-	var used := {int(p.num): true}
-	for list: Array in [players, bench]:
+	t.players = players
+	t.bench = bench
+	return _unique_numbers(t)
+
+## Doppelte Rückennummern vermeiden: Die Figur behält ihre, der Mitspieler weicht aus.
+func _unique_numbers(t: Dictionary) -> Dictionary:
+	var used := {}
+	var lists: Array = [t.players, t.bench]
+	for list: Array in lists:
+		for q: Dictionary in list:
+			if q.get("career", false):
+				used[int(q.num)] = true
+	for list: Array in lists:
 		for j in list.size():
 			var q: Dictionary = list[j]
 			if q.get("career", false):
@@ -425,8 +450,6 @@ func dress_team(t: Dictionary) -> Dictionary:
 					q.num = int(q.num) % 98 + 1
 				list[j] = q
 			used[int(q.num)] = true
-	t.players = players
-	t.bench = bench
 	return t
 
 ## Figur aus der gespeicherten Aufstellung nehmen und wieder dorthin setzen, wo der Trainer sie will.
@@ -482,7 +505,7 @@ func sim_match() -> void:
 	var log_: Array = []
 	if not injured():
 		var share: float = ice_share() * (0.62 if d.player.pos in ["C", "LW", "RW"] else 0.26)
-		share *= 0.7 + float(ovr()) / 100.0 + float(d.player.form) * 0.2 - float(team().rating)
+		share *= 0.7 + float(ovr()) / 100.0 + float(d.player.form) * 0.2 - Game.rating_of(int(d.team))
 		for i in own_goals:
 			var roll := rng.randf()
 			if roll < share:
@@ -514,6 +537,7 @@ func _book(result: Array, goals: Array, g: int, a: int, played: bool, simulated:
 		_rel("fans", (rate - 6.2) * 0.8 + (1.0 if won else -0.6))
 		_rel("moral", (rate - 6.2) * 1.2 + (1.5 if won else -1.5))
 		_rel("mates", 0.5 if won else -0.3)
+		_scout(rate)
 		d.ss.gp = int(d.ss.gp) + 1
 		d.ss.g = int(d.ss.g) + g
 		d.ss.a = int(d.ss.a) + a
@@ -608,6 +632,13 @@ func _after_game(f: Dictionary, g: int, a: int, won: bool, my: int, op: int, pla
 	# Reihe neu festlegen
 	var was := int(d.line)
 	d.line = line_for()
+	var promised := int(d.contract.get("line", 0))
+	if promised > 0 and played and int(d.line) > promised:
+		d.broken = int(d.broken) + 1
+		if int(d.broken) >= 5:
+			d.broken = 0
+			_rel("moral", -4.0)
+			_mail("zusage")
 	if int(d.line) < was:
 		_mail("trainer_rauf", {"reihe": int(d.line)})
 	elif int(d.line) > was:
@@ -646,6 +677,8 @@ func _mid_season() -> void:
 			_interview("vertrag", f)
 	if r == total / 3 or r == total * 2 / 3:
 		_national_game()
+	if r == total / 2:
+		_open_window("winter")
 
 func _any_rival() -> int:
 	for i: Variant in d.leagues[str(league_id())]:
@@ -767,12 +800,14 @@ func _season_end() -> void:
 	(d.todo as Array).append({"kind": "summary", "row": row})
 	_age()
 	d.contract.years = int(d.contract.years) - 1
+	if not (d.loan as Dictionary).is_empty():
+		_end_loan()
 	if int(d.player.age) >= RETIRE_FORCE:
 		_retire()
 		return
 	if int(d.player.age) >= RETIRE_ASK:
 		(d.todo as Array).append({"kind": "retire_ask"})
-	_offers()
+	_open_window("sommer")
 
 func _awards(rank: int) -> Array:
 	var out: Array = []
@@ -814,31 +849,300 @@ func _clubs_for(level: int) -> Array:
 			continue
 		for i: Variant in d.leagues[lid]:
 			var idx := int(i)
-			var r := float(Game.teams[idx].rating)
+			var r := Game.rating_of(idx)
 			if idx != int(d.team) and r >= lo and r <= hi:
 				all.append(idx)
-	all.sort_custom(func(a, b): return float(Game.teams[a].rating) > float(Game.teams[b].rating))
+	all.sort_custom(func(a, b):
+		var ra := Game.rating_of(a)
+		var rb := Game.rating_of(b)
+		return ra > rb or (ra == rb and a < b))
 	return all
 
 func _salary(club: int) -> int:
-	return int(snappedf(300.0 + float(ovr()) * 14.0 * (0.6 + float(Game.teams[club].rating)), 50.0))
+	return int(snappedf(300.0 + float(ovr()) * 14.0 * (0.6 + Game.rating_of(club)), 50.0))
 
-func _offers() -> void:
+# ---------------------------------------------------------------- Transfers
+
+## Marktwert in Euro aus Stärke, Alter und Leistung. Ohne Alter (echte Spieler) neutral.
+static func value_of(strength: float, age: int, perf: float) -> int:
+	var base := pow(clampf((strength - 0.35) / 0.6, 0.03, 1.0), 3.0) * 90000.0
+	var young := 1.0
+	if age > 0:
+		young = 1.25 - absf(float(age) - 25.0) * 0.035 if age <= 30 else maxf(0.25, 1.05 - float(age - 30) * 0.14)
+	return maxi(500, int(snappedf(base * young * clampf(0.75 + perf, 0.7, 1.6), 500.0)))
+
+func my_value() -> int:
+	var gp := maxf(1.0, float(d.ss.gp))
+	var perf: float = (float(d.ss.rate) / gp - 6.2) * 0.25 if int(d.ss.gp) > 0 else 0.0
+	return value_of(float(ovr()) / 100.0, int(d.player.age), perf)
+
+func player_value(p: Dictionary, role: int) -> int:
+	var perf: float = (float(p.get("goals", 0)) + float(p.get("assists", 0))) / maxf(1.0, float(p.get("gp", 1))) * 0.25
+	return value_of(Game.player_fit(p, role), 0, perf)
+
+## Stammverein, an den die Figur nach der Leihe oder dem Sommerwechsel gehört.
+func _home_club() -> int:
+	return int(d.next_team) if int(d.next_team) >= 0 else int(d.team)
+
+## Beste Rolle eines Feldspielers.
+static func best_role(p: Dictionary) -> int:
+	var best := 1
+	for r in range(2, 6):
+		if Game.player_fit(p, r) > Game.player_fit(p, best):
+			best = r
+	return best
+
+## Kader im Spielstand: Original minus Abgänge plus Zugänge. Die Originaldaten bleiben unberührt.
+func squad(t: Dictionary) -> Dictionary:
+	_index_market()
+	var id := String(t.id)
+	var moved: Dictionary = d.market.moved
+	var keep := func(p: Dictionary) -> bool: return not moved.has("%s|%s" % [id, p.name])
+	var bench: Array = (t.bench as Array).filter(keep)
+	var players: Array = (t.players as Array).duplicate()
+	var gain: Array = _incoming.get(id, [])
+	for p: Dictionary in gain:
+		var r: int = best_role(p)
+		if Game.player_fit(p, r) > Game.player_fit(players[r], r):
+			bench.append(players[r])
+			players[r] = p
+		else:
+			bench.append(p)
+	bench.sort_custom(func(a, b): return Game.player_fit(a, best_role(a)) > Game.player_fit(b, best_role(b)))
+	var out := t.duplicate()
+	out.players = players
+	out.bench = bench
+	return _unique_numbers(out)
+
+func _index_market() -> void:
+	if _built:
+		return
+	_built = true
+	_incoming = {}
+	var moved: Dictionary = d.market.moved
+	var keys: Array = moved.keys()
+	keys.sort()  # JSON sortiert beim Laden um, die Reihenfolge darf nichts ändern.
+	for key: String in keys:
+		var from := key.get_slice("|", 0)
+		var who := key.get_slice("|", 1)
+		var to := String(moved[key])
+		for t: Dictionary in Game.teams:
+			if t.id == from:
+				for p: Dictionary in t.bench:
+					if p.name == who:
+						if not _incoming.has(to):
+							_incoming[to] = []
+						_incoming[to].append(p)
+				break
+
+func _universe() -> Array:
+	var out: Array = []
+	for lid: String in (d.leagues as Dictionary).keys():
+		out.append_array(d.leagues[lid])
+	out = out.map(func(x): return int(x))
+	out.sort()
+	return out
+
+## Spieler, die im Kader hinter der ersten Wahl stehen und auf dem Markt sind. Nur lesend.
+func transfer_list(limit := 40) -> Array:
+	var out: Array = []
+	for i: int in _universe():
+		var t := squad(Game.teams[i])
+		var bench: Array = t.bench
+		if bench.size() + 5 <= MIN_FIELD:
+			continue
+		for p: Dictionary in bench.slice(-2):
+			if p.get("career", false):
+				continue
+			var r := best_role(p)
+			out.append({"name": p.name, "club": String(t.name), "role": Game.ROLE_NAMES[r], "ovr": roundi(Game.player_fit(p, r) * 100.0), "value": player_value(p, r)})
+	out.sort_custom(func(a, b): return a.value > b.value)
+	return out.slice(0, limit)
+
+## Marktwerte des eigenen Kaders, absteigend.
+func squad_values() -> Array:
+	var t := Game.team_for_match(int(d.team))
+	var out: Array = []
+	for p: Dictionary in (t.players as Array).slice(1) + (t.bench as Array):
+		var r := best_role(p)
+		out.append({"name": p.name, "role": Game.ROLE_NAMES[r], "ovr": roundi(Game.player_fit(p, r) * 100.0),
+			"value": my_value() if p.get("career", false) else player_value(p, r), "me": p.get("career", false)})
+	out.sort_custom(func(a, b): return a.value > b.value)
+	return out
+
+## Vereine kaufen dort, wo ihre Startfünf am schwächsten ist. Kein Grund, keine Aussage: nur der Wechsel.
+func _ai_transfers(range_: Array, window: String) -> void:
+	var clubs := _universe()
+	var want := rng.randi_range(range_[0], range_[1])
+	var done := 0
+	var tries := 0
+	while done < want and tries < want * 6:
+		tries += 1
+		var buyer: int = clubs[rng.randi_range(0, clubs.size() - 1)]
+		var bt := squad(Game.teams[buyer])
+		if (bt.bench as Array).size() + 5 >= MAX_FIELD:
+			continue
+		var role := 1
+		for r in range(2, 6):
+			if Game.player_fit(bt.players[r], r) < Game.player_fit(bt.players[role], role):
+				role = r
+		var seller: int = clubs[rng.randi_range(0, clubs.size() - 1)]
+		var st: Dictionary = Game.teams[seller]
+		if seller == buyer or bool(st.get("fictional", false)) != bool(bt.get("fictional", false)):
+			continue
+		var cur := squad(st)
+		if (cur.bench as Array).size() + 5 <= MIN_FIELD:
+			continue
+		# Nur Original-Bankspieler sind wechselbar: Sie lassen sich über den Schlüssel eindeutig finden.
+		var pool: Array = (st.bench as Array).filter(func(p): return not d.market.moved.has("%s|%s" % [st.id, p.name]))
+		if pool.is_empty():
+			continue
+		var p: Dictionary = pool[rng.randi_range(0, pool.size() - 1)]
+		var gain: float = Game.player_fit(p, role) - Game.player_fit(bt.players[role], role)
+		if gain < -0.04:
+			continue
+		var key := "%s|%s" % [st.id, p.name]
+		d.market.moved[key] = String(bt.id)
+		_built = false
+		var value := player_value(p, best_role(p))
+		_shift(String(bt.id), clampf(gain * 0.06, 0.0, 0.012))
+		_shift(String(st.id), -0.003)
+		(d.market.log as Array).push_front({"name": p.name, "from": String(st.name), "to": String(bt.name), "value": value, "year": int(d.year), "window": window})
+		while (d.market.log as Array).size() > 120:
+			d.market.log.pop_back()
+		if buyer == int(d.team) or seller == int(d.team) or done == 0:
+			_headline("transfer", {"spieler": p.name, "von": String(st.name), "zu": String(bt.name)})
+		done += 1
+
+func _shift(id: String, v: float) -> void:
+	d.market.delta[id] = clampf(float(d.market.delta.get(id, 0.0)) + v, -0.05, 0.05)
+
+## Stärkeänderung eines Vereins durch Transfers, von Game.rating_of gelesen.
+func rating_delta(id: String) -> float:
+	return float(d.market.delta.get(id, 0.0))
+
+func _scout(rate: float) -> void:
+	if rate < 7.4:
+		return
+	var list := _clubs_for(2)
+	if list.is_empty():
+		return
+	var club: int = list[rng.randi_range(0, list.size() - 1)]
+	var id := String(Game.teams[club].id)
+	var was := float(d.scouts.get(id, 0.0))
+	d.scouts[id] = minf(100.0, was + 10.0 + (rate - 7.4) * 8.0)
+	if was < 30.0 and float(d.scouts[id]) >= 30.0:
+		_mail("scout", {"verein2": Game.teams[club].name})
+
+## Vereine mit dem größten Interesse zuerst.
+func scout_list() -> Array:
+	var out: Array = []
+	for id: String in (d.scouts as Dictionary).keys():
+		for i: int in _universe():
+			if Game.teams[i].id == id:
+				out.append({"club": i, "level": float(d.scouts[id])})
+	out.sort_custom(func(a, b): return a.level > b.level or (a.level == b.level and a.club < b.club))
+	return out
+
+func _update_plan() -> void:
+	var was := String(d.plan)
+	if int(d.line) == 3 and float(d.rel.trainer) < 40.0:
+		d.plan = "abgabe"
+	elif int(d.line) == 1 and float(d.rel.trainer) >= 50.0:
+		d.plan = "schluessel"
+	else:
+		d.plan = "kader"
+	if d.plan != was and d.plan != "kader":
+		_mail("plan_" + String(d.plan))
+
+## Wechselwunsch der Figur. Kostet Ansehen, bringt im nächsten Fenster mehr Angebote.
+func request_transfer(on: bool) -> void:
+	_tick()
+	if on and not d.wish:
+		_rel("trainer", -4.0)
+		_rel("fans", -3.0)
+		_headline("wechselwunsch")
+	d.wish = on
+	save()
+
+func _open_window(kind: String) -> void:
+	d.window = kind
+	_update_plan()
+	_ai_transfers(SUMMER_MOVES if kind == "sommer" else WINTER_MOVES, kind)
+	_mail("fenster_" + kind, {"wert": my_value()})
+	if kind == "sommer":
+		var ends := int(d.contract.years) <= 0 and (d.loan as Dictionary).is_empty()
+		_summer_offers(ends)
+		if ends and d.plan != "abgabe":
+			(d.todo as Array).append(_offer(_home_club()))
+		for id: String in (d.scouts as Dictionary).keys():
+			d.scouts[id] = float(d.scouts[id]) * 0.5
+		for id: String in (d.market.delta as Dictionary).keys():
+			d.market.delta[id] = float(d.market.delta[id]) * 0.7
+	elif (d.loan as Dictionary).is_empty() and (bool(d.wish) or d.plan == "abgabe" or rng.randf() < 0.2):
+		_summer_offers(false, 1)
+
+## Erst Interessenten, dann passende Vereine. Wer kaum spielt, bekommt auch Leihangebote.
+func _summer_offers(ends: bool, limit := 2) -> void:
+	var picks: Array = []
+	for e: Dictionary in scout_list():
+		if float(e.level) >= 20.0 and int(e.club) != _home_club():
+			picks.append(int(e.club))
 	var list := _clubs_for(1)
-	var picks: Array = list.slice(0, 2) if list.size() <= 2 else [list[0], list[rng.randi_range(1, list.size() - 1)]]
-	var ends := int(d.contract.years) <= 0
-	if ends or rng.randf() < 0.75:
-		for c: int in picks:
-			(d.todo as Array).append(_offer(c))
-	if ends:
-		(d.todo as Array).append(_offer(int(d.team)))
+	for c: int in list:
+		if picks.size() >= limit + (1 if d.wish else 0):
+			break
+		if c != _home_club() and not picks.has(c) and (ends or d.wish or rng.randf() < 0.55):
+			picks.append(c)
+	for c: int in picks.slice(0, limit + (1 if d.wish else 0)):
+		(d.todo as Array).append(_offer(c))
+	var young: bool = int(d.player.age) <= 23 and int(d.line) >= 2 and rng.randf() < 0.5
+	if (d.loan as Dictionary).is_empty() and (int(d.line) == 3 or d.plan == "abgabe" or young):
+		var low := _loan_clubs()
+		if not low.is_empty():
+			(d.todo as Array).push_front(_offer(low[rng.randi_range(0, low.size() - 1)], true))
 
-func _offer(club: int) -> Dictionary:
-	var years := rng.randi_range(1, 3)
-	var r := float(Game.teams[club].rating)
+## Schwächere Vereine, bei denen die Figur spielen würde.
+func _loan_clubs() -> Array:
+	var my := float(ovr()) / 100.0
+	return _universe().filter(func(i): return i != _home_club() and Game.rating_of(i) <= my + 0.02 and Game.rating_of(i) >= my - 0.14)
+
+func _offer(club: int, loan := false) -> Dictionary:
+	var own := club == _home_club()
+	var r := Game.rating_of(club)
 	var fit := float(ovr()) / 100.0 - r
-	var role := "Stammspieler" if fit > 0.0 else ("Rotation" if fit > -0.05 else "Perspektivspieler")
-	return {"kind": "offer", "club": club, "years": years, "salary": _salary(club), "role": role, "own": club == int(d.team), "from": _official()}
+	var role_i := 2 if fit > 0.0 else (1 if fit > -0.05 else 0)
+	if fit > 0.06:
+		role_i = 3
+	var salary := _salary(club)
+	var fee := 0
+	if not own and not loan and int(d.contract.years) > 0:
+		fee = int(snappedf(float(my_value()) * (0.7 + 0.25 * float(d.contract.years)) * (1.4 if d.plan == "schluessel" else 1.0), 500.0))
+	return {"kind": "offer", "club": club, "years": 1 if loan else rng.randi_range(1, 3), "salary": salary, "role": ROLES[role_i], "line": 0, "own": own, "from": _official(),
+		"loan": loan, "fee": fee, "talks": 0, "note": "",
+		"cap": {"salary": int(snappedf(float(salary) * rng.randf_range(1.08, 1.35), 50.0)), "role": mini(3, role_i + 1), "line": clampi(3 - role_i, 1, 3)}}
+
+## Forderung an den Verein. Rückgabe: ok (zugesagt), final (keine weitere Runde).
+## want: salary, years, role (Index in ROLES), line (0 keine Zusage, sonst zugesagte Reihe).
+func negotiate(want: Dictionary) -> Dictionary:
+	_tick()
+	var card: Dictionary = d.todo[0]
+	var cap: Dictionary = card.cap
+	card.talks = int(card.talks) + 1
+	var line := int(want.line)
+	var fits_line: bool = line == 0 or line >= int(cap.line)
+	var ok: bool = int(want.salary) <= int(cap.salary) and int(want.role) <= int(cap.role) and fits_line
+	card.years = clampi(int(want.years), 1, 1 if card.loan else 3)
+	card.salary = mini(int(want.salary), int(cap.salary))
+	card.role = ROLES[mini(int(want.role), int(cap.role))]
+	card.line = line if fits_line else int(cap.line)
+	var final := int(card.talks) >= 3
+	var talk: Dictionary = world.verhandlung
+	var pool: Array = talk.ok if ok else (talk.final if final else talk.gegen)
+	card.note = String(pool[rng.randi_range(0, pool.size() - 1)])
+	card.final = final or ok
+	save()
+	return {"ok": ok, "final": final, "text": card.note}
 
 func _official() -> String:
 	return world.officials[int(d.official) % (world.officials as Array).size()]
@@ -848,16 +1152,54 @@ func answer_offer(accept: bool) -> void:
 	var card: Dictionary = d.todo.pop_front()
 	if accept:
 		var club: int = card.club
-		d.contract = {"years": int(card.years), "salary": int(card.salary), "role": card.role}
-		if club == int(d.team):
-			d.next_team = -1
+		var terms := {"years": int(card.years), "salary": int(card.salary), "role": card.role, "line": int(card.line)}
+		if card.loan:
+			d.loan = {"parent": _home_club(), "contract": d.contract}
+			d.contract = terms
+			_mail("leihe", {"verein2": Game.teams[club].name})
+			_headline("leihe", {"verein": Game.teams[club].name})
+			_join(club)
+		elif card.own:
+			d.contract = terms
 		else:
-			d.next_team = club
+			d.contract = terms
+			d.wish = false
 			_mail("wechsel", {"verein": Game.teams[club].name})
 			_headline("wechsel", {"verein": Game.teams[club].name})
-		# Andere offene Angebote dieses Sommers verfallen.
+			_join(club)
+		# Andere offene Angebote dieses Fensters verfallen.
 		d.todo = (d.todo as Array).filter(func(c): return c.kind != "offer")
 	save()
+
+## Im Sommer gilt der Wechsel zur neuen Saison, im Winter sofort.
+func _join(club: int) -> void:
+	if d.window == "winter":
+		_winter_move(club)
+	else:
+		d.next_team = club
+
+## Rückrunde beim neuen Verein: Dessen Liga wird bis zum gleichen Spieltag vorgerechnet.
+func _winter_move(club: int) -> void:
+	var at := int(d.season.round)
+	d.team = club
+	d.club_games = 0
+	var lid := _league_of(club)
+	Game.new_season(club, false, (d.leagues[str(lid)] as Array).map(func(x): return int(x)), lid)
+	Game.season.seed = hash([int(d.seed), int(d.year), 11]) % 1000000000
+	var total: int = (Game.season.rounds as Array).size()
+	while int(Game.season.round) < mini(at, total / 2):
+		Game.simulate_round_after_user([])
+	d.season = Game.season
+	d.log = []
+	d.streak.loss = 0
+	d.line = line_for()
+
+func _end_loan() -> void:
+	d.contract = d.loan.contract
+	d.contract.years = int(d.contract.years) - 1
+	d.next_team = int(d.loan.parent)
+	d.loan = {}
+	_mail("leihe_ende")
 
 func answer_retire(stop: bool) -> void:
 	_tick()
@@ -880,8 +1222,9 @@ func dismiss() -> void:
 ## Sommer vorbei: Vereinswechsel anwenden, nächste Saison anlegen.
 func next_season() -> void:
 	_tick()
+	d.window = ""
 	if int(d.next_team) < 0 and int(d.contract.years) <= 0:
-		d.contract = {"years": 1, "salary": _salary(int(d.team)), "role": d.contract.role}
+		d.contract = {"years": 1, "salary": _salary(int(d.team)), "role": d.contract.role, "line": 0}
 		_mail("vertrag_auto")
 	d.year = int(d.year) + 1
 	d.season_no = int(d.season_no) + 1

@@ -32,7 +32,7 @@ func build() -> void:
 	var top := UI.hbox(8)
 	top.add_child(UI.label(Game.ROLE_NAMES[role], UI.SIZE_SMALL, UI.VOLT, "ExtraBoldItalic"))
 	top.add_child(UI.grow(UI.label("#%d" % int(player.num), UI.SIZE_SMALL, UI.MUTED, "SemiBold")))
-	top.add_child(UI.label(str(roundi(Game.player_fit(player, role) * 100.0)), UI.SIZE_LEAD + 2, UI.CHALK, "BlackItalic"))
+	top.add_child(UI.label(str(PlayerStats.ovr(player, role)), UI.SIZE_LEAD + 2, UI.CHALK, "BlackItalic"))
 	v.add_child(top)
 	var n := UI.label(String(player.last), UI.SIZE_BODY + 3, UI.CHALK, "Bold")
 	n.clip_text = true

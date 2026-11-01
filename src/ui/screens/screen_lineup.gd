@@ -178,12 +178,9 @@ func _show_player(c: PlayerCard) -> void:
 	detail.add_child(n)
 	detail.add_child(UI.label(Game.ROLE_LONG[c.role], UI.SIZE_SMALL, UI.MUTED, "Medium"))
 	detail.add_child(UI.spacer(12))
-	var attrs: Array = [["Tempo", "spd"], ["Schuss", "sho"], ["Pass", "pas"], ["Zweikampf", "tkl"], ["Dribbling", "dri"]]
-	if c.keeper:
-		attrs = [["Torwart", "kpr"]] + attrs
-	for a: Array in attrs:
-		detail.add_child(StatBar.new(a[0], float(p.get(a[1], 0.5)) * 100.0))
-	detail.add_child(UI.spacer(14))
+	for a: Array in PlayerStats.rows(p, c.keeper):
+		detail.add_child(StatBar.new(a[0], float(a[1])))
+	detail.add_child(UI.spacer(8))
 	detail.add_child(UI.label("SAISON", UI.SIZE_TINY, UI.MUTED))
 	var row := UI.hbox(0)
 	for pair: Array in [["SPIELE", int(p.gp)], ["TORE", int(p.goals)], ["VORLAGEN", int(p.assists)], ["PUNKTE", int(p.goals) + int(p.assists)]]:
@@ -192,6 +189,10 @@ func _show_player(c: PlayerCard) -> void:
 		col.add_child(UI.label(str(pair[1]), UI.SIZE_LEAD, UI.CHALK, "ExtraBold"))
 		row.add_child(col)
 	detail.add_child(row)
+	detail.add_child(UI.spacer(6))
+	var note := UI.label(PlayerStats.NOTE, UI.SIZE_TINY - 1, UI.MUTED, "Medium")
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	detail.add_child(note)
 
 func _choose(c: PlayerCard) -> void:
 	if tabs.index > 0 and held != null and held != c:

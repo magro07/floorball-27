@@ -198,6 +198,8 @@ func make_match_cfg(home_idx: int, away_idx: int, humans: Array, extra := {}) ->
 ## bench[0..4] ist die 2. Reihe, bench[5..] die 3. Reihe und Ersatz.
 func team_for_match(idx: int) -> Dictionary:
 	var t: Dictionary = (teams[idx] as Dictionary).duplicate()
+	if career != null:  # Transfers gelten nur im Spielstand.
+		t = career.squad(t)
 	var own: bool = career != null and idx == int(career.d.team)
 	if own:
 		t = career.dress_team(t)
@@ -415,11 +417,16 @@ func _simulate_round(user_result: Array, goals: Array) -> void:
 
 ## Ergebnis einer CPU-Partie. Hängt nur vom Samen ab: Die Zwischenstände in der Drittelpause
 ## und das spätere Ergebnis stimmen dadurch überein. periods: Drittel jedes Tores je Team.
+## Stärke eines Vereins, in der Karriere mit den Transfers aus dem Spielstand.
+func rating_of(idx: int) -> float:
+	var r: float = teams[idx].rating
+	return r if career == null else r + float(career.rating_delta(String(teams[idx].id)))
+
 func sim_game(seed_: int, round_idx: int, h: int, w: int) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([seed_, round_idx, h, w])
-	var rh: float = teams[h].rating + 0.03
-	var rw: float = teams[w].rating
+	var rh: float = rating_of(h) + 0.03
+	var rw: float = rating_of(w)
 	var gh := _poisson(rng, 4.2 * rh / rw)
 	var ga := _poisson(rng, 4.2 * rw / rh)
 	var when := func(n: int) -> Array:
@@ -537,7 +544,7 @@ func _weighted(rng: RandomNumberGenerator, list: Array, weight: Callable) -> Dic
 
 ## Torschützen der CPU-Spiele: Wahrscheinlichkeit folgt Schusswert und echter Trefferquote.
 func _book_sim_goals(rng: RandomNumberGenerator, team: int, n: int) -> void:
-	var t: Dictionary = teams[team]
+	var t: Dictionary = teams[team] if career == null else career.squad(teams[team])
 	var field: Array = (t.players as Array).slice(1) + (t.bench as Array)
 	for i in n:
 		var s := _weighted(rng, field, func(p): return (float(p.goals) + 1.0) * float(p.sho))

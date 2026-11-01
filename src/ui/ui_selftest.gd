@@ -73,7 +73,7 @@ func _career_shot(n: String) -> void:
 			Career.load_world()
 			var f := {"name": "Jonas Falk", "first": "Jonas", "last": "Falk", "num": 17, "pos": "C", "hand": "L", "woman": false, "look": {}}
 			host.open(func() -> Screen: return ScreenCareerNew.new(f))
-		"career0", "career1", "career2", "career3", "career4", "career5":
+		"career0", "career1", "career2", "career3", "career4", "career5", "career6":
 			_career_ready()
 			var tab := int(n.substr(6))
 			host.open(func() -> Screen: return ScreenCareer.new(tab))
@@ -353,10 +353,10 @@ func _tour_career() -> void:
 	await _wait(0.6)
 	_ok(host.screen is ScreenCareer and Game.career != null, "Verein gewählt, Zentrale offen")
 	_ok(FileAccess.file_exists(Game.data_dir + Career.SAVE_FILE), "Karriere gespeichert")
-	for i in 6:
+	for i in 7:
 		await _tap(KEY_E)
 		await _wait(0.25)
-		_ok(host.screen.tabs.index == (i + 1) % 6 or i == 5, "Bereich %d erreichbar" % (i + 1))
+		_ok(host.screen.tabs.index == (i + 1) % 7 or i == 6, "Bereich %d erreichbar" % (i + 1))
 	await _wait(0.2)
 	await _until_screen_matchup()
 	_ok(host.screen is ScreenMatchup and host.select.mode == "career", "Vorbereitung des Karrierespiels")

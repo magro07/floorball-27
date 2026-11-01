@@ -2,7 +2,8 @@ class_name ScreenCareer
 extends Screen
 ## Karrierezentrale: Nächster Schritt, Kalender, Postfach, Schlagzeilen, Profil, Tabelle.
 
-const TABS := ["Zentrale", "Kalender", "Postfach", "Schlagzeilen", "Profil", "Tabelle"]
+const TABS := ["Zentrale", "Kalender", "Postfach", "Schlagzeilen", "Transfers", "Profil", "Tabelle"]
+const PLANS := {"schluessel": "Fest eingeplant", "kader": "Teil des Kaders", "abgabe": "Darf gehen"}
 
 var c: Career
 var tabs: TabStrip
@@ -58,8 +59,10 @@ func _tab(i: int) -> void:
 		3:
 			_news()
 		4:
-			_profile()
+			_transfers()
 		5:
+			_profile()
+		6:
 			_table()
 	refresh_hints()
 	_grab_first.call_deferred()
@@ -260,6 +263,66 @@ func _news() -> void:
 			first = t
 	if first == null:
 		v.add_child(UI.label("Noch keine Schlagzeilen", UI.SIZE_BODY, UI.MUTED, "Medium"))
+
+func _money(v: int) -> String:
+	return "%d €" % v
+
+## Eigener Markt, Transferliste mit Marktwerten, Wechsel der Spielwelt.
+func _transfers() -> void:
+	var row: Control = _fill(UI.hbox(24))
+	var left := UI.vbox(8)
+	left.custom_minimum_size.x = 430
+	row.add_child(left)
+	left.add_child(UI.label("MARKTWERT", UI.SIZE_TINY, UI.MUTED))
+	left.add_child(UI.display(_money(c.my_value()), 58, UI.VOLT))
+	var ct: Dictionary = c.d.contract
+	var fenster: String = {"sommer": "Sommerfenster offen", "winter": "Winterfenster offen"}.get(String(c.d.window), "Fenster geschlossen")
+	left.add_child(_para("STATUS", "%s · %s · Vertrag noch %d Jahr(e)" % [fenster, PLANS.get(String(c.d.plan), ""), int(ct.years)]))
+	if not (c.d.loan as Dictionary).is_empty():
+		left.add_child(_para("LEIHE", "Stammverein: %s" % Game.teams[int(c.d.loan.parent)].name))
+	var wish := OptionRow.choice("Wechselwunsch", ["Nein", "Ja"], int(c.d.wish), func(i: int): c.request_transfer(i == 1))
+	left.add_child(wish)
+	first = wish
+	left.add_child(UI.spacer(6))
+	left.add_child(UI.label("SCOUTS", UI.SIZE_TINY, UI.MUTED))
+	var scouts := c.scout_list()
+	if scouts.is_empty():
+		left.add_child(UI.label("Noch kein Interesse", UI.SIZE_SMALL, UI.MUTED, "Medium"))
+	for e: Dictionary in scouts.slice(0, 5):
+		left.add_child(StatBar.new(String(Game.teams[int(e.club)].name), float(e.level)))
+	left.add_child(UI.spacer(6))
+	left.add_child(UI.label(PlayerStats.NOTE, UI.SIZE_TINY - 1, UI.MUTED, "Medium"))
+	row.add_child(_list_box("TRANSFERLISTE", c.transfer_list(30).map(func(e): return [String(e.name), "%s · %s %d" % [e.club, e.role, int(e.ovr)], _money(int(e.value))])))
+	var log_: Array = (c.d.market.log as Array).slice(0, 30).map(func(e): return [String(e.name), "%s → %s · %d" % [e.from, e.to, int(e.year)], _money(int(e.value))])
+	row.add_child(_list_box("WECHSEL IN DER SPIELWELT", log_))
+
+func _list_box(head: String, rows_: Array) -> Control:
+	var box := UI.grow(UI.vbox(6), true, true)
+	box.add_child(UI.label(head, UI.SIZE_TINY, UI.MUTED))
+	var s := UI.grow(ScrollContainer.new(), true, true)
+	s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	s.follow_focus = true
+	box.add_child(s)
+	var v := UI.grow(UI.vbox(4))
+	s.add_child(v)
+	for r: Array in rows_:
+		var e := UI.vbox(-3)
+		var top := UI.hbox(8)
+		var n := UI.grow(UI.label(String(r[0]), UI.SIZE_SMALL, UI.CHALK, "Bold"))
+		n.clip_text = true
+		top.add_child(n)
+		top.add_child(UI.label(String(r[2]), UI.SIZE_SMALL, UI.VOLT, "Bold"))
+		e.add_child(top)
+		var sub := UI.label(String(r[1]), UI.SIZE_TINY, UI.MUTED, "Medium")
+		sub.clip_text = true
+		e.add_child(sub)
+		v.add_child(e)
+		var tile := RowTile.new([], false, 8.0)
+		tile.custom_minimum_size.y = 8
+		v.add_child(tile)
+	if rows_.is_empty():
+		v.add_child(UI.label("Noch nichts", UI.SIZE_SMALL, UI.MUTED, "Medium"))
+	return box
 
 func _table() -> void:
 	var v := _scroll()
