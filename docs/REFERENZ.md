@@ -57,6 +57,6 @@ Max verlangt ausdrücklich, dass Moves sehr gut eingebaut sind. Jeder Move ist e
 | `tunnel` | Ball durch die eigenen Beine führen |
 | `spin` | Drehung um den Gegner mit Ball |
 | `drag` | Ball seitlich vorbeiziehen, Vorhand zu Rückhand |
-| `bauer` | Bedeutung noch offen, Max klärt das. Bis dahin nicht bauen. |
+| `bauer` | Von hinter dem Tor den Ball direkt neben dem Pfosten reinlegen, meist in einer Kreisbewegung um den Pfosten, sehr nah daran. Fängt der Torwart den Pfosten nicht ab, liegt der Ball drin. |
 
 Regeln sind verbindlich: Ausholen und Durchschwung beim Schlagschuss bleiben unter Hüfthöhe (hoher Stock), und das Spiel des Balls über Kniehöhe ist zu prüfen, auch für den Zorro. Die Spiellogik schlägt das in den IFF-Regeln nach und bildet es nach dem Wortlaut ab.
