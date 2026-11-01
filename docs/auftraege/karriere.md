@@ -16,6 +16,10 @@ Spielerkarriere über mehrere Saisons. Der Spieler erstellt eine eigene Figur (N
 5. **Karriere-Welt:** Vertragsangebote, Vereinswechsel, Berater-Nachrichten, Wechsel in stärkere Ligen, ein fiktives Ausland als Ziel, Berufung in die Nationalmannschaft, Auszeichnungen, Rekorde, Karriere-Statistik, Karriereende.
 6. **Oberfläche:** Eigene Karrierezentrale im bestehenden Design mit Kalender, Postfach, Schlagzeilen, Spielerprofil, alles mit Tastatur, Maus, Gamepad und später Touch.
 
+7. **Spieler-Editor:** Gesicht, Hautton, Frisur, Haarfarbe, Bart, Größe, Statur, Mann oder Frau, Nummer, Schusshand, Schläger, Schuhe, Stutzen, Jubel, mit drehbarer 3D-Vorschau und später änderbar.
+8. **Kader:** In Schnellspiel, Saison und Karriere stellst du aus dem echten Kader selbst auf: Einsatz, Tribüne, Reihen, Positionen, Überzahl, Unterzahl, Torwart, automatisch per Knopf, speicherbar je Team.
+9. **Spielerauswahl:** Vor der Partie wählbar: ganzes Team oder ein bestimmter echter Spieler über `cfg.career_player`.
+
 ## Grenzen bei echten Personen
 
 Vereine und Spieler sind echt. Darum sagen und tun echte Personen nichts Erfundenes außerhalb der Spielsimulation: Interviews führt nur die eigene Figur, Reporter, Berater, Trainer und Funktionäre sind frei erfunden, ebenso Skandale, Verletzungsmeldungen und Gerüchte, die sich nur auf die eigene Figur beziehen dürfen. Schlagzeilen über andere geben nur simulierte Spielergebnisse wieder.
