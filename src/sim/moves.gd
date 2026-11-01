@@ -134,7 +134,7 @@ func _tick_carry(p: SimPlayer, dt: float) -> void:
 		zorro_down(p)
 		return
 	var side: int = sim.attack_side(p.team)
-	if p.pos.x * side > Rink.GOAL_X - 0.3 and absf(p.pos.y) < 2.0 and p.pos.distance_to(Vector2(side * Rink.GOAL_X, 0)) < 2.2:
+	if p.pos.x * side > Rink.GOAL_X - 1.5 and p.pos.distance_to(Vector2(side * Rink.GOAL_X, 0)) < 3.2:
 		sim.keepers.on_zorro(p, signf(p.pos.y) if p.pos.y != 0.0 else 1.0)
 	p.zorro_h = _carry_h(p)
 	p.stick_h = p.zorro_h

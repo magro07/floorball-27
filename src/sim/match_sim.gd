@@ -523,7 +523,7 @@ func _reach(p: SimPlayer, cp: Vector2) -> float:
 func control_chance(p: SimPlayer, rel_speed: float, cp: Vector2, y: float) -> float:
 	var skill := 0.6 * p.skill(p.dribble_stat) + 0.4 * p.skill(p.pass_stat)
 	var hard := clampf((rel_speed - 6.0) / 15.0, 0.0, 1.4)
-	var c := 1.1 - hard * (0.88 - 0.6 * skill)
+	var c := 1.22 - hard * (0.88 - 0.6 * skill)
 	var to := cp - p.pos
 	if to.length() > 0.05:
 		var n := to.normalized()
@@ -555,6 +555,12 @@ func _stick_contact(p: SimPlayer, cp: Vector2, y: float, bv: Vector2) -> void:
 	if p.ot_armed and p.team == (ball.last_touch.team if ball.last_touch else -1):
 		_one_timer_hit(p, bv)
 		return
+	# Abfangen: Der Stock muss in der Bahn sein, der Umkreis allein reicht nicht.
+	var lt := ball.last_touch
+	if lt != null and lt.team != p.team and bv.length() > 6.0 and ball.pass_to != null:
+		if p.blade_point().distance_to(cp) > (0.8 if p.action == "block" else 0.55):
+			p.contact_block_until = time + 0.1
+			return
 	if rng.randf() < control_chance(p, rel, cp, y):
 		var passer := ball.last_touch
 		var was_pass := ball.pass_to
@@ -897,7 +903,7 @@ func _resolve_tackle(p: SimPlayer) -> void:
 		return
 	var from_behind := o.dir().dot((p.pos - o.pos).normalized()) < -0.25
 	var clean := reach_ball < 0.62 and not from_behind and ball.pos.y < SimPlayer.KNEE
-	var ok := 0.34 + 0.42 * p.tackle_stat - 0.2 * o.dribble_stat
+	var ok := (0.34 + 0.42 * p.tackle_stat - 0.2 * o.dribble_stat) * 0.72
 	var foul := (0.42 if from_behind else 0.10) * (1.15 - p.tackle_stat) * 0.62
 	foul *= lerpf(1.5, 0.75, ai[p.team].discipline())
 	if clean:

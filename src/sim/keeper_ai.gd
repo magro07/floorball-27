@@ -87,7 +87,7 @@ func on_bauer(p: SimPlayer, post: Vector2) -> void:
 		return
 	var q := quality(k)
 	k.keeper_seal = signf(post.y)
-	k.keeper_seal_at = sim.time + lerpf(0.38, 0.2, q) + sim.rng.randf() * 0.1
+	k.keeper_seal_at = sim.time + lerpf(0.38, 0.26, q) + sim.rng.randf() * 0.12
 	sim.event.emit("bauer_read", {"player": k})
 
 ## Zorro hinter dem Tor: Schaufel taucht am Pfosten auf, der Torwart geht hin.
@@ -134,7 +134,7 @@ func on_shot(team: int, shooter: SimPlayer, kind: String) -> void:
 	var read: float = ShotModel.TYPES.get(kind, {}).get("read", 0.0)
 	if sim.time < shooter.fake_until:
 		read += 0.06
-	k.keeper_react = maxf(0.05, lerpf(0.2, 0.09, q) + screen * 0.13 + read + sim.rng.randf() * 0.02)
+	k.keeper_react = maxf(0.05, lerpf(0.24, 0.12, q) + screen * 0.13 + read + sim.rng.randf() * 0.02)
 	k.keeper_read = sim.rng.randfn(0.0, lerpf(0.13, 0.04, q)) * (1.0 + screen)
 	k.keeper_track = false
 
@@ -169,7 +169,8 @@ func check_save(prev: Vector3) -> bool:
 			continue
 		# Nahschuss und Bauer: Der Körper steht im Weg, unabhängig von der Ebene.
 		var close := Vector2(b.pos.x, b.pos.z).distance_to(k.pos)
-		if close < (0.42 if k.keeper_seal != 0.0 else 0.34) and b.pos.y < 0.8 and b.vel.length() > 4.0:
+		var sealed := k.keeper_seal != 0.0 and sim.time >= k.keeper_seal_at + 0.06
+		if close < (0.42 if sealed else 0.32) and b.pos.y < (0.95 if sealed else 0.8) and b.vel.length() > 4.0:
 			_save(k, b.pos.z, b.pos.y, side, b.vel.length(), 0.5)
 			return true
 		var px := k.pos.x + side * 0.1
@@ -189,11 +190,11 @@ func _covers(k: SimPlayer, z: float, y: float, side: int) -> bool:
 	var body: float
 	var arm: float
 	if y < 0.3:
-		body = 0.46  # Beine knien breit
+		body = 0.38  # Beine knien breit
 		arm = 0.56
 	elif y < 0.8:
-		body = 0.3
-		arm = 0.58
+		body = 0.26
+		arm = 0.56
 	elif y < 1.3:
 		body = 0.22
 		arm = 0.5

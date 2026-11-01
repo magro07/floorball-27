@@ -185,7 +185,8 @@ func _init():
 	for pair: Array in [[0.85, 0.5], [0.85, 0.9], [0.55, 0.5], [0.55, 0.9]]:
 		print("Dribbling %.2f, Torwart %.2f, Antritt 4 m/s: %s von %d" % [pair[0], pair[1], str(_bauer(n, pair[0], pair[1], Vector2(17.7, 1.9), 4.0)), n])
 	print("Weiter Abstand 2,2 m: ", _bauer(n, 0.85, 0.7, Vector2(18.4, 2.5), 4.0))
-	print("Zu viel Tempo 7 m/s: ", _bauer(n, 0.85, 0.7, Vector2(17.7, 1.9), 7.0))
+	for sp: float in [2.5, 4.0, 5.5, 7.0]:
+		print("Tempo %.1f m/s, Torwart 0.70: " % sp, _bauer(n, 0.85, 0.7, Vector2(17.7, 1.9), sp))
 	print("Von vor dem Tor (nicht erlaubt): ", _bauer(20, 0.85, 0.7, Vector2(14.0, 2.0), 4.0))
 	_section("Drag, Tunnel, Spin, Schussfinte: [überlaufen, misslungen, Ballverlust]")
 	for kind: String in ["drag", "tunnel", "spin", "shot_fake"]:

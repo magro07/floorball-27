@@ -239,7 +239,7 @@ func tackle_foul(p: SimPlayer, o: SimPlayer, behind: bool, near_body: bool) -> v
 		foul("haken", p, o, at)
 	elif near_body and r < 0.3:
 		foul("halten_hart" if r < 0.05 else "halten", p, o, at)
-	elif behind and r < 0.5:
+	elif behind and r < 0.25:
 		foul("stockschlag_hart", p, o, at)
 	elif o.shooting() and r < 0.7:
 		foul("stockschlag", p, o, at)
@@ -262,7 +262,7 @@ func contact(a: SimPlayer, b: SimPlayer, speed: float) -> void:
 		# Ohne Ball: Sperren, wenn der andere gerade den Pass erwartet.
 		if carrier == null or carrier.team != hitter.team or hitter == carrier:
 			return
-		if sim.rng.randf() < 0.04:
+		if sim.rng.randf() < 0.012:
 			foul("sperren", hitter, other, hitter.pos)
 		return
 	var to := (other.pos - hitter.pos).normalized()

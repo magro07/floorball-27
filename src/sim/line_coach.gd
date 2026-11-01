@@ -5,10 +5,10 @@ extends RefCounted
 
 const SLOTS := [SimPlayer.Role.LD, SimPlayer.Role.RD, SimPlayer.Role.C, SimPlayer.Role.LW, SimPlayer.Role.RW]
 const SHIFT := [58.0, 50.0, 44.0, 40.0]  ## Schichtlänge in Sekunden je Stufe
-const TIRED := [0.3, 0.42, 0.52, 0.58]  ## Bei dieser mittleren Ausdauer wird gewechselt
+const TIRED := [0.25, 0.34, 0.42, 0.48]  ## Bei dieser mittleren Ausdauer wird gewechselt
 const REST := 0.022  ## Erholung je Sekunde auf der Bank
-const MIN_SHIFT := 16.0
-const EARLY := [0.003, 0.0008, 0.0002, 0.0]  ## Wechselfehler je Tick in Nähe der Bank
+const MIN_SHIFT := 24.0
+const EARLY := [0.0008, 0.0002, 0.00005, 0.0]  ## Wechselfehler je Tick in Nähe der Bank
 
 var sim: MatchSim
 var lines: Array = [[], []]

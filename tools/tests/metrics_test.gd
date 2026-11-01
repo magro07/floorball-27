@@ -90,6 +90,8 @@ func _behaviour(s: MatchSim, tr: Dictionary) -> void:
 		st[0] = st[0] + DT if wants and slow and not p.busy() else 0.0
 		if st[0] > 1.0:
 			tr["festhaengen"] = tr.get("festhaengen", 0) + 1
+			var why := "wechsel" if p.leaving else ("ball" if s.ball.owner == p else ("chaser" if s.ai[p.team].chaser == p else "sonst"))
+			tr["fest_" + why] = tr.get("fest_" + why, 0) + 1
 			st[0] = 0.0
 		# Bande: Drückt mit Lauf gegen die Wand.
 		var wl := Rink.wall(p.pos, 0.45)

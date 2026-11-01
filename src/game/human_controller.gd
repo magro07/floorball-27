@@ -48,6 +48,9 @@ func _init(s: MatchSim, t: int, keyboard: bool, pad_id: int) -> void:
 	pad = pad_id
 	_load_settings()
 	_select(s.roster[t][SimPlayer.Role.C])
+	var tree: Variant = Engine.get_main_loop()
+	if tree is SceneTree and (tree as SceneTree).root != null:
+		(tree as SceneTree).root.window_input.connect(_on_window_input)
 
 func _load_settings() -> void:
 	var root: Variant = Engine.get_main_loop()
@@ -72,6 +75,17 @@ func _as_list(v: Variant) -> Array:
 	else:
 		out.append(int(v))
 	return out
+
+## Sehr kurze Tastendrücke zwischen zwei Takten: Das Ereignis kommt auch dann an.
+func _on_window_input(e: InputEvent) -> void:
+	if e is InputEventKey and e.pressed and not e.echo and use_keyboard:
+		for n: String in TAP_ACTIONS:
+			if int(e.physical_keycode) in keys.get(n, []):
+				_buffer[n] = BUFFER
+	elif e is InputEventJoypadButton and e.pressed and e.device == pad:
+		for n: String in TAP_ACTIONS:
+			if int(e.button_index) in pads.get(n, []):
+				_buffer[n] = BUFFER
 
 func _select(p: SimPlayer) -> void:
 	if sel != null:
