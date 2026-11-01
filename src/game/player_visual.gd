@@ -646,6 +646,8 @@ func _apply() -> void:
 		var w := [0.15, 0.25, 0.25, 0.35]
 		for k in 4:
 			var b := _spine_bones[k]
+			if b < 0:
+				continue
 			_skel.set_bone_pose_rotation(b, _out_rot[b] * Quaternion(Vector3.UP, _look * w[k]))
 
 	if _pony_on and _pony_bones.size() == 2:

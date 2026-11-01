@@ -635,23 +635,30 @@ func _tour_tutorial() -> void:
 	await _wait(0.5)
 	await _save("tutorial")
 	_key(KEY_D, true)
-	for i in 80:
+	for i in 120:
 		if c.step >= 1:
 			break
-		await get_tree().process_frame
+		await _wait(0.05)
 	_ok(c.step == 1, "Laufen erkannt")
 	_key(KEY_SHIFT, true)
-	for i in 120:
+	for i in 160:
 		if c.step >= 2:
 			break
-		await get_tree().process_frame
+		await _wait(0.05)
 	_ok(c.step == 2, "Sprint erkannt")
 	_key(KEY_SHIFT, false)
 	_key(KEY_D, false)
-	m.sim.take_ball(m.humans[0].sel)
-	await _wait(0.3)
-	await _tap(KEY_J)
-	await _wait(1.0)
+	# Der Testspieler kann den Ball an die KI verlieren, dann versucht er es wie ein Mensch erneut.
+	for versuch in 4:
+		m.sim.take_ball(m.humans[0].sel)
+		await _wait(0.3)
+		await _tap(KEY_J)
+		for i in 30:
+			if c.step >= 3:
+				break
+			await _wait(0.05)
+		if c.step >= 3:
+			break
 	_ok(c.step == 3, "Pass erkannt")
 	await _tap(KEY_ESCAPE)
 	await _wait(0.4)

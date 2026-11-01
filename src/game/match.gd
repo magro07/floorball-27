@@ -195,7 +195,7 @@ func _step_sim(dt: float) -> void:
 			replay.record()
 
 func _show_board() -> void:
-	var c := maxf(sim.clock, 0.0)
+	var c := sim.game_clock()
 	stage.board.show_state(sim.teams[0].abbr, sim.teams[1].abbr, sim.score[0], sim.score[1], "%02d:%02d" % [int(c) / 60, int(c) % 60], str(sim.period))
 
 func _sync_figures(dt: float) -> void:
