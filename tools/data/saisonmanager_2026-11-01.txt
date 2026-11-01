@@ -1,0 +1,550 @@
+T|2447|9639|Blau-Weiß 96 Schenefeld|BW96|Schenefeld|Schulzentrum Achter de Weiden|11|8|2|0|0|6|39|67|6|eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBBcllDIiwiZXhwIjpudWxsLCJwdXIiOiJibG9iX2lkIn19--79fc0d3006dc476bf74839c2f925a0529368d615/68-schenefeld.png
+G|Ben|Mittler|32|3
+G|Bennet|Druminski|95|1
+F|Frederic|Thiele|22|8|8|3|2|0
+F|Christoph|Goers|26|8|3|4|0|0
+F|Marius|Schwartz|2|8|4|3|5|1
+F|Daniel|Czapelka|3|8|2|4|1|0
+F|Christian Alexander|Besch|20|8|5|0|0|0
+F|Justus|Karnath|21|6|2|3|1|0
+F|Georg-Martin|Gahnz|10|6|3|2|1|0
+F|Tim|Glindemann|19|7|0|3|1|0
+F|Benedikt|Fiedrich|7|6|2|1|0|0
+F|Kristers Juris|Kampans|4|3|0|3|0|0
+F|Sören|Gittek|56|7|2|0|3|0
+F|Keno|Volkmann|13|8|1|0|0|0
+T|2447|9640|DJK Holzbüttgen|DJK|Kaarst|Stadtparkhalle|1|7|5|1|1|0|53|31|18|eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBBaDBEIiwiZXhwIjpudWxsLCJwdXIiOiJibG9iX2lkIn19--fe0a992a7b125d3c6b5565547a99431ce4ac606b/202-holzbuettgen.png
+G|Jan|Saurbier|29|3
+G|Maximilian|Karl|1|2
+F|Jarno|Pensikkala|91|7|6|11|0|0
+F|Nils|Hofferbert|8|7|9|7|2|0
+F|Niko|Latvakoski|79|7|11|1|1|0
+F|Joona|Heiskanen|54|7|6|3|9|1
+F|Leo|Häfner|36|7|1|5|1|0
+F|Luis|Mehler|3|6|4|1|0|0
+F|Konrad|Paul|9|6|3|1|0|0
+F|Martin|Krametter|13|4|2|1|0|0
+F|Moritz|Neustadt|24|5|2|1|0|0
+F|Niklas|Stammen|87|5|1|1|0|0
+F|Christopher|Rustemeier|75|6|2|0|0|0
+F|Dennis|Schiffer|21|4|2|0|0|0
+T|2447|9641|Berlin Rockets|BER|Berlin|Sporthalle Havelland-Grundschule|6|7|4|0|0|3|54|51|12|eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBBc2dDIiwiZXhwIjpudWxsLCJwdXIiOiJibG9iX2lkIn19--9666cd17b145a31889e3eb5ec022dc15ef6b47b3/94-berlinrockets.png
+G|Maciej|Jastrzebski|34|3
+G|Leander|Wittig|1|1
+F|Jakub|Matula|15|7|11|8|0|0
+F|Anton|Weyrauch|7|7|7|8|1|0
+F|Vincent|Jordan|17|7|10|5|0|0
+F|Arttu|Äijälä|71|7|3|6|1|0
+F|Leon|Schweiger|20|5|6|2|2|0
+F|Eemil|Laube|5|5|4|3|1|0
+F|Anton|Sehorcz|19|7|3|1|0|0
+F|Alain|Gafner|96|7|3|1|3|0
+F|Adam|Fliegner|23|6|2|2|1|0
+F|Niclas|Lösel|76|6|0|2|1|0
+F|Domenick|Rotgang|91|6|0|2|0|0
+F|Clemens|Bandrock|42|6|0|1|0|0
+T|2447|9642|ETV Piranhhas Hamburg|ETV|Hamburg|Sporthalle Hoheluft|10|8|2|1|0|5|35|46|8|eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBBcjhDIiwiZXhwIjpudWxsLCJwdXIiOiJibG9iX2lkIn19--93b96ebe97b4b8c0baf5a60d48f28023dd002559/81.png
+G|Nicolas|Flathmann|1|3
+G|Jonas|Jens|94|2
+F|Luca|Vogel|7|7|9|4|0|0
+F|Jonathan Tore|Heins|57|7|3|4|0|0
+F|Paul|Dall|36|8|2|4|0|0
+F|Felix|Braun|14|7|2|4|1|0
+F|Luis|Moes|6|6|4|2|0|0
+F|Flemming Per|Kühl|17|8|5|0|1|0
+F|Meinert|Wardetzki|13|8|3|0|0|0
+F|Birger|Dethlefsen|18|8|1|2|0|0
+F|Olli-Oskari|Suonmaa|25|6|1|2|0|0
+F|Friedo|Bohls|15|6|2|1|0|0
+F|Tjorven|Dethlefsen|4|6|1|1|2|0
+F|Jason|Tsiakas|3|7|0|1|0|0
+T|2447|9643|Floor Fighters Chemnitz|FFC|Chemnitz|Schlossteichhalle|7|8|3|1|1|3|42|39|12|eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBBc29DIiwiZXhwIjpudWxsLCJwdXIiOiJibG9iX2lkIn19--ef8a218a244b1d7a868e6089fcec4093c75f31a9/96-chemnitz.png
+G|Lukas|Thieme|1|3
+G|Paul|Neubert|19|2
+F|Aatu|Tommila|49|8|8|9|2|0
+F|Hannes|Langenstraß|21|8|7|4|2|0
+F|Valentin|Müller|55|8|5|2|0|0
+F|Leevi|Väänänen|11|8|4|3|0|0
+F|Jussi-Pekka|Raitanen|71|8|4|3|1|0
+F|Nooa|Laurila|64|8|1|5|0|0
+F|Viljami|Hana|8|8|3|2|0|0
+F|Magnus-Ernst|Scholz|77|8|3|1|0|0
+F|Miro|Valkonen|22|8|2|1|2|0
+F|Camill|Wagner|2|8|0|2|0|0
+F|Felix|Liebe|13|8|1|1|0|0
+F|Maximilian|Schröder|31|8|1|0|0|0
+T|2447|9644|MFBC Leipzig|MFBC|Leipzig||4|8|3|2|0|3|47|37|13|eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBBc0FDIiwiZXhwIjpudWxsLCJwdXIiOiJibG9iX2lkIn19--8d2722e2de5e6671dc4eb95d945efbdfccb63ca6/82-mfbcleipzig.png
+G|Jannis|Michaelis|41|3
+G|Ville|Pesonen|59|3
+F|Mark-Oliver|Bothe|44|7|10|5|0|0
+F|Radim|Kühnel|22|8|4|6|3|0
+F|Svenson|Hoppe|8|8|3|6|0|0
+F|Veeti|Nieminen|86|5|8|0|1|0
+F|Kim|Lundelin|10|8|3|5|0|0
+F|Florian|Hannes|47|8|3|2|0|0
+F|Jonas|Damm|5|5|1|3|0|0
+F|Antti|Koistinen|30|8|1|3|1|0
+F|Benedikt|Richardon|34|8|3|0|1|0
+F|Timon|Kern|13|7|3|0|0|0
+F|Bastian|Einecke|2|5|1|1|0|0
+F|Felix|Linke|38|8|1|0|2|0
+T|2447|9645|SC DHfK Leipzig|DHfK|Leipzig|Sporthalle am Rabet|5|8|4|0|1|3|56|51|13|eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBBdUVDIiwiZXhwIjpudWxsLCJwdXIiOiJibG9iX2lkIn19--099f74532333b459e409285d8be2e9e46c59da51/125-dhfkleipzig.png
+G|Erik|Freund|61|2
+G|Jonah|Koop|32|2
+F|Juuso|Suotula|27|8|9|11|3|0
+F|Leo|Saarinen|12|8|13|6|1|0
+F|Tuomas|Hirn|65|8|5|7|1|0
+F|Kristers|Babris|52|5|4|5|0|1
+F|Lucas|Frommhold|51|8|3|5|0|0
+F|Jesaja|Hummel|17|7|3|3|0|0
+F|Pit|Seifert|16|6|5|0|0|0
+F|Julius|Ondruschka|11|8|3|1|1|0
+F|Paul|Siegmund|97|8|4|0|0|0
+F|Leonard|Gunstheim|9|8|1|2|0|0
+F|Tobias|Klamt|83|8|0|2|0|0
+F|Johann|Fohrenkamm|22|7|0|2|2|0
+T|2447|9646|SSF Dragons Bonn|SSF|Bonn|Sportpark Nord|9|8|3|0|2|3|49|46|11|eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBBZ01EIiwiZXhwIjpudWxsLCJwdXIiOiJibG9iX2lkIn19--2871fe1a07ff804a1358d322f7701e574507ceeb/168.png
+G|Paskal|Kammer|94|3
+G|Mats|Wendtland|93|3
+F|Florian|Weißkirchen|7|8|9|7|0|0
+F|Lukas|Kucera|18|8|6|9|2|1
+F|Mikael|Kiukkonen|72|8|7|6|0|0
+F|Jan|Zwak|29|8|8|2|0|0
+F|Adrian|Stein|9|8|7|2|0|0
+F|Felix|Künnecke|96|8|4|1|2|0
+F|Martin|Sulc|3|8|3|2|2|0
+F|Janos|Bröker|10|3|1|2|0|0
+F|Boran|Jäger|53|6|0|3|0|0
+F|Veit|Bammel|20|8|0|2|0|0
+F|Elias|Rensing|19|8|2|0|0|0
+F|Renàrs|Capars|98|7|1|1|0|0
+T|2447|9647|UHC Sparkasse Weißenfels|WSF|Weißenfels|Sporthalle West|2|8|5|1|1|1|54|40|18|eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBBc0VDIiwiZXhwIjpudWxsLCJwdXIiOiJibG9iX2lkIn19--21ffc5b6bc373841f747833a6d7440814f562e1f/84-weissenfels.png
+G|Ivo|Sikora|9|3
+G|Konstantin|Kahlmann|2|2
+F|Markuss|Januševskis|18|8|7|8|2|1
+F|Hannes|Kowalewicz|77|8|11|3|2|0
+F|Max|Gäbler|11|8|7|4|0|0
+F|Florian|Böttcher|4|8|4|7|3|1
+F|Karo|Kantola|19|7|8|2|0|0
+F|Tim|Böttcher|15|8|4|4|0|0
+F|Niklas Janne|Blanke|27|8|4|4|0|0
+F|Jonas|Pohl|8|7|3|3|0|0
+F|Phillip|Weigelt|71|8|2|3|0|0
+F|Jan|Berbig|10|8|1|2|4|0
+F|Linus|Wächter|12|8|0|3|2|0
+F|Luca-Leon|Beyrich|29|8|1|1|0|0
+T|2447|9648|Unihockey Igels Dresden|UID|Dresden|Sporthalle Gemeinschaftsschule Campus Cordis|3|8|4|1|0|3|53|35|14|eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBBb3dDIiwiZXhwIjpudWxsLCJwdXIiOiJibG9iX2lkIn19--299d39f90d9c5041b9a453da3e1f33cbeaa43633/16-dresdenigels.png
+G|Martin|Benes|30|3
+G|Benno|Gohrbandt|69|2
+F|Patrik|Rozkovec|22|8|10|14|1|0
+F|Jakub|Pecha|23|8|8|7|0|0
+F|Tomas|Nushart|4|8|9|4|0|0
+F|Daniel|Hulič|29|8|4|4|4|0
+F|Maarten|Mittmann|35|8|4|2|2|0
+F|Florian|Schreiber|24|8|5|0|0|0
+F|Marek|Mandler|3|7|2|3|0|0
+F|Tim|Trebal|32|4|4|1|0|0
+F|Milan|Tichy|9|6|2|2|3|1
+F|Gabriel|Bonifacio|15|6|2|0|0|0
+F|Marcel|Schulze|51|7|1|0|1|0
+F|Bruno|Haltenorth|10|7|1|0|0|0
+T|2447|9649|FBC München|FBC|München|Bildungscampus Riem|12|8|1|0|1|6|30|65|4|eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBBb1VEIiwiZXhwIjpudWxsLCJwdXIiOiJibG9iX2lkIn19--b751efcff2df3a6907df817e2fb9fd67cfd691b0/184-fbcmuenchen.png
+G|Paul|Stempfle|20|4
+F|Richard|Kellenberger|18|7|9|3|0|0
+F|Imo|Ziemendorf|3|7|6|5|3|0
+F|Yannik|Zölzer|8|8|2|3|1|0
+F|Paul|Handrich|95|6|4|0|2|0
+F|Asko|Heinaro|15|7|1|2|0|1
+F|Maxim|Zhushman|17|5|2|1|0|0
+F|Mikuláš|Nebrensky|48|8|0|2|3|0
+F|Arthur|Sobe|22|5|1|1|1|0
+F|Lukas|Cordes|31|6|1|0|0|0
+F|Moritz|Franz|28|6|1|0|1|0
+F|Tim-Volkan|Adolphs|76|2|0|0|1|0
+F|Julian|Klados|60|4|0|0|0|0
+T|2447|9650|VfL Red Hocks Kaufering|RHK|Kaufering|Sportzentrum Kaufering|8|8|4|0|0|4|28|32|12|eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBBbTBLIiwiZXhwIjpudWxsLCJwdXIiOiJibG9iX2lkIn19--1d65c39bc9bf93d1aa11cdc50ead5f0af5db1fa7/Red_Hocks_Logo_quadratisch.png
+G|Dominik|Bürger|1|3
+G|Felix|Schröppel|76|3
+F|Johannes|Probst|7|8|6|7|3|0
+F|Pascal|Rieß|84|8|2|3|2|0
+F|Eetu|Simola|79|8|2|3|3|0
+F|Tobias|Hutter|37|8|2|1|4|0
+F|Gregor|Denk|52|8|3|0|0|0
+F|Miro|Akerlund|53|8|2|1|0|1
+F|Ferdinand|Reichenberger|15|5|1|2|0|0
+F|Benedikt|Föhr|9|8|2|0|1|0
+F|Jonas|Knaus|33|8|0|1|0|0
+F|Daniel|Wipfler|26|8|1|0|0|0
+F|Raphael|Heinzelmann|17|8|1|0|0|0
+F|Jonathan|Krevet|11|7|0|0|0|0
+T|2448|9651|Dümptener Füchse|DÜFÜ|Mülheim an der Ruhr|Sporthalle Holzstraße|3|5|3|0|0|2|42|18|9|eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBBcVVDIiwiZXhwIjpudWxsLCJwdXIiOiJibG9iX2lkIn19--1da02e84c7c35c1b43f675ac9a201d919cf190df/46-dumpten.png
+G|Vivian|Jung|29|3
+G|Lena|Baccus|11|2
+F|Winona|Jürgens|9|5|9|9|1|0
+F|Anna-Lena|Best|7|4|14|4|0|0
+F|Nuria|Guerbouj|26|5|2|4|1|0
+F|Laura|Göbel|4|4|3|2|0|0
+F|Franziska|Kallweit|18|5|3|1|0|0
+F|Regina|Safenreider|19|5|2|2|0|0
+F|Janika|Willingmann|47|4|2|2|0|0
+F|Svea|André|17|5|2|1|0|0
+F|Gwen|Bleckmann|47|4|1|1|0|0
+F|Mila|Strüngmann|6|3|1|1|0|0
+F|Lea|Kern|8|2|0|0|0|0
+F|Tanja|Lingelbach|16|4|0|0|0|0
+T|2448|9652|ETV Lady Piranhhas Hamburg|ETV|Hamburg|Sporthalle Hoheluft|6|5|1|1|0|3|17|27|5|eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBBcjhDIiwiZXhwIjpudWxsLCJwdXIiOiJibG9iX2lkIn19--93b96ebe97b4b8c0baf5a60d48f28023dd002559/81.png
+G|Leonie|Korth|31|3
+G|Mieke|Flathmann|1|1
+F|Patrizia|Eikhorst|7|5|4|1|0|0
+F|Lara|Nethe|12|5|2|2|0|0
+F|Katharina|Meyer|11|4|1|3|0|0
+F|Annika|Drews|17|5|3|0|0|0
+F|Annika|Ebeling|37|4|1|1|0|0
+F|Nele|Gerlach|19|4|0|1|0|0
+F|Julia|Diesener|15|4|0|1|0|0
+F|Lea Marie|Blumenstiel|2|4|0|0|1|0
+F|Hanna|Petersen|28|5|0|0|2|0
+F|Laura|Korth|3|3|0|0|0|0
+F|Talissa Sarah|Sommer|16|4|0|0|0|0
+F|Amanda|Ostermeier|13|3|0|0|0|0
+T|2448|9653|Floorball BB United|FBBU|Berlin|Sporthalle Rennbahnstraße|5|5|2|0|0|3|19|27|6|eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBBcVlEIiwiZXhwIjpudWxsLCJwdXIiOiJibG9iX2lkIn19--85be4aa99ab7f4ad94bb8baa6b23d9a438ec4f1c/Floorball-BB-bordaux.png
+F|Julia|Nemitz|27|3|5|3|0|0
+F|Johanna|Zoberbier|23|5|2|4|1|0
+F|Daria|Horošina|77|5|4|0|0|0
+F|Ella|Kittke|72|5|2|1|1|0
+F|Christina|Schröder|13|5|2|1|0|0
+F|Dominika|Tomaszczenik|69|4|0|3|0|0
+F|Lara|Erdmann|11|5|2|0|0|0
+F|Greta|Hentschel|17|5|0|1|0|0
+F|Annika|Weyrauch|8|5|0|1|0|0
+F|Carolin|Piorun|19|5|0|1|0|0
+F|Lea Maria|Deterding|3|5|0|0|0|0
+F|Joline|Hübsch|10|5|0|0|0|0
+T|2448|9654|Floor Fighters Chemnitz|FFC|Chemnitz|Schlossteichhalle|8|5|0|0|0|5|8|56|0|eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBBc29DIiwiZXhwIjpudWxsLCJwdXIiOiJibG9iX2lkIn19--ef8a218a244b1d7a868e6089fcec4093c75f31a9/96-chemnitz.png
+G|Emelie-Sophie|Loos|99|3
+F|Marie|Suske|93|4|2|1|0|0
+F|Johanne|Busse|21|4|1|1|0|0
+F|Vanessa|Kaiser|11|4|1|1|1|0
+F|Lisa-Marie|Möbius|42|5|0|1|0|0
+F|Selma|Busse|20|4|1|0|0|0
+F|Anja|Krüger|70|4|0|1|0|0
+F|Malika|Agouzoul|23|5|0|0|0|0
+F|Sandrine|Händel|12|4|0|0|0|0
+F|Tina|Lohrmann|8|5|0|0|0|0
+F|Luise|Matthes|36|4|0|0|0|0
+F|Lena Barbara|Wohlrab|15|3|0|0|0|0
+F|Lina|Großer|22|3|0|0|0|0
+T|2448|9655|MFBC Leipzig|MFBC|Leipzig||1|5|5|0|0|0|51|9|15|eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBBc0FDIiwiZXhwIjpudWxsLCJwdXIiOiJibG9iX2lkIn19--8d2722e2de5e6671dc4eb95d945efbdfccb63ca6/82-mfbcleipzig.png
+G|Justine|Werner|91|3
+F|Taia|Lehikoinen|76|5|5|8|0|0
+F|Kiia-Mari|Avikainen|54|5|9|4|0|0
+F|Alexandra|Kürth|3|5|8|4|0|0
+F|Lilly|Fiedler|90|5|9|2|0|0
+F|Svenja|Klingner|21|5|3|3|0|0
+F|Amelie|Kürschner|50|5|2|3|0|0
+F|Virginia|Kunkel|8|5|3|1|0|0
+F|Wiebke|Richter|30|5|1|3|0|0
+F|Nathalie|Berger|13|5|1|2|0|0
+F|Eileen|Winter|77|5|2|0|1|0
+F|Emma|Schröferl|85|5|0|2|0|0
+F|Pauline|Könze|19|5|1|0|0|0
+T|2448|9656|Red Devils Wernigerode|RDW|Wernigerode|Sporthalle "Unter den Zindeln"|7|5|1|0|1|3|22|33|4|eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBBb0VDIiwiZXhwIjpudWxsLCJwdXIiOiJibG9iX2lkIn19--5d37247c79d0a7342f8295f09129cbd9d5e7a2ec/2-wernigerode.png
+G|Jacqueline|Fiedler|4|3
+G|Anny Lee|Ellenberg|39|2
+F|Riana|Mena König|5|4|4|6|0|0
+F|Henrike|Jäschke|19|5|3|2|0|0
+F|Sina|Bothe|66|4|4|1|0|0
+F|Felina|Weber|34|3|1|4|0|0
+F|Kim Luisa|Adam|11|5|1|3|1|0
+F|Leonie|Schubert|24|5|4|0|0|0
+F|Laura|Sommer|23|3|0|0|0|0
+F|Lina|Deutsch|26|3|0|0|0|0
+T|2448|9657|SSF Dragons Bonn|SSF|Bonn|Sportpark Nord|2|5|4|0|0|1|29|13|12|eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBBZ01EIiwiZXhwIjpudWxsLCJwdXIiOiJibG9iX2lkIn19--2871fe1a07ff804a1358d322f7701e574507ceeb/168.png
+G|Linnea|Könnecke|55|3
+F|Anika|Weißkirchen|15|5|7|4|0|0
+F|Theresa|Beppler-Alt|6|5|8|1|0|0
+F|Katariina|Väre|67|5|6|1|0|0
+F|Wiesje|Wischer|28|5|1|4|0|0
+F|Lara|Ulrich|22|4|3|1|0|0
+F|Emma|Fischbach|19|5|1|3|0|0
+F|Elena|Bröker|4|4|2|1|1|0
+F|Jana|Feix|13|5|0|2|0|0
+F|Sarah|Olfe|31|5|0|1|0|0
+F|Friederike|Schlotmann|3|5|0|1|0|0
+F|Iliana|Cafaltzis|7|4|0|1|1|0
+F|Sina|Harbsmeier|29|4|0|1|0|0
+T|2448|9658|UHC Sparkasse Weißenfels|WSF|Weißenfels|Stadthalle|4|5|3|0|0|2|25|30|9|eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBBc0VDIiwiZXhwIjpudWxsLCJwdXIiOiJibG9iX2lkIn19--21ffc5b6bc373841f747833a6d7440814f562e1f/84-weissenfels.png
+G|Sophie|Reber|97|1
+F|Sarah|Kleinschmidt|16|4|6|3|0|0
+F|Leonie|Vogt|3|5|6|2|0|0
+F|Jette|Fallei|11|5|4|3|1|0
+F|Vanessa|Weikum|8|3|4|1|0|0
+F|Anne|Berbig|20|5|1|1|0|0
+F|Hayley-Jane|Tropschug|55|3|0|2|0|0
+F|Lilly-Frances|Tropschug|18|5|0|1|0|0
+F|Julia|Bärthel|14|5|0|1|0|0
+F|Emma|Zimmermann|25|5|0|1|0|0
+F|Milena|Schlosser|17|4|1|0|0|0
+F|Virginia|Melzian|22|5|0|0|0|0
+F|Karla|Weser|32|5|0|0|0|0
+T|2449|9659|Baltic Storms|BAL|Kiel|Tallinnhalle|2|5|3|1|1|0|34|22|12|eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBBcjBDIiwiZXhwIjpudWxsLCJwdXIiOiJibG9iX2lkIn19--0d9a802854e3b7b744a344e520e2d0a96187e1ca/79-kielerfloorballclub.png
+G|Bo Lenne|Rahn|19|3
+G|Ben|Mittler|1|2
+F|Finnjus Jonathan|Momsen|91|5|6|8|0|0
+F|Lennart|Thiesen|13|5|9|1|2|0
+F|Oliver Frederic|Puschmann|16|5|6|1|1|0
+F|Namgyal|Vogl|15|5|1|5|1|0
+F|Kevin|Deutscher|8|5|3|2|1|0
+F|Jakob|Christiansen-Lenger|21|5|2|2|0|0
+F|Vincent Luca|Scheidner|14|4|2|2|1|0
+F|Kristoffer|Zinke|9|5|1|3|0|0
+F|Lasse|Thiesen|7|5|0|2|1|0
+F|Jannes|Meyer-Burgdorf|6|3|0|2|1|0
+F|Thilo|Jablonski|38|5|1|0|0|0
+F|Jesse|Richter|5|3|0|1|3|0
+T|2449|9660|Dümptener Füchse|DÜFÜ|Mülheim an der Ruhr|Sporthalle Holzstraße|7|5|1|1|1|2|31|25|6|eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBBcVVDIiwiZXhwIjpudWxsLCJwdXIiOiJibG9iX2lkIn19--1da02e84c7c35c1b43f675ac9a201d919cf190df/46-dumpten.png
+G|Till|Reimer|89|2
+F|Tim|Osterkamp|15|5|7|6|1|0
+F|Aapo|Levomäki|18|4|5|2|1|0
+F|Jens|Kürbis|12|3|2|1|0|0
+F|Jannis|Kempkes|5|5|0|3|0|0
+F|Yong Hun|Jo|16|4|2|1|3|0
+F|Christopher|Rustemeier|59|2|0|3|0|0
+F|Niklas|Skalix|71|5|2|0|2|0
+F|Markus|Jendrike|8|3|1|1|0|0
+F|Sergey|Wolff|21|4|2|0|0|0
+F|Gustav|Leiterer|29|5|1|0|0|0
+F|Maximilian|Braun|14|5|0|1|4|0
+F|Felix|Gleiniger|43|5|1|0|0|0
+T|2449|9661|ETV Piranhhas Hamburg II|ETV II|Hamburg|Sporthalle Hoheluft|9|5|0|1|0|4|13|36|2|eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBBcjhDIiwiZXhwIjpudWxsLCJwdXIiOiJibG9iX2lkIn19--93b96ebe97b4b8c0baf5a60d48f28023dd002559/81.png
+G|Niclas|Schreitz|93|3
+G|Leonie|Korth|31|2
+F|Felix|Vatterodt|16|5|2|1|0|0
+F|Janne Petteri|Wolter|35|5|1|2|0|0
+F|Jakob|Neise|11|4|2|1|0|0
+F|Max|Schwichtenberg|12|5|2|0|2|0
+F|Jussi|Kursula|18|5|2|0|0|0
+F|Johann|Willeke|10|3|2|0|0|0
+F|Niklas|Koschwitz|8|3|0|2|0|0
+F|Mads|Ebeling|59|5|1|0|1|0
+F|Carl|von Bismarck|26|2|1|0|1|0
+F|Bennet|Friedrich|7|5|0|0|1|0
+F|Moritz|Vatterodt|13|5|0|0|1|0
+F|Philipp|Blümke|24|4|0|0|0|0
+T|2449|9662|Frankfurt Falcons|FRF|Frankfurt|Sportpark Preungesheim|8|5|1|0|3|1|24|24|6|eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBBdTRDIiwiZXhwIjpudWxsLCJwdXIiOiJibG9iX2lkIn19--8867287c14b39ce0e32bf1158e34b03482310a2c/141-frankfurtberkersheim.png
+G|Adam|Banachowicz|1|3
+G|Oliver|Hoffmann|73|3
+F|Anjo|Kehder|11|4|6|3|0|0
+F|Patrick|Eichner|34|5|5|4|0|0
+F|Philipp|Härter|47|5|4|4|0|0
+F|Moritz|Hörbe|10|4|2|2|1|0
+F|Lasse|Könnecke|3|5|1|2|1|0
+F|Leander|Sauerbrey|32|5|0|3|1|0
+F|Dominik|Rudin|21|4|2|1|0|0
+F|Daniel|Mudra|28|5|1|1|4|0
+F|Anton|Kromer|14|4|2|0|3|0
+F|Christian|Stern|23|3|0|0|1|0
+F|Tom Julian|Rienecker|15|5|0|0|1|0
+F|Laurens|Schmitt|19|4|0|0|0|0
+T|2449|9663|Hannover 96|H96|Hannover|Leibnizschule|10|5|0|0|0|5|32|61|0|eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBBcGtDIiwiZXhwIjpudWxsLCJwdXIiOiJibG9iX2lkIn19--469ba9d9e978381d2462d35e7ae759a45e360c1d/32-hannover96.png
+G|Tim|Bandorf|92|3
+G|Henrik|Wolf|91|1
+F|Benedikt|Stubbe|23|5|10|12|2|0
+F|André|Berens|9|5|11|3|0|0
+F|Fabian|Wolff|20|5|0|5|2|0
+F|Kjell|Seidel|26|4|2|0|0|0
+F|Matthias|Kreienborg|95|4|1|0|1|0
+F|Jessica|Schulz|10|5|0|1|0|0
+F|Maximilian|Sichert|7|5|0|1|0|0
+F|Kirill|Baskal|33|3|1|0|0|0
+F|Arsenij|Basakov|15|3|1|0|1|0
+F|Tim|Brömer|74|2|1|0|0|0
+F|Robert|Wohlgehagen|72|5|0|0|0|0
+F|Patrick|Alt|16|5|0|0|1|0
+T|2449|9664|Lilienthaler Wölfe|TVL|Lilienthal||1|5|3|1|1|0|41|27|12|eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBBb0lDIiwiZXhwIjpudWxsLCJwdXIiOiJibG9iX2lkIn19--a55ee433e6e6af5626b32a19b768b8f47955f7a9/3-lilienthal.png
+G|Milan Alexander|Urumovic|96|3
+G|Theo|Steppuhn|93|2
+F|Marvin|Eilers|79|5|9|7|0|0
+F|Jonas|Helfer|56|5|4|4|0|0
+F|Felix Matthias|Schneider|18|5|4|3|1|0
+F|Erik|Ebbinghaus|10|5|4|3|0|1
+F|Luke|Plenge|12|5|3|4|1|0
+F|Tom|Bacher|68|5|3|1|0|0
+F|Ravn|Mühlberg|29|5|2|2|0|0
+F|Fabian|Diaz de Armas|22|4|2|2|0|0
+F|Jan|Hoffmann|8|3|1|2|0|0
+F|Paul|Röttger|24|2|2|0|0|0
+F|Jonas|Schneider|16|5|1|0|0|0
+F|Malte Simon|Wedde|89|4|0|1|0|0
+T|2449|9665|SSF Dragons Bonn II|SSF II|Bonn|Sportpark Nord|4|5|3|0|1|1|36|25|10|eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBBZ01EIiwiZXhwIjpudWxsLCJwdXIiOiJibG9iX2lkIn19--2871fe1a07ff804a1358d322f7701e574507ceeb/168.png
+G|Vincent|Kaufmann|1|3
+G|Jona|Hesse|31|2
+F|Juri|Spitz|87|5|5|3|1|0
+F|Aaron|Niketta|27|4|2|4|0|0
+F|Caspar|Gutekunst|18|3|2|3|0|0
+F|Lasse|Schöneseiffen|81|4|2|3|1|0
+F|Samuel|Klose|64|5|3|1|2|0
+F|Samuel|Enns|42|5|0|3|0|0
+F|Andreas|Pikuzo|17|4|2|1|0|0
+F|Leander|Leyhe|28|1|2|1|0|0
+F|Anto|Magunia|89|5|2|0|1|0
+F|Jannik|Grumbach|44|5|2|0|0|0
+F|Ben|Grote|8|4|1|1|1|0
+F|Boran|Jäger|53|2|1|1|1|0
+T|2449|9666|TSV Tollwut Ebersgöns|EBG|Pohlgöns|Mehrzweckhalle Kirch-/Pohl-Göns|3|5|2|2|1|0|34|31|11|eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBBczhDIiwiZXhwIjpudWxsLCJwdXIiOiJibG9iX2lkIn19--f9f990ec09d301e548f42ed17a0144c575e5f915/103-ebersgoens.png
+G|Jan Alexander|Knoop|40|3
+G|Yannis|Röhrig|52|3
+F|Leon|Geib|71|5|8|5|0|0
+F|Anton|Hautzel|98|4|6|6|0|0
+F|Lian|Rau|7|3|3|3|0|0
+F|Florian|Beppler-Alt|26|4|4|1|0|0
+F|Johan|Gallwitz|20|5|5|0|1|0
+F|Marius|Herrmann|14|3|1|3|0|0
+F|Claudius|Götz|19|5|2|1|0|0
+F|Martin|Meyer|12|4|0|3|0|0
+F|Jonas|Linke|30|4|1|1|0|0
+F|Ruben|Mbazira|5|1|0|1|0|0
+F|Wilhelm|Müller|73|3|1|0|0|0
+F|Lasse|Kröll|13|5|0|0|2|0
+T|2449|9667|TV Eiche Horn Bremen|TVEH|Bremen|Sportzentrum Eiche Horn|5|5|3|0|0|2|22|19|9|eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBBdjhDIiwiZXhwIjpudWxsLCJwdXIiOiJibG9iX2lkIn19--82df7ea02829848ccb5ffea25efec9047e58b790/163-eichehornbremen.png
+G|Pavel|Lubentsov|72|3
+G|Enno|Appenrodt|86|2
+F|Daniel|Serafiniak|8|4|3|3|1|0
+F|Jonathan|Eidam|23|5|5|1|0|0
+F|Ben|Schönfelder|7|5|1|4|1|0
+F|Léonard|Hoffmann|14|4|1|3|0|0
+F|Denis|Komarov|17|5|1|2|1|0
+F|Etienne-Paul|Hoffmann|11|3|1|1|0|0
+F|Hannes|Klimbert|79|2|1|1|0|0
+F|Simon|Ziegler|27|5|1|0|0|0
+F|Yannic|Hamann|10|5|1|0|0|0
+F|Per|Gerdsen|22|5|0|0|2|0
+F|Tobias|Schmidt|42|4|0|0|0|0
+F|Jeske|Grimpen|9|3|0|0|0|0
+T|2449|9668|ASV Köln|ASV|Köln|ASV-Halle|6|5|1|2|0|2|23|20|7|eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBBdUlDIiwiZXhwIjpudWxsLCJwdXIiOiJibG9iX2lkIn19--16fd787890b5303bb9ab8c814aff72fe24b06a0d/126-asvkoeln.png
+G|David|Schörmann|51|2
+G|Samuel Oskar Jonas|Börlin|1|2
+F|Noah|Eis|44|5|2|1|0|0
+F|Till|Braun|95|5|1|2|1|0
+F|Henry|Schäfer|20|5|2|1|1|0
+F|Immanuel|Wicke|11|3|2|1|0|0
+F|Max|Bückers|8|5|2|0|1|0
+F|Louis|Kühr|95|4|1|1|2|0
+F|Kai Alexander|Sicora|57|5|1|0|1|0
+F|Lukas|Lüke|30|2|0|1|0|0
+F|Manuel|Schächinger|17|3|0|1|0|0
+F|Patrick|Franke|10|4|0|0|0|0
+F|Louis-Serge|Mosscherin|71|2|0|0|0|0
+F|Sarah|Olfe|31|3|0|0|0|0
+T|2450|9669|Eisbären Juniors|EJB|Berlin|Sporthalle Rennbahnstraße|1|3|3|0|0|0|33|18|9|eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBBaDREIiwiZXhwIjpudWxsLCJwdXIiOiJibG9iX2lkIn19--46e9add141d655af238fc400486fd85f423c5162/203-berlinjuniors.png
+G|Patrick|Hering|55|3
+G|Benjamin|Voigt|44|3
+F|David|Mix|34|3|10|7|1|0
+F|Mio|Sikiö|29|3|5|4|0|0
+F|Lukas|Wangnet|97|3|2|4|0|0
+F|Florian|Pajonzeck|91|3|2|2|0|0
+F|Nikolaas|Grebe|38|3|3|1|0|0
+F|Oscar|Galow|53|3|0|2|1|0
+F|Simon|Janiszewski|3|3|2|0|0|0
+F|Nguyen Long|Vu|88|3|0|1|1|0
+F|Chris David|Pajonzeck|77|2|0|1|0|0
+F|Henrik|Hänelt|93|1|0|1|1|0
+F|Fabian|Block|10|2|0|0|0|0
+F|Georg|Thiele|52|2|0|0|0|0
+T|2450|9670|ESV Ingolstadt Schanzer Ducks|ESV|Ingolstadt|Bezirkssportanlage Nord-Ost|5|3|1|0|1|1|18|24|4|eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBBdE1DIiwiZXhwIjpudWxsLCJwdXIiOiJibG9iX2lkIn19--d7e33dc7884c5a019cfb75992f9725dc06708cae/109-ingolstadt.png
+G|Lukas|Ignatzek|51|1
+F|Maximilian|Hager|22|2|4|2|1|0
+F|Michael|Bachmann|86|2|1|4|1|0
+F|Tim|Rossié|26|2|3|1|1|0
+F|Felix|Melchior|94|2|0|2|1|0
+F|Finn|Ernst|25|2|1|1|0|0
+F|Nico|Willkomm|7|2|2|0|2|0
+F|Simon|Demmel|5|2|0|1|1|0
+F|Jannik|Melchior|10|2|1|0|1|0
+F|Leon|Schneider|96|3|0|0|1|0
+F|Kevin|Kleber|68|2|0|0|0|0
+F|Max|Eberle|9|1|0|0|0|0
+F|Hannes|Priller|20|1|0|0|0|0
+T|2450|9671|FC Rennsteig Avalanche|RSA|Neuhaus am Rennweg|Guts-Muths Turnhalle|7|3|0|0|0|3|13|33|0|eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBBaFlEIiwiZXhwIjpudWxsLCJwdXIiOiJibG9iX2lkIn19--08c08764f6ebef04d16b05848b2a53dee393bb62/191-rennsteig.png
+G|Vaclav|Benes|49|3
+F|Vaclav|Veverka|8|3|6|0|1|0
+F|Ondrej|Burcal|11|3|0|5|1|0
+F|Jan|Janecek|33|3|3|1|0|0
+F|Jan|Petrik|91|3|2|1|0|0
+F|René|Röder|9|3|0|2|1|0
+F|Marek|Cejka|88|1|2|0|0|0
+F|Kevin|Pohl|93|3|0|0|3|0
+F|Johannes|Tauchlitz|4|1|0|0|0|0
+F|Paul|Korn|24|1|0|0|0|0
+F|Sky|Geyer|66|1|0|0|0|0
+T|2450|9672|PSV Black Wolves Dessau|PSV|Dessau|Sporthalle Kochstedt|3|3|2|0|1|0|25|10|7|eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBBdDBDIiwiZXhwIjpudWxsLCJwdXIiOiJibG9iX2lkIn19--39091b681aa2b47d75f84ac5040e1d7329b2ba27/121-psvdessau.png
+G|Oliver|Simontowski|1|3
+F|Luca|Winter|97|3|1|6|1|0
+F|Luc|Gentzsch|13|3|4|3|0|0
+F|Loris|Gentzsch|24|3|3|3|0|0
+F|Justin|Düben|11|3|3|3|0|0
+F|Jonas|Balzer|92|3|2|1|0|0
+F|Philip|Schulnies|23|3|2|1|0|0
+F|Fabian|Lauch|22|2|2|1|0|0
+F|Maxim|Compera|15|2|3|0|0|0
+F|Jeremy|Beil|10|2|1|1|0|0
+F|Lennox|Düben|90|2|2|0|0|0
+F|Joris|Kläring|16|2|1|1|0|0
+F|Maurice|Tobegen|27|2|1|0|0|0
+T|2450|9673|Red Devils Wernigerode|RDW|Wernigerode|Sporthalle "Unter den Zindeln"|2|3|2|1|0|0|30|16|8|eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBBb0VDIiwiZXhwIjpudWxsLCJwdXIiOiJibG9iX2lkIn19--5d37247c79d0a7342f8295f09129cbd9d5e7a2ec/2-wernigerode.png
+G|Kay|Ecklebe|1|3
+F|Oliver|Collin|66|3|8|2|0|0
+F|Justin-Leon|Tropschug|19|3|4|3|0|0
+F|Tom|Fiedler|11|3|3|3|1|0
+F|Constantin|Prox|14|3|3|2|0|0
+F|Dennis|Marten Lang|23|3|1|4|0|0
+F|Eppu|Kiiskilä|33|3|3|1|1|0
+F|Vojta|Krupička|4|3|2|1|0|0
+F|Tim|Leopold|17|3|2|0|0|0
+F|Paul|Sundt|95|1|1|1|0|0
+F|Piet|Grabies|5|2|1|0|1|0
+F|Hannes|Ramme|61|2|0|1|0|0
+F|Marvin|Selzer|69|3|0|0|1|0
+T|2450|9674|UHC Döbeln 06|DOB|Döbeln|Stadtsporthalle|8|3|0|0|0|3|10|35|0|eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBBb0FEIiwiZXhwIjpudWxsLCJwdXIiOiJibG9iX2lkIn19--e0715151d28f84bc358b23a12dfb428828f7f4d6/165-doebeln.png
+G|Kevin|Thoß|2|3
+G|Leon|Löwe-Schönfelder|97|2
+F|Erik|Weinberg|27|3|2|2|0|0
+F|Edwin|Rudolph|8|3|3|0|1|0
+F|Julian|Metzner|26|3|1|1|1|0
+F|Elias|Handschack|29|2|2|0|0|0
+F|Tim|Trinitz|18|3|1|0|1|0
+F|Lukas|Müller|57|3|0|1|2|0
+F|David|Treschau|17|2|0|1|1|0
+F|Nick|Hüttig|14|2|0|1|0|0
+F|Niklas|Baier|9|3|0|0|1|0
+F|Mario|Becher|98|3|0|0|2|0
+F|Jonas|Böhm|73|3|0|0|0|0
+F|Tobias|Baier|13|2|0|0|0|0
+T|2450|9675|USV Halle Saalebiber|HAL|Halle (Saale)|Universitätssporthalle|4|3|1|1|0|1|24|14|5|eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBBc0lDIiwiZXhwIjpudWxsLCJwdXIiOiJibG9iX2lkIn19--bdcc458fe4e2a90d62eb6a3d8f334e44aa5a0327/86-hallesaalebiber.png
+F|Jonas|Knofe|75|3|4|7|0|0
+F|Janosch|Fuchs|10|3|9|1|1|0
+F|Jakob|Agit|4|3|2|2|0|0
+F|Franz|Schnelle|38|3|0|3|0|0
+F|Malte|Rielinger|44|3|1|2|0|0
+F|Tim|Oberländer|23|3|1|1|0|0
+F|Vincent|Bachmann|31|2|1|1|0|0
+F|Nils|Oheim|62|3|1|0|0|0
+F|Max|Fallei|5|2|0|1|0|0
+F|Kevin|Pocher|39|2|1|0|0|0
+F|Corvin|Schumann|85|2|0|0|0|0
+F|Elias|Brandl|96|1|0|0|0|0
+T|2450|9676|SC Potsdam|SCP|Potsdam|Von-Steuben-Gesamtschule|6|3|0|1|1|1|21|24|3|eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBBaE1EIiwiZXhwIjpudWxsLCJwdXIiOiJibG9iX2lkIn19--8ff7ec36984b7fd1e6bfaed043d5a8a9c3eb7e10/187-sc_potsdam.png
+G|Hendrik|Saß|13|2
+G|Quentin|Vallee|95|2
+F|Atte|Ronkanen|17|3|3|4|0|0
+F|Oskari|Savolainen|94|3|3|3|0|0
+F|Jonas|Henschler|19|2|3|3|0|0
+F|Sebastian|Alvemyr|93|3|1|3|0|0
+F|Ole|Gerdsen|51|2|2|2|1|0
+F|Marvin|Schumann|8|2|2|0|0|0
+F|Pascal|Dubail|89|3|1|0|1|0
+F|Tim Alexander|Kursawe|46|1|1|0|0|0
+F|Clement|Lassalle|85|3|0|0|0|0
+F|Martin|Hoffmann|27|2|0|0|0|0
+F|Henry|Lenz|8|2|0|0|0|0
+F|Christian|Linke|80|2|0|0|0|0

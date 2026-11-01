@@ -6,7 +6,7 @@ func _init():
 	var totals := [0, 0]
 	var shots := 0
 	for m in 8:
-		var c := {"teams": [GS.teams[m % 8], GS.teams[(m + 3) % 8]], "humans": [false, false], "diff": [2, 1 + m % 3], "period_sec": 180.0, "seed": 100 + m, "allow_draw": m % 2 == 0}
+		var c := {"teams": [GS.teams[m % 12], GS.teams[(m + 3) % 12]], "humans": [false, false], "diff": [2, 1 + m % 3], "period_sec": 180.0, "seed": 100 + m, "allow_draw": m % 2 == 0}
 		var s := MatchSim.new(c)
 		var kinds := {}
 		s.event.connect(func(k, _d): kinds[k] = kinds.get(k, 0) + 1)

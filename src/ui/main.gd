@@ -176,7 +176,7 @@ func _home() -> void:
 
 func _team_name(i: int) -> String:
 	var t: Dictionary = Game.teams[i]
-	return "%s %s  (%d)" % [t.city, t.name, Game.team_rating(t)]
+	return "%s  (%d)" % [t.name, Game.team_rating(t)]
 
 func _crest_rect(i: int, size_px: float) -> TextureRect:
 	var r := TextureRect.new()
@@ -337,7 +337,7 @@ func _season_hub() -> void:
 func _season_new() -> void:
 	var v := _page("WÄHLE DEIN TEAM", 760)
 	var first: Button = null
-	for i in Game.teams.size():
+	for i: int in Game.league_teams(2447):
 		var b := _button(v, _team_name(i), func():
 			Game.new_season(i)
 			_season_hub())
@@ -360,7 +360,7 @@ func _table(parent: Control, user: int) -> void:
 	var rank := 0
 	for r: Dictionary in Game.sorted_table():
 		rank += 1
-		var cells := [str(rank), "%s %s" % [Game.teams[int(r.team)].city, Game.teams[int(r.team)].name], str(int(r.p)), str(int(r.w)), str(int(r.otw)), str(int(r.otl)), str(int(r.l)), "%d:%d" % [int(r.gf), int(r.ga)], str(int(r.pts))]
+		var cells := [str(rank), String(Game.teams[int(r.team)].name), str(int(r.p)), str(int(r.w)), str(int(r.otw)), str(int(r.otl)), str(int(r.l)), "%d:%d" % [int(r.gf), int(r.ga)], str(int(r.pts))]
 		for c: String in cells:
 			var l := Label.new()
 			l.text = c

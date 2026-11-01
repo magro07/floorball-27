@@ -252,7 +252,7 @@ func show_stats(title: String, foot: String) -> void:
 	var t0: Dictionary = sim.teams[0]
 	var t1: Dictionary = sim.teams[1]
 	var so := "  (n. P. %d:%d)" % sim.so_score if sim.so_taken[0] > 0 else ""
-	res.text = "%s %s   %d : %d   %s %s%s" % [t0.city, t0.name, sim.score[0], sim.score[1], t1.city, t1.name, so]
+	res.text = "%s   %d : %d   %s%s" % [t0.name, sim.score[0], sim.score[1], t1.name, so]
 	res.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	res.add_theme_font_size_override("font_size", 28)
 	vb.add_child(res)

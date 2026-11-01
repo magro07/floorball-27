@@ -15,14 +15,14 @@ func _init():
 	for i in 60 * 200:
 		tr.tick(1.0 / 60.0)
 	print("Training: Uhr ", tr.clock, " Fouls ", tr.fouls, " Phase ", tr.phase, " Tore ", tr.score)
-	GS.new_season(2)
+	GS.new_season(2)  # Berlin Rockets, 1. FBL Herren
 	print("Spieltage ", GS.season.rounds.size(), " erstes Spiel ", GS.season_next_game())
 	var seen := {}
 	for r: Array in GS.season.rounds:
-		assert(r.size() == 4)
+		assert(r.size() == 6)
 		for g: Array in r:
 			seen[str(g)] = true
-	print("Einmalige Paarungen ", seen.size(), " (erwartet 56)")
+	print("Einmalige Paarungen ", seen.size(), " (erwartet 132)")
 	while not GS.season_finished():
 		var g: Array = GS.season_next_game()
 		GS.simulate_round_after_user([g[0], g[1], 4, 2, false])
@@ -30,6 +30,6 @@ func _init():
 	var games := 0
 	for r: Dictionary in GS.season.table:
 		games += int(r.p)
-	print("Saison beendet: Spiele je Team ", games / 8, ", Erster ", GS.teams[int(top.team)].name, " ", top.pts, " Pkt")
+	print("Saison beendet: Spiele je Team ", games / 12, ", Erster ", GS.teams[int(top.team)].name, " ", top.pts, " Pkt")
 	GS.delete_season()
 	quit()

@@ -14,7 +14,8 @@ var cfg: Dictionary
 var sim: MatchSim
 var stage: ArenaStage
 var hud: MatchHud
-var cam: Camera3D
+var cam: MatchCamera
+var audio: MatchAudio
 var visuals: Array[PlayerVisual] = []
 var ball_mesh: MeshInstance3D
 var ball_shadow: MeshInstance3D
@@ -26,21 +27,14 @@ var demo := false
 var paused := false
 var pause_box: Control
 var pause_btns: Array[Button] = []
-var cam_look := Vector3.ZERO
-var cam_pos := Vector3(0, 12, 21)
-var cam_mode := 0
 var tick_n := 0
 var rec: Array = []
 var replay_i := -1.0
 var replay_cam := 0
 var waiting_input := false
 var goal_pending := false
-var excite := 0.2
-var shake := 0.0
 var so_wait := 0.0
 var end_shown := false
-var prev_ball := Vector3.ZERO
-var trail: GPUParticles3D
 
 func _init(config: Dictionary, is_demo := false) -> void:
 	cfg = config
@@ -52,11 +46,7 @@ func _ready() -> void:
 	add_child(stage)
 	_players()
 	_ball()
-	cam = Camera3D.new()
-	cam.fov = 27.0
-	cam.near = 15.5  # Blendet die Ränge vor der TV-Kamera aus.
-	cam.far = 240.0
-	cam.current = true
+	cam = MatchCamera.new(sim)
 	add_child(cam)
 	_markers()
 	hud = MatchHud.new()
@@ -64,9 +54,8 @@ func _ready() -> void:
 	hud.setup(sim)
 	sim.event.connect(_on_event)
 	_humans()
-	sim.ball.bounced.connect(_on_bounce)
-	Sfx.loop("crowd_loop", "Crowd", -2.0)
-	hud.show_banner("%s  –  %s" % [sim.teams[0].name, sim.teams[1].name], "%s, Liga-Arena" % sim.teams[0].city, 3.5)
+	audio = MatchAudio.new(sim, stage)
+	hud.show_banner("%s  –  %s" % [sim.teams[0].name, sim.teams[1].name], "%s, %s" % [sim.teams[0].get("arena", ""), sim.teams[0].city], 3.5)
 	if not humans.is_empty():
 		hud.set_hint("J Pass · K Schuss · L Lupfer · U Steilpass · Shift Sprint · Q Wechsel · Esc Pause")
 		get_tree().create_timer(9.0).timeout.connect(func(): if is_instance_valid(hud): hud.set_hint(""))
@@ -177,9 +166,9 @@ func _process(dt: float) -> void:
 			if tick_n % REC_EVERY == 0:
 				_record()
 		_sync_visuals(dt)
-		_camera(dt)
+		cam.follow(dt)
 		_flow(dt)
-	_crowd_mood(dt)
+	audio.update(dt)
 	stage.set_screen("%s %d : %d %s" % [sim.teams[0].abbr, sim.score[0], sim.score[1], sim.teams[1].abbr])
 
 func _sync_visuals(dt: float) -> void:
@@ -214,36 +203,6 @@ func _ball_visual(p: Vector3) -> void:
 	var s := clampf(1.0 + p.y * 0.8, 1.0, 3.0)
 	ball_shadow.scale = Vector3(s, 1, s)
 
-func _camera(dt: float) -> void:
-	var b := sim.ball.pos
-	var focus := Vector3(b.x, 0.3, b.z * 0.6)
-	if sim.phase == MatchSim.Phase.SHOOTOUT or sim.phase == MatchSim.Phase.SHOOTOUT_SETUP:
-		focus.x += 2.0
-	var tx := clampf(focus.x * 0.8, -12.0, 12.0)
-	var want := Vector3(tx, 10.5, 27.0 + focus.z * 0.2)
-	var look := Vector3(clampf(focus.x * 0.92, -15.0, 15.0), 0.2, focus.z * 0.55 - 0.6)
-	if sim.phase == MatchSim.Phase.GOAL:
-		look = Vector3(sim.ball.pos.x, 0.4, sim.ball.pos.z)
-		want = Vector3(signf(look.x) * 7.0, 6.5, 23.0)
-	var k := clampf(3.2 * dt, 0.0, 1.0)
-	cam_pos = cam_pos.lerp(want, k)
-	cam_look = cam_look.lerp(look, clampf(4.5 * dt, 0.0, 1.0))
-	shake = maxf(0.0, shake - dt * 1.4)
-	var j := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * shake * 0.12
-	cam.near = 15.5
-	cam.fov = 27.0
-	cam.position = cam_pos + j
-	cam.look_at(cam_look, Vector3.UP)
-
-func _crowd_mood(dt: float) -> void:
-	var want := 0.15
-	var b := sim.ball.pos
-	if absf(b.x) > 11.0 and sim.phase == MatchSim.Phase.PLAY:
-		want = 0.3
-	excite = maxf(lerpf(excite, want, 0.8 * dt), 0.0)
-	stage.set_excite(excite)
-	Sfx.fade("crowd_loop", -6.0 + excite * 10.0, 0.2)
-
 func _flow(dt: float) -> void:
 	if sim.phase == MatchSim.Phase.GOAL and goal_pending and sim.phase_t > 2.4:
 		goal_pending = false
@@ -275,49 +234,18 @@ func _show_end() -> void:
 	var title := "UNENTSCHIEDEN" if w < 0 else "SIEG: %s" % String(sim.teams[w].name).to_upper()
 	hud.show_stats(title, "Enter / A: Weiter")
 	waiting_input = true
-	Sfx.fade("crowd_loop", -10.0, 1.5)
+	audio.quiet()
 
 func _leave() -> void:
 	if demo:
 		print("Partie beendet: ", sim.score, " Sieger ", sim.winner())
-	Sfx.stop_loop("crowd_loop")
-	Sfx.stop_loop("crowd_chant_loop")
+	audio.stop()
 	finished.emit({"score": sim.score.duplicate(), "so": sim.so_score.duplicate(), "extra": sim.went_extra(), "winner": sim.winner(), "cfg": cfg})
 
 # ---------------------------------------------------------------- Ereignisse
 
-func _on_bounce(kind: String, strength: float) -> void:
-	var v := clampf(strength / 16.0, 0.05, 1.0)
-	var db := linear_to_db(v)
-	match kind:
-		"board":
-			Sfx.play("board", db + 2.0, 0.08)
-		"post":
-			Sfx.play("post", db + 5.0)
-			excite = maxf(excite, 0.5)
-			Sfx.play("crowd_ooh", -5.0, 0.05, 2.0)
-		"floor":
-			Sfx.play("floor_bounce", db - 3.0, 0.1, 0.08)
-
 func _on_event(kind: String, d: Dictionary) -> void:
 	match kind:
-		"shot":
-			Sfx.play("shot", -1.0 + 3.0 * d.power, 0.06)
-		"pass":
-			Sfx.play("ball_hit", -5.0, 0.1)
-		"touch":
-			Sfx.play("ball_hit", -11.0, 0.12, 0.1)
-		"deflect":
-			Sfx.play("ball_hit", -3.0, 0.12)
-		"whistle":
-			Sfx.play("whistle", -3.0, 0.02)
-		"whistle_long":
-			Sfx.play("whistle_long", -2.0, 0.0)
-		"save":
-			excite = maxf(excite, 0.45)
-			Sfx.play("ball_hit", -2.0, 0.1)
-			if not d.caught:
-				Sfx.play("crowd_ooh", -6.0, 0.05, 2.0)
 		"goal":
 			var tm: Dictionary = sim.teams[d.team]
 			var who: String = d.scorer.name_ if d.scorer != null else "Eigentor"
@@ -327,10 +255,7 @@ func _on_event(kind: String, d: Dictionary) -> void:
 			elif d.assist != null:
 				sub += "   Vorlage: %s" % d.assist.name_
 			hud.show_banner("TOR! %s" % String(tm.name).to_upper(), sub, 4.5)
-			Sfx.play("horn", -1.0, 0.0)
-			Sfx.play("crowd_cheer", 0.0, 0.0)
-			excite = 1.0
-			shake = 1.0
+			cam.kick()
 			goal_pending = true
 		"foul":
 			var tm2: Dictionary = sim.teams[d.player.team]
@@ -350,18 +275,8 @@ func _on_event(kind: String, d: Dictionary) -> void:
 			hud.show_banner("%s" % sim.teams[d.team].name, "#%d %s tritt an" % [d.taker.number, d.taker.name_], 1.8)
 		"shootout_result":
 			hud.show_banner("TOR!" if d.scored else "VERGEBEN", "Stand %d : %d" % sim.so_score, 2.0)
-			if d.scored:
-				Sfx.play("horn", -3.0, 0.0)
-				Sfx.play("crowd_cheer", -3.0, 0.0)
-				excite = 0.9
-			else:
-				Sfx.play("crowd_ooh", -3.0, 0.03)
 		"penalty_over":
 			hud.show_banner("WIEDER VOLLZÄHLIG", d.player.name_, 1.6)
-		"full_time":
-			Sfx.play("horn", -3.0, 0.0)
-			Sfx.play("crowd_cheer", -2.0, 0.0)
-			excite = 0.7
 
 # ---------------------------------------------------------------- Wiederholung
 
@@ -411,15 +326,7 @@ func _tick_replay(dt: float) -> void:
 		v.advance(dt * REPLAY_RATE)
 	var bp: Vector3 = (f.b as Vector3).lerp(g.b, t)
 	_ball_visual(bp)
-	var side := signf(sim.ball.pos.x)
-	cam.near = 0.1
-	if replay_cam == 0:  # Hinter dem Tor
-		cam.position = Vector3(side * (Rink.GOAL_X + 3.0), 2.3, 0.6)
-		cam.fov = 42.0
-	else:  # Seitlich tief
-		cam.position = Vector3(side * (Rink.GOAL_X - 5.0), 1.5, side * 9.0)
-		cam.fov = 34.0
-	cam.look_at(bp.lerp(Vector3(side * Rink.GOAL_X, 0.5, 0), 0.25), Vector3.UP)
+	cam.replay(bp, signf(sim.ball.pos.x), replay_cam)
 
 # ---------------------------------------------------------------- Pause
 
@@ -461,6 +368,5 @@ func _toggle_pause() -> void:
 		pause_box.queue_free()
 
 func _abort() -> void:
-	Sfx.stop_loop("crowd_loop")
-	Sfx.stop_loop("crowd_chant_loop")
+	audio.stop()
 	quit_requested.emit()

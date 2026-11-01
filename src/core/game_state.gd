@@ -6,21 +6,11 @@ const SETTINGS_PATH := "user://einstellungen.json"
 const LEVELS := ["Amateur", "Profi", "Weltklasse", "Legende"]
 const LENGTHS := [120.0, 180.0, 300.0, 480.0, 1200.0]
 
-const FIRST := ["Lukas", "Jonas", "Finn", "Emil", "Mika", "Noah", "Elias", "Theo", "Ben", "Paul", "Anton", "Levi", "Oskar", "Timo", "Janne", "Mats", "Nils", "Erik", "Linus", "Henri", "Jannik", "Ole", "Tom", "Moritz"]
-const LAST := ["Brandt", "Vogt", "Krüger", "Sommer", "Lindqvist", "Haas", "Winkler", "Peters", "Nyström", "Roth", "Keller", "Berg", "Falk", "Maurer", "Lorenz", "Seidel", "Kühn", "Holm", "Ernst", "Pohl", "Virtanen", "Weiß", "Franke", "Bauer", "Korhonen", "Stark"]
-
-const TEAM_DEFS := [
-	{"id": "stu", "city": "Hamburg", "name": "Sturmvögel", "abbr": "HSV_", "c1": "#12264f", "c2": "#f2f4f7", "rating": 0.82},
-	{"id": "kom", "city": "Berlin", "name": "Kometen", "abbr": "BKO", "c1": "#5b2a9d", "c2": "#f5d020", "rating": 0.80},
-	{"id": "foe", "city": "München", "name": "Föhn", "abbr": "MFÖ", "c1": "#5fb4ec", "c2": "#ffffff", "rating": 0.78},
-	{"id": "dom", "city": "Köln", "name": "Domfalken", "abbr": "KDF", "c1": "#c81e2c", "c2": "#141414", "rating": 0.76},
-	{"id": "dra", "city": "Dresden", "name": "Drachen", "abbr": "DDR_", "c1": "#16161a", "c2": "#d4a72c", "rating": 0.74},
-	{"id": "kes", "city": "Stuttgart", "name": "Kessel", "abbr": "SKE", "c1": "#ec6a14", "c2": "#1a1a1a", "rating": 0.71},
-	{"id": "see", "city": "Bremen", "name": "Seehunde", "abbr": "BSH", "c1": "#1a8a4a", "c2": "#ffffff", "rating": 0.68},
-	{"id": "fun", "city": "Chemnitz", "name": "Funken", "abbr": "CFU", "c1": "#f4c20d", "c2": "#1b3f8f", "rating": 0.65},
-]
+const TEAMS_PATH := "res://assets/data/teams.json"
 
 var teams: Array = []
+var leagues: Dictionary = {}
+var data_stand := ""
 var settings := {"difficulty": 1, "length_idx": 1, "music": 0.7, "sound": 1.0}
 var season: Dictionary = {}
 var match_cfg: Dictionary = {}
@@ -31,33 +21,19 @@ func _ready() -> void:
 	_load_season()
 	_apply_audio()
 
-## Kader sind fest: gleiche Namen bei jedem Start.
+## Echte Teams aus tools/data/build_teams.py (Stand siehe data_stand).
 func _build_teams() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 2027
-	teams.clear()
-	for d: Dictionary in TEAM_DEFS:
-		var t := d.duplicate()
-		t.abbr = String(d.abbr).replace("_", "").substr(0, 3)
-		var r: float = d.rating
-		var pl: Array = []
-		var nums := {}
-		for i in 6:
-			var n := rng.randi_range(2, 99)
-			while nums.has(n):
-				n = rng.randi_range(2, 99)
-			nums[n] = true
-			var jit := func(): return clampf(r + rng.randf_range(-0.11, 0.11), 0.4, 0.99)
-			var pd := {"num": 1 if i == 0 else n, "name": "%s %s" % [FIRST[rng.randi() % FIRST.size()], LAST[rng.randi() % LAST.size()]],
-				"spd": jit.call(), "sho": jit.call(), "pas": jit.call(), "tkl": jit.call(), "dri": jit.call(), "kpr": jit.call()}
-			pl.append(pd)
-		pl[1].tkl = minf(0.99, pl[1].tkl + 0.07)
-		pl[2].tkl = minf(0.99, pl[2].tkl + 0.07)
-		pl[3].pas = minf(0.99, pl[3].pas + 0.07)
-		pl[4].sho = minf(0.99, pl[4].sho + 0.07)
-		pl[5].sho = minf(0.99, pl[5].sho + 0.07)
-		t.players = pl
-		teams.append(t)
+	var v: Variant = JSON.parse_string(FileAccess.get_file_as_string(TEAMS_PATH))
+	teams = v.teams
+	leagues = v.leagues
+	data_stand = v.stand
+
+func league_teams(league_id: int) -> Array:
+	var out: Array = []
+	for i in teams.size():
+		if int(teams[i].league) == league_id:
+			out.append(i)
+	return out
 
 func team_rating(t: Dictionary) -> int:
 	return roundi(t.rating * 100.0)
@@ -77,8 +53,8 @@ func make_match_cfg(home_idx: int, away_idx: int, humans: Array, extra := {}) ->
 # ---------------------------------------------------------------- Liga
 
 func new_season(team_idx: int) -> void:
-	var n := teams.size()
-	var ids := range(n)
+	var ids := league_teams(int(teams[team_idx].league))
+	var n := ids.size()
 	var rounds: Array = []
 	# Rundenturnier mit Hin- und Rückspiel, Rutschsystem.
 	var rot: Array = ids.duplicate()
@@ -95,9 +71,9 @@ func new_season(team_idx: int) -> void:
 		back.append(g.map(func(x): return [x[1], x[0]]))
 	rounds.append_array(back)
 	var table: Array = []
-	for i in n:
+	for i: int in ids:
 		table.append({"team": i, "p": 0, "w": 0, "otw": 0, "otl": 0, "l": 0, "gf": 0, "ga": 0, "pts": 0})
-	season = {"team": team_idx, "rounds": rounds, "round": 0, "table": table, "results": [], "top": {}}
+	season = {"version": 2, "team": team_idx, "rounds": rounds, "round": 0, "table": table, "results": [], "top": {}}
 	save_season()
 
 func season_next_game() -> Array:
@@ -112,9 +88,8 @@ func season_finished() -> bool:
 	return not season.is_empty() and season.round >= season.rounds.size()
 
 func record_result(home: int, away: int, gh: int, ga: int, extra: bool) -> void:
-	var rows: Array = season.table
-	var a: Dictionary = rows[home]
-	var b: Dictionary = rows[away]
+	var a := _row(home)
+	var b := _row(away)
 	a.p += 1
 	b.p += 1
 	a.gf += gh
@@ -132,6 +107,12 @@ func record_result(home: int, away: int, gh: int, ga: int, extra: bool) -> void:
 		w.w += 1
 		w.pts += 3
 		l.l += 1
+
+func _row(team: int) -> Dictionary:
+	for r: Dictionary in season.table:
+		if int(r.team) == team:
+			return r
+	return {}
 
 func simulate_round_after_user(user_result: Array) -> void:
 	# user_result: [home, away, gh, ga, extra]
@@ -194,7 +175,7 @@ func _load_season() -> void:
 	if not FileAccess.file_exists(SAVE_PATH):
 		return
 	var v: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
-	if v is Dictionary and v.has("rounds"):
+	if v is Dictionary and int(v.get("version", 1)) == 2:
 		season = v
 
 func delete_season() -> void:
