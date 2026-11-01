@@ -22,27 +22,34 @@ func _init(t: String, s: String, ic: String, size_px := Vector2(300, 220), tsize
 	zoom = 1.04
 
 func build() -> void:
+	var edge := minf(size.y * 0.36, 72.0)
 	if not crest_team.is_empty():
-		var cr := UI.crest_rect(crest_team, 92)
+		var cr := UI.crest_rect(crest_team, 96)
 		cr.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-		cr.position = Vector2(size.x - 124, 26)
+		cr.offset_left = -130
+		cr.offset_right = -34
+		cr.offset_top = 22
+		cr.offset_bottom = 118
 		add_child(cr)
 	elif glyph != "":
 		_icon = UiIcon.new(glyph)
-		_icon.custom_minimum_size = Vector2(64, 64)
-		_icon.position = Vector2(32, 26)
-		_icon.size = Vector2(64, 64)
+		_icon.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		_icon.offset_left = -edge - 30.0
+		_icon.offset_right = -30
+		_icon.offset_top = 20
+		_icon.offset_bottom = 20 + edge
 		add_child(_icon)
-	var m := UI.margin(34, 18, 30, 20)
+	var m := UI.margin(34, 12, 30, 16)
 	m.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(m)
 	_box = UI.vbox(0)
-	_box.alignment = BoxContainer.ALIGNMENT_END
+	_box.alignment = BoxContainer.ALIGNMENT_END if sub != "" else BoxContainer.ALIGNMENT_CENTER
 	m.add_child(_box)
 	_title = UI.display(title, title_size)
 	_box.add_child(_title)
 	_sub = UI.label(sub, UI.SIZE_SMALL, UI.MUTED, "Medium")
 	_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_sub.visible = sub != ""
 	_box.add_child(_sub)
 
 func focused(on: bool) -> void:

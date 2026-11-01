@@ -27,14 +27,14 @@ func show_team(i: int) -> void:
 		c.queue_free()
 	var t: Dictionary = Game.teams[i]
 	var top := UI.hbox(18)
-	top.add_child(UI.crest_rect(t, 132))
+	top.add_child(UI.crest_rect(t, 170))
 	var col := UI.grow(UI.vbox(0))
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.add_child(UI.label("STÄRKE", UI.SIZE_TINY, UI.MUTED, "SemiBold"))
-	col.add_child(UI.display(str(Game.team_rating(t)), 84, UI.VOLT))
+	col.add_child(UI.display(str(Game.team_rating(t)), 104, UI.VOLT))
 	top.add_child(col)
 	var swatch := _Swatch.new(Color(t.c1), Color(t.c2))
-	swatch.custom_minimum_size = Vector2(44, 132)
+	swatch.custom_minimum_size = Vector2(44, 170)
 	top.add_child(swatch)
 	box.add_child(top)
 	box.add_child(UI.spacer(8))
@@ -56,12 +56,15 @@ func show_team(i: int) -> void:
 	var attrs: Dictionary = Game.team_attrs(t)
 	for k: String in attrs.keys():
 		box.add_child(StatBar.new(k, attrs[k]))
-	box.add_child(UI.spacer(12))
+		box.add_child(UI.spacer(4))
+	box.add_child(UI.spacer(14))
 	box.add_child(UI.label("TOP-SCORER", UI.SIZE_TINY, UI.MUTED))
+	box.add_child(UI.spacer(4))
 	for p: Dictionary in Game.team_scorers(t, 3):
 		var r := UI.hbox(8)
-		r.add_child(UI.grow(UI.label("#%d %s" % [int(p.num), p.name], UI.SIZE_SMALL + 1, UI.CHALK, "SemiBold")))
-		r.add_child(UI.label("%d T  %d V" % [int(p.goals), int(p.assists)], UI.SIZE_SMALL + 1, UI.VOLT, "Bold"))
+		r.custom_minimum_size.y = 40
+		r.add_child(UI.grow(UI.label("#%d %s" % [int(p.num), p.name], UI.SIZE_BODY - 2, UI.CHALK, "SemiBold")))
+		r.add_child(UI.label("%d T  %d V" % [int(p.goals), int(p.assists)], UI.SIZE_BODY - 2, UI.VOLT, "Bold"))
 		box.add_child(r)
 	modulate.a = 0.75
 	create_tween().tween_property(self, "modulate:a", 1.0, 0.12)

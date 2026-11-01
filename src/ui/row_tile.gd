@@ -17,8 +17,8 @@ func _init(c: Array, is_mine := false, height := 50.0) -> void:
 	custom_minimum_size.y = height
 	slant = 8.0
 	zoom = 1.008
-	base = Color(UI.VOLT, 0.16) if mine else Color(UI.GRAPHITE, 0.72)
-	hot = Color(UI.VOLT, 0.3) if mine else Color(UI.STEEL, 0.96)
+	base = Color(UI.VOLT, 0.12) if mine else Color(UI.GRAPHITE, 0.72)
+	hot = Color(UI.VOLT, 0.22) if mine else Color(UI.STEEL, 0.96)
 
 func build() -> void:
 	var row := UI.hbox(14)
@@ -47,7 +47,7 @@ func build() -> void:
 static func header(c: Array) -> Control:
 	var row := UI.hbox(14)
 	row.custom_minimum_size.y = 36
-	var m := UI.margin(22, 0, 22, 0)
+	var m := UI.margin(28, 0, 34, 0)
 	m.add_child(row)
 	for e: Array in c:
 		var w: float = e[1]

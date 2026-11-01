@@ -28,6 +28,8 @@ const SIZE_H1 := 72
 
 static var _fonts := {}
 static var _crests := {}
+static var _dark := {}
+static var _halo: ShaderMaterial
 static var _theme: Theme
 static var _backplate: Shader
 
@@ -115,7 +117,8 @@ static func margin(l: int, t: int, r: int, b: int) -> MarginContainer:
 	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return m
 
-## Wappen als kleinere Textur mit Mipmaps: Die Originale haben 512 px und keine.
+## Wappen auf den sichtbaren Teil zugeschnitten, verkleinert und mit Mipmaps:
+## Die Originale haben 512 px, keine Mipmaps und teils viel leeren Rand.
 static func crest(team_id: String) -> Texture2D:
 	if _crests.has(team_id):
 		return _crests[team_id]
@@ -124,11 +127,33 @@ static func crest(team_id: String) -> Texture2D:
 	if ResourceLoader.exists(path):
 		var src: Texture2D = load(path)
 		var img := src.get_image()
+		img.decompress()
+		img.convert(Image.FORMAT_RGBA8)
+		var r := img.get_used_rect()
+		if r.size.x > 16 and r.size.y > 16:
+			var side := maxi(r.size.x, r.size.y)
+			var sq := Image.create(side, side, false, Image.FORMAT_RGBA8)
+			sq.blit_rect(img, r, Vector2i((side - r.size.x) / 2, (side - r.size.y) / 2))
+			img = sq
+		_dark[team_id] = _is_dark(img)
 		img.resize(256, 256, Image.INTERPOLATE_LANCZOS)
 		img.generate_mipmaps()
 		tex = ImageTexture.create_from_image(img)
 	_crests[team_id] = tex
 	return tex
+
+## Mittlere Helligkeit der sichtbaren Pixel.
+static func _is_dark(img: Image) -> bool:
+	var p := img.duplicate() as Image
+	p.resize(12, 12, Image.INTERPOLATE_BILINEAR)
+	var sum := 0.0
+	var w := 0.0
+	for y in 12:
+		for x in 12:
+			var c := p.get_pixel(x, y)
+			sum += c.get_luminance() * c.a
+			w += c.a
+	return w > 0.0 and sum / w < 0.3
 
 static func crest_rect(t: Dictionary, size_px: float) -> TextureRect:
 	var r := TextureRect.new()
@@ -138,6 +163,11 @@ static func crest_rect(t: Dictionary, size_px: float) -> TextureRect:
 	r.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	r.texture = crest(String(t.id))
+	if _dark.get(String(t.id), false):
+		if _halo == null:
+			_halo = ShaderMaterial.new()
+			_halo.shader = load("res://src/ui/crest_halo.gdshader")
+		r.material = _halo
 	return r
 
 ## Schrift, die auf einer Fläche gut lesbar ist.

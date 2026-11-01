@@ -4,6 +4,7 @@ shader_type canvas_item;
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap, repeat_disable;
 uniform float blur : hint_range(0.0, 6.0) = 3.0;
 uniform float dim : hint_range(0.0, 1.0) = 0.7;
+uniform float sat : hint_range(0.0, 1.0) = 0.3;
 uniform vec4 base_color : source_color = vec4(0.03, 0.035, 0.04, 1.0);
 uniform vec4 left_color : source_color = vec4(0.0, 0.0, 0.0, 0.0);
 uniform vec4 right_color : source_color = vec4(0.0, 0.0, 0.0, 0.0);
@@ -12,6 +13,7 @@ uniform float aspect = 1.7778;
 
 void fragment() {
 	vec3 hall = textureLod(screen_tex, SCREEN_UV, blur).rgb;
+	hall = mix(vec3(dot(hall, vec3(0.3, 0.59, 0.11))), hall, sat);
 	float vig = smoothstep(0.35, 1.05, distance(UV, vec2(0.5, 0.45)));
 	vec3 c = mix(hall, base_color.rgb, clamp(dim + vig * 0.35, 0.0, 1.0));
 	// Teamfarben laufen schräg von den Rändern herein.

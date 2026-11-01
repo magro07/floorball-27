@@ -158,16 +158,9 @@ func _next_card(left: Control) -> void:
 	r.add_child(_mini_side(home))
 	r.add_child(UI.display("GEGEN", UI.SIZE_LEAD, UI.VOLT, HORIZONTAL_ALIGNMENT_CENTER))
 	r.add_child(_mini_side(away))
-	var go := MenuTile.new("SPIEL STARTEN", "", "", Vector2(0, 104), 58)
-	go.base = Color(UI.VOLT, 1.0)
-	go.hot = Color(UI.CHALK, 1.0)
+	var go := PrimaryTile.new("SPIEL STARTEN", Vector2(0, 104), 58)
 	go.pressed.connect(func(): host.play_season_game(g))
 	left.add_child(go)
-	go.ready.connect(func():
-		go._title.add_theme_color_override("font_color", UI.CARBON)
-		go._title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER)
-	go.focus_entered.connect(func(): go._title.add_theme_color_override("font_color", UI.CARBON), CONNECT_DEFERRED)
-	go.focus_exited.connect(func(): go._title.add_theme_color_override("font_color", UI.CARBON), CONNECT_DEFERRED)
 	first = go
 	var bt := UI.hbox(14)
 	var lu := MenuTile.new("AUFSTELLUNG", "", "", Vector2(0, 78), 34)
@@ -307,7 +300,9 @@ func _scorers() -> void:
 		page.add_child(_note("Noch keine Tore in dieser Saison."))
 		return
 	var cols := [["#", 36, RowTile.RIGHT], ["@", 40], ["Spieler", 0], ["Team", 260], ["Sp", 50, RowTile.RIGHT], ["T", 50, RowTile.RIGHT], ["V", 50, RowTile.RIGHT], ["Pkt", 70, RowTile.RIGHT]]
-	page.add_child(RowTile.header(cols))
+	var h := RowTile.header(cols)
+	h.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	page.add_child(h)
 	var v := _scroll()
 	(v.get_parent().get_parent() as Control).offset_top = 38
 	var rank := 0

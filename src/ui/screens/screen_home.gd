@@ -8,6 +8,7 @@ func _init() -> void:
 	super()
 	plate_blur = 0.0
 	plate_dim = 0.1
+	plate_sat = 1.0
 
 func _ready() -> void:
 	super()
@@ -40,12 +41,12 @@ func build() -> void:
 	var sea := _tile(big, "LIGA-SAISON", season_sub, "table", Vector2(470, 300), 62, _season)
 	sea.crest_team = season_team
 	var col := UI.vbox(14)
-	_tile(col, "PENALTYSCHIESSEN", "Mann gegen Torwart", "goal", Vector2(320, 143), UI.SIZE_H2 - 6, _pick.bind("shootout", [true, false]))
-	_tile(col, "TRAINING", "Ohne Uhr und Fouls", "cone", Vector2(320, 143), UI.SIZE_H2 - 6, _pick.bind("training", [true, false]))
+	_tile(col, "PENALTYSCHIESSEN", "Mann gegen Torwart", "goal", Vector2(320, 143), 36, _pick.bind("shootout", [true, false]))
+	_tile(col, "TRAINING", "Ohne Uhr und Fouls", "cone", Vector2(320, 143), 36, _pick.bind("training", [true, false]))
 	big.add_child(col)
 	var col2 := UI.vbox(14)
-	_tile(col2, "2 SPIELER", "Tastatur gegen Gamepad", "two", Vector2(320, 143), UI.SIZE_H2 - 6, _pick.bind("quick", [true, true]))
-	_tile(col2, "EINFÜHRUNG", "Steuerung in drei Minuten", "pad", Vector2(320, 143), UI.SIZE_H2 - 6, _tutorial)
+	_tile(col2, "2 SPIELER", "Tastatur gegen Gamepad", "two", Vector2(320, 143), 36, _pick.bind("quick", [true, true]))
+	_tile(col2, "EINFÜHRUNG", "Steuerung in drei Minuten", "pad", Vector2(320, 143), 36, _tutorial)
 	big.add_child(col2)
 	body.add_child(big)
 	body.add_child(UI.spacer(14))

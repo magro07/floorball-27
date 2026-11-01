@@ -45,7 +45,7 @@ func build() -> void:
 	lu.add_child(UI.grow(b))
 	mid.add_child(lu)
 	mid.add_child(UI.spacer(10))
-	go = _Kick.new("ANPFIFF", "", "", Vector2(0, 124), 76)
+	go = PrimaryTile.new("ANPFIFF", Vector2(0, 124), 76)
 	go.pressed.connect(func(): host.kickoff())
 	mid.add_child(go)
 	row.add_child(_side(int(s.away), "GAST"))
@@ -91,17 +91,3 @@ func first_focus() -> Control:
 
 func hints() -> Array:
 	return [["move", "Ändern"], ["accept", "Auswählen"], ["back", "Zurück", go_back]]
-
-class _Kick extends MenuTile:
-	func _init(t: String, s: String, ic: String, sz: Vector2, ts: int) -> void:
-		super(t, s, ic, sz, ts)
-		base = Color(UI.VOLT, 1.0)
-		hot = Color(UI.CHALK, 1.0)
-
-	func build() -> void:
-		super()
-		_title.add_theme_color_override("font_color", UI.CARBON)
-		_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-
-	func focused(_on: bool) -> void:
-		_title.add_theme_color_override("font_color", UI.CARBON)

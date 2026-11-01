@@ -14,6 +14,7 @@ var _title: Label
 var _sub: Label
 var plate_blur := 3.5
 var plate_dim := 0.74
+var plate_sat := 0.25
 var plate_left := Color(0, 0, 0, 0)
 var plate_right := Color(0, 0, 0, 0)
 

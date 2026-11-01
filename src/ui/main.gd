@@ -135,6 +135,7 @@ func _plate_params(blur: float, dim: float, left: Color, right: Color) -> void:
 	var m: ShaderMaterial = plate.material
 	m.set_shader_parameter("blur", blur)
 	m.set_shader_parameter("dim", dim)
+	m.set_shader_parameter("sat", 0.3)
 	m.set_shader_parameter("left_color", left)
 	m.set_shader_parameter("right_color", right)
 
@@ -145,7 +146,7 @@ func _apply_plate() -> void:
 	var m: ShaderMaterial = plate.material
 	var dim: float = screen.plate_dim if backdrop != null else 1.0
 	var tw := create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
-	for pair: Array in [["blur", screen.plate_blur], ["dim", dim], ["left_color", screen.plate_left], ["right_color", screen.plate_right]]:
+	for pair: Array in [["blur", screen.plate_blur], ["dim", dim], ["sat", screen.plate_sat], ["left_color", screen.plate_left], ["right_color", screen.plate_right]]:
 		tw.tween_property(m, "shader_parameter/" + String(pair[0]), pair[1], 0.35)
 
 # ---------------------------------------------------------------- Bildschirme
