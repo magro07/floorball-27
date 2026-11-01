@@ -5,7 +5,7 @@ extends Node
 ## damit kein echter Spielstand berührt wird.
 
 var host: Node
-var dir := ""
+var dir := "user://"
 var names: PackedStringArray = []
 var failed := 0
 var hud_run := false
