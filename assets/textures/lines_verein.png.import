@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cdkgi0snkick3"
-path="res://.godot/imported/mat_rubber.png-d2bfa7d8c6af927138de6b5b1dd7f975.ctex"
+uid="uid://clids1ybfuw1v"
+path="res://.godot/imported/lines_verein.png-68b9fe66d2e226aedc20975ea5e76eb2.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/textures/mat_rubber.png"
-dest_files=["res://.godot/imported/mat_rubber.png-d2bfa7d8c6af927138de6b5b1dd7f975.ctex"]
+source_file="res://assets/textures/lines_verein.png"
+dest_files=["res://.godot/imported/lines_verein.png-68b9fe66d2e226aedc20975ea5e76eb2.ctex"]
 
 [params]
 
@@ -23,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cmuvxmctn08li"
-path="res://.godot/imported/mat_bench_mat.png-6251fefc0ce5f9e24bc0ee6504ef7ad9.ctex"
+uid="uid://88n4c6dh3pdt"
+path="res://.godot/imported/lines_gruenbelag.png-77972d0a0de3f8ce4e1f8e373bc896ac.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/textures/mat_bench_mat.png"
-dest_files=["res://.godot/imported/mat_bench_mat.png-6251fefc0ce5f9e24bc0ee6504ef7ad9.ctex"]
+source_file="res://assets/textures/lines_gruenbelag.png"
+dest_files=["res://.godot/imported/lines_gruenbelag.png-77972d0a0de3f8ce4e1f8e373bc896ac.ctex"]
 
 [params]
 
@@ -23,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

@@ -34,6 +34,8 @@ var play_t := 0.0
 var scene := ""
 var times := PackedFloat32Array()
 var m: Match
+var box_at := -1.0
+var out_of_room := 0
 
 func _enter_tree() -> void:
 	m = get_parent()
@@ -55,6 +57,10 @@ func _enter_tree() -> void:
 		elif a.begins_with("--teams="):
 			var ids := a.substr(8).split_floats(",")
 			m.cfg = Game.make_match_cfg(int(ids[0]), int(ids[1]), [false, false], {"period_sec": 60.0})
+		elif a.begins_with("--hall="):
+			m.cfg["hall"] = a.substr(7)
+		elif a.begins_with("--box="):
+			box_at = float(a.substr(6))
 		elif a.begins_with("--eye="):
 			eye = a.substr(6).split_floats(",")
 		elif a.begins_with("--bench="):
@@ -90,6 +96,19 @@ func _enter_tree() -> void:
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	DirAccess.make_dir_recursive_absolute(dir)
 
+## Zählt Bilder, in denen die Kamera außerhalb des Raums steht: Dann sähe sie durch eine Wand.
+func _room_check() -> void:
+	var h: Dictionary = m.stage.hall
+	var e: Vector3 = m.cam.global_position
+	var r: Dictionary = h.room
+	var bowl: bool = h.get("bowl", false)
+	var hx: float = 37.5 if bowl else float(h.hx)
+	var over: float = float(h.ceil) if h.roof == "flach" or h.roof == "binder" else float(r.eave)
+	if absf(e.x) > hx or e.z < float(r.z0) or e.z > float(r.z1) or e.y > (20.0 if bowl else maxf(over, float(h.ceil))):
+		out_of_room += 1
+		if out_of_room == 1:
+			print("dev: Kamera außerhalb des Raums ", e,)
+
 func _process(dt: float) -> void:
 	if m.director == null:
 		return
@@ -98,6 +117,15 @@ func _process(dt: float) -> void:
 		_camstat(dt)
 	if m.sim.phase == MatchSim.Phase.PLAY:
 		play_t += dt
+	_room_check()
+	if box_at >= 0.0 and play_t > box_at and m.sim.phase == MatchSim.Phase.PLAY:
+		box_at = -1.0
+		for i in [2, 9, 10]:
+			var q: SimPlayer = m.sim.players[i]
+			if not q.is_keeper():
+				q.penalty_left = 90.0
+				q.active = false
+				print("dev: Strafe ", q.name_, " Team ", q.team)
 	if end_at >= 0.0 and t > end_at:
 		end_at = -1.0
 		m.sim.clock = 0.2
@@ -153,6 +181,7 @@ func _process(dt: float) -> void:
 				_report(tot)
 				get_tree().quit()
 	if quit_at > 0.0 and t > quit_at:
+		print("dev: Bilder außerhalb des Raums ", out_of_room)
 		get_tree().quit()
 
 ## Kameraführung im Live-Bild: Ball im Bild, größter Drehschritt und Ruck je Bild. Schnitte zählen nicht.

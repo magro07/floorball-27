@@ -1,10 +1,7 @@
 class_name ArenaStage
 extends Node3D
-## Schulsporthalle nach docs/REFERENZ.md: Geometrie, Hallenlicht, Tore, Bänke, Galerie, Anzeigetafel, Qualitätsstufen.
+## Die Halle eines Spiels aus assets/data/halls.json: Geometrie, Licht, Tore, Bänke, Publikum, Anzeige, Qualitätsstufen.
 ## Ohne Heimteam (Menü-Hintergrund) bleibt sie neutral.
-
-const LAMP_HALF := 30.0
-const LAMP_Y := 9.5
 
 ## Stufe 0 läuft auf der Intel-Grafik, Stufe 2 hält Full HD auf der RTX 4050.
 const QUALITY := [
@@ -16,6 +13,10 @@ const QUALITY := [
 		"crowd": 1.0, "msaa": Viewport.MSAA_4X, "fxaa": false, "height": 1440, "probe": true, "lamp_steps": 5, "dof": true},
 ]
 
+static var _data: Dictionary
+
+var hall_id := ""  ## Gesetzt vom Spiel; leer heißt Standardhalle.
+var hall: Dictionary
 var home: Dictionary = {}
 var away: Dictionary = {}
 var quality := 2
@@ -29,6 +30,9 @@ var crowd_mm: MultiMesh
 var crowd_mat: ShaderMaterial
 var crowd_full := 0
 var seat_list: Array = []
+var seat_guest: Array[bool] = []
+var bench_src: Node3D
+var box_figures := {}  ## SimPlayer -> Figur auf der Strafbank
 var kit_alt := false  ## Gast trägt Ausweichfarben, gesetzt vom Spiel.
 var excite := 0.15
 var cheer := [0.0, 0.0]
@@ -36,7 +40,27 @@ var cheer_hold := [0.0, 0.0]
 var gasp := 0.0
 var board: ArenaBoard
 
+## Alle Hallen samt Teamzuordnung.
+static func data() -> Dictionary:
+	if _data.is_empty():
+		_data = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/halls.json"))
+	return _data
+
+## Wahl der Halle: cfg.hall, sonst Finale, sonst die Halle des Heimteams.
+static func pick_hall(cfg: Dictionary, home_team: Dictionary) -> String:
+	var d := data()
+	var want := String(cfg.get("hall", ""))
+	if d.types.has(want):
+		return want
+	if cfg.get("final", false):
+		return d.final
+	return d.teams.get(str(int(home_team.get("id", 0))), d.default)
+
 func _ready() -> void:
+	var d := data()
+	if not d.types.has(hall_id):
+		hall_id = d.default
+	hall = d.types[hall_id]
 	_environment()
 	_lights()
 	_build_hall()
@@ -44,6 +68,11 @@ func _ready() -> void:
 	_crowd()
 	_bench_people()
 	apply_quality(int(Game.settings.get("quality", 2)))
+
+func _exit_tree() -> void:
+	if bench_src != null:
+		bench_src.free()
+		bench_src = null
 
 func _process(dt: float) -> void:
 	for t in 2:
@@ -66,14 +95,15 @@ func _process(dt: float) -> void:
 func _environment() -> void:
 	var we := WorldEnvironment.new()
 	var e := Environment.new()
+	var l: Dictionary = hall.light
 	e.background_mode = Environment.BG_COLOR
-	e.background_color = Color("#d8d6cc")
+	e.background_color = Color(String(l.background))
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color("#f1f1ec")
-	e.ambient_light_energy = 0.66
+	e.ambient_light_color = Color(String(l.ambient))
+	e.ambient_light_energy = float(l.energy)
 	e.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
-	e.tonemap_mode = Environment.TONE_MAPPER_LINEAR
-	e.tonemap_exposure = 1.0
+	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC if l.get("tone", "") == "filmic" else Environment.TONE_MAPPER_LINEAR
+	e.tonemap_exposure = float(l.exposure)
 	e.ssao_radius = 0.7
 	e.ssao_intensity = 1.1
 	e.ssao_power = 1.2
@@ -88,29 +118,36 @@ func _environment() -> void:
 	e.glow_hdr_threshold = 1.4
 	e.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
 	e.adjustment_enabled = true
-	e.adjustment_contrast = 1.0
-	e.adjustment_saturation = 0.94
+	e.adjustment_contrast = float(l.contrast)
+	e.adjustment_saturation = float(l.saturation)
 	env = e
 	we.environment = e
 	add_child(we)
 
 func _lights() -> void:
-	# LED-Felder über der ganzen Decke: viel Grundlicht, nur eine leichte Richtung, kaum Schatten.
+	# Hallenlicht: viel Grundlicht, eine leichte Richtung, kaum Schatten. Lichtton und Richtung je Halle.
+	var l: Dictionary = hall.light
 	key_light = DirectionalLight3D.new()
-	key_light.rotation_degrees = Vector3(-84, 18, 0)
-	key_light.light_energy = 0.44
-	key_light.light_color = Color("#fffaf2")
+	key_light.rotation_degrees = Vector3(float(l.key_rot[0]), float(l.key_rot[1]), 0)
+	key_light.light_energy = float(l.key_energy)
+	key_light.light_color = Color(String(l.key))
 	key_light.light_specular = 0.25
 	key_light.shadow_enabled = true
 	key_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	key_light.directional_shadow_max_distance = 70.0
 	key_light.shadow_blur = 2.6
-	key_light.shadow_opacity = 0.3
+	key_light.shadow_opacity = float(l.shadow)
 	add_child(key_light)
 	probe = ReflectionProbe.new()
-	probe.size = Vector3(48.4, 9.8, 31.4)
-	probe.position = Vector3(0, 4.75, 2.0)
-	probe.origin_offset = Vector3(0, -2.5, -2.0)
+	var r: Dictionary = hall.room
+	var hx := float(hall.hx)
+	var yc := float(hall.ceil)
+	var mid := (float(r.z0) + float(r.z1)) * 0.5
+	if hall.get("bowl", false):
+		hx = 38.0
+	probe.size = Vector3(hx * 2.0 + 0.4, yc + 0.3, float(r.z1) - float(r.z0) + 0.4)
+	probe.position = Vector3(0, yc * 0.5, mid)
+	probe.origin_offset = Vector3(0, 2.0 - yc * 0.5, -mid)
 	probe.box_projection = true
 	probe.interior = true
 	probe.update_mode = ReflectionProbe.UPDATE_ONCE
@@ -118,28 +155,35 @@ func _lights() -> void:
 	probe.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
 	add_child(probe)
 
-## Lampenkarte für die Bodenspiegelung: LED-Bänder der Decke, von oben gesehen.
+func _lamp_half() -> float:
+	return float(hall.get("lamp_half", 36.0))
+
+## Lampenkarte für die Bodenspiegelung: Leuchten der Decke, von oben gesehen.
 func _lamp_map() -> ImageTexture:
 	var n := 512
+	var half := _lamp_half()
 	var img := Image.create(n, n, false, Image.FORMAT_RGB8)
 	img.fill(Color(0.1, 0.1, 0.095))
-	var px := func(w: float) -> int: return int((w + LAMP_HALF) / (LAMP_HALF * 2.0) * n)
+	var px := func(w: float) -> int: return int((w + half) / (half * 2.0) * n)
 	var lamp := Color(1.0, 0.98, 0.94)
-	for i in 5:
-		for k in 5:
-			var x := -18.0 + i * 9.0
-			var z := -10.0 + k * 5.0
-			img.fill_rect(Rect2i(px.call(x - 2.4), px.call(z - 0.2), px.call(x + 2.4) - px.call(x - 2.4), maxi(2, px.call(z + 0.2) - px.call(z - 0.2))), lamp)
+	for q: Array in hall.lamps:
+		var x := float(q[0])
+		var z := float(q[1])
+		var hx := float(q[2])
+		var hz := maxf(float(q[3]), 0.2)
+		img.fill_rect(Rect2i(px.call(x - hx), px.call(z - hz), maxi(2, px.call(x + hx) - px.call(x - hx)), maxi(2, px.call(z + hz) - px.call(z - hz))), lamp)
 	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
 
 # ---------------------------------------------------------------- Halle
 
 func _build_hall() -> void:
-	var a: Node3D = load("res://assets/models/arena.glb").instantiate()
+	var a: Node3D = load("res://assets/models/halls/%s.glb" % hall_id).instantiate()
 	add_child(a)
 	_no_shadows(a)
+	HallMats.new(hall.mats).apply(a)
 	_floor_material(a)
+	_board_material(a)
 	board = ArenaBoard.new()
 	add_child(board)
 	board.setup(home, away)
@@ -166,15 +210,29 @@ func _floor_material(root: Node) -> void:
 		return
 	floor_mat = ShaderMaterial.new()
 	floor_mat.shader = load("res://src/game/floor.gdshader")
-	floor_mat.set_shader_parameter("albedo_tex", load("res://assets/textures/floor_albedo.png"))
-	floor_mat.set_shader_parameter("rough_tex", load("res://assets/textures/floor_roughness.png"))
-	floor_mat.set_shader_parameter("normal_tex", load("res://assets/textures/floor_normal.png"))
+	var f: Dictionary = hall.floor
+	floor_mat.set_shader_parameter("base_color", Color(String(f.base)))
+	floor_mat.set_shader_parameter("lines_tex", load("res://assets/textures/lines_%s.png" % hall_id))
+	floor_mat.set_shader_parameter("detail_tex", load("res://assets/textures/%s.png" % f.detail))
+	floor_mat.set_shader_parameter("wear_tex", load("res://assets/textures/floor_wear.png"))
+	floor_mat.set_shader_parameter("normal_tex", load("res://assets/textures/floor_nrm.png"))
+	floor_mat.set_shader_parameter("floor_half", Vector2(float(hall.hx), maxf(-float(hall.zf), float(hall.zn))))
+	floor_mat.set_shader_parameter("detail_tile", float(f.tile))
+	floor_mat.set_shader_parameter("rough_base", float(f.rough))
 	floor_mat.set_shader_parameter("lamp_tex", _lamp_map())
-	floor_mat.set_shader_parameter("lamp_y", LAMP_Y)
-	floor_mat.set_shader_parameter("lamp_half", LAMP_HALF)
-	floor_mat.set_shader_parameter("lamp_gain", 0.34)
+	floor_mat.set_shader_parameter("lamp_y", float(hall.get("lamp_y", hall.ceil)))
+	floor_mat.set_shader_parameter("lamp_half", _lamp_half())
+	floor_mat.set_shader_parameter("lamp_gain", float(hall.light.lamp_gain))
 	floor_mat.set_shader_parameter("lamp_stretch", 1.0)
 	mi.material_override = floor_mat
+
+func _board_material(root: Node) -> void:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://src/game/boards.gdshader")
+	m.set_shader_parameter("atlas", load("res://assets/textures/boards_atlas.png"))
+	m.set_shader_parameter("col_bg", Color(String(hall.boards.bg)))
+	m.set_shader_parameter("col_text", Color(String(hall.boards.text)))
+	_replace_mat(root, "board_plastic", m)
 
 func _swap_banners(root: Node, tex: Texture2D) -> void:
 	var mat := StandardMaterial3D.new()
@@ -239,8 +297,9 @@ func _shirt_colors() -> Array[Color]:
 	return out
 
 func _crowd() -> void:
-	var seats: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/seats.json"))
+	var seats: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/halls/%s_seats.json" % hall_id))
 	seat_list = seats
+	var kind := String(hall.crowd[0].kind)
 	var scene: Node3D = load("res://assets/models/fan.glb").instantiate()
 	var fan := _first_mesh(scene)
 	crowd_mm = MultiMesh.new()
@@ -269,8 +328,9 @@ func _crowd() -> void:
 		var s: Array = seats[order[n]]
 		var b := Basis(Vector3.UP, float(s[3])).scaled(Vector3.ONE * rng.randf_range(0.92, 1.06))
 		crowd_mm.set_instance_transform(k, Transform3D(b, Vector3(s[0], s[1], s[2])))
-		# Ein paar mitgereiste Gäste auf der rechten Seite der Galerie.
-		var guest: bool = float(s[0]) > 9.0
+		# Ein paar mitgereiste Gäste in einem Block: Galerie rechts, an der Stirn hinten, in der Schüssel die rechte Kurve.
+		var guest: bool = float(s[2]) > 4.0 if kind == "stirn" else float(s[0]) > (14.0 if kind == "schuessel" else 9.0)
+		seat_guest.append(guest)
 		var c: Color = plain[rng.randi() % plain.size()]
 		var roll := rng.randf()
 		if has_team:
@@ -300,11 +360,12 @@ func _crowd() -> void:
 ## Ersatzspieler und Betreuer als feste Figuren aus bench_figures.glb, mit denselben Materialien wie die Spielfiguren.
 func _bench_people() -> void:
 	var scene: Node3D = load("res://assets/models/bench_figures.glb").instantiate()
+	bench_src = scene
 	_spare_sticks(scene)
 	if home.is_empty():
-		scene.free()
 		return
-	var seats: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/bench_seats.json"))
+	var seats: Array = hall.bench_seats
+	var side := signf(float(hall.coach_z))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
 	for team in 2:
@@ -327,9 +388,50 @@ func _bench_people() -> void:
 		for k in 2:
 			var look := PlayerKit.look_of("Betreuer %d %s" % [k, str(t.get("id", ""))], false, false)
 			var coach := _bench_figure(scene, "stand", "m", look, _coach_material(), PlayerKit.body_material(look, {}, false))
-			coach.position = Vector3((-1.0 if team == 0 else 1.0) * ([6.6, 10.0][k] + rng.randf_range(-0.7, 0.7)), 0.0, 10.5)
-			coach.rotation.y = PI + rng.randf_range(-0.5, 0.5)
-	scene.free()
+			coach.position = Vector3((-1.0 if team == 0 else 1.0) * ([6.6, 10.0][k] + rng.randf_range(-0.7, 0.7)), 0.0, float(hall.coach_z))
+			coach.rotation.y = (PI if side > 0.0 else 0.0) + rng.randf_range(-0.5, 0.5)
+
+## Bestrafte Spieler sitzen auf der Strafbank ihres Teams; ab dem dritten stehen sie daneben.
+func sync_penalty(visuals: Array) -> void:
+	var taken := [0, 0]
+	for v: PlayerVisual in visuals:
+		var p := v.sim_player
+		var boxed := not p.active and p.penalty_left > 0.0
+		if not boxed:
+			if box_figures.has(p):
+				box_figures[p].queue_free()
+				box_figures.erase(p)
+			continue
+		if not box_figures.has(p):
+			box_figures[p] = _box_figure(p, taken[p.team])
+		taken[p.team] += 1
+
+func _box_figure(p: SimPlayer, place: int) -> Node3D:
+	var t: Dictionary = home if p.team == 0 else away
+	var alt := kit_alt and p.team == 1
+	var woman := int(t.get("league", 0)) == 2448
+	var look := PlayerKit.look_of(p.name_, woman, p.is_keeper())
+	var kit := PlayerKit.kit_material(t, alt, p.is_keeper(), p.number, _last_name(p, t))
+	var skin := PlayerKit.body_material(look, t, alt, p.is_keeper())
+	var slots: Array = hall.penalty[p.team]
+	var e: Array = slots[mini(place, slots.size() - 1)]
+	var sit := place < slots.size()
+	var fig := _bench_figure(bench_src, "sit" if sit else "stand", "f" if woman and sit else "m", look, kit, skin)
+	fig.position = Vector3(e[0], 0.0, e[2])
+	fig.rotation.y = float(e[3]) + (0.1 if p.team == 0 else -0.1)
+	if not sit:
+		var s := signf(float(hall.coach_z))
+		fig.position += Vector3(signf(float(e[0])) * 0.7, 0.0, s * 0.42)
+	if woman:
+		fig.scale = Vector3.ONE * 0.95
+	return fig
+
+func _last_name(p: SimPlayer, t: Dictionary) -> String:
+	for key: String in ["players", "bench", "spare_keepers"]:
+		for q: Dictionary in t.get(key, []):
+			if String(q.get("name", "")) == p.name_:
+				return String(q.get("last", ""))
+	return p.name_.get_slice(" ", p.name_.get_slice_count(" ") - 1)
 
 func _coach_material() -> ShaderMaterial:
 	var dark := Color("#1a1c22")
@@ -387,28 +489,45 @@ func _spare_sticks(scene: Node3D) -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.material_override = PlayerKit.body_material(look, {}, false)
 		var x := (-1.0 if k % 2 == 0 else 1.0) * (4.2 + float(k / 2) * 2.6 + rng.randf_range(-0.3, 0.3))
-		var foot := Vector3(x, 0.03, 10.68)
-		var y := (Vector3(x + rng.randf_range(-0.12, 0.12), 0.5, 10.03) - foot).normalized()
+		var foot := Vector3(x, 0.03, float(hall.sticks_z[0]))
+		var y := (Vector3(x + rng.randf_range(-0.12, 0.12), 0.5, float(hall.sticks_z[1])) - foot).normalized()
 		var z := Vector3.RIGHT.cross(y).normalized()
 		mi.transform = Transform3D(Basis(y.cross(z), y, z), foot)
 		add_child(mi)
 
-## Dichteste Stelle der Galerie auf der Seite eines Teams, Wert auf der x-Achse. Für die Publikumseinstellung.
-func fan_spot(team: int) -> float:
-	var best := 0.0
+## Dichteste Stelle des Publikums im Lager eines Teams.
+func fan_center(team: int) -> Vector3:
+	var pts: Array[Vector3] = []
+	var step := maxi(1, seat_list.size() / 400)
+	for i in range(0, seat_list.size(), step):
+		var s: Array = seat_list[i]
+		if seat_guest[i] == (team == 1):
+			pts.append(Vector3(s[0], s[1], s[2]))
+	if pts.is_empty():
+		for i in range(0, seat_list.size(), step):
+			var s: Array = seat_list[i]
+			pts.append(Vector3(s[0], s[1], s[2]))
+	var best := pts[0]
 	var most := -1
-	var x := -17.0 if team == 0 else 9.0
-	var stop := 7.0 if team == 0 else 18.0
-	while x <= stop:
+	for a in range(0, pts.size(), maxi(1, pts.size() / 60)):
+		var sum := Vector3.ZERO
 		var n := 0
-		for s: Array in seat_list:
-			if absf(float(s[0]) - x) < 3.0:
+		for q in pts:
+			if pts[a].distance_squared_to(q) < 12.0:
+				sum += q
 				n += 1
 		if n > most:
 			most = n
-			best = x
-		x += 1.0
+			best = sum / float(n)
 	return best
+
+## Nahes Bild aufs Publikum: Blick von der anderen Seite des Felds in den Block. eye, target, fov.
+func fan_view(team: int, drift: float) -> Array:
+	var c := fan_center(team)
+	var side := Vector3(c.z, 0, -c.x).normalized() * drift
+	var eye := Vector3(c.x * -0.35, 1.5, c.z * -0.4)
+	var t := c + Vector3(0, 0.45, 0) + side
+	return [eye + side * 0.6, t, 11.0 * 22.0 / maxf(eye.distance_to(t), 8.0)]
 
 ## Grundstimmung der Galerie, 0..1. Kommt aus dem Ton (MatchAudio).
 func set_excite(v: float) -> void:
