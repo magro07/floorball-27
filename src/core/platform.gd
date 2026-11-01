@@ -149,7 +149,8 @@ func _on_match(m: Match) -> void:
 
 ## Hält die Bildrate nicht: Lieber unschärfer als ruckelnd, Hitze und Akku danken es.
 func _process(dt: float) -> void:
-	if match_node == null or not tier_active() or get_tree().paused or match_node.paused:
+	# Die Demo läuft nur für Standbilder, die sollen die Stufe zeigen und nicht die Rechenlast der Aufnahme.
+	if match_node == null or match_node.demo or not tier_active() or get_tree().paused or match_node.paused:
 		_low_t = 0.0
 		return
 	var fps := 1.0 / maxf(dt, 0.001)

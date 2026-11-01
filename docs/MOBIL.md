@@ -33,7 +33,7 @@ Die Mobilstufe gilt, solange auf dem Gerät Grafikstufe 0 („Niedrig“) gewäh
 
 ![Vergleich](mobil/vergleich_desktop_mobil.jpg)
 
-Oben Desktop, unten Mobilstufe, gleiche Spielsekunde, aber die Kamera steht je nach Lauf anders. Gemessen im laufenden Spiel bei 2400 × 1080:
+Oben Desktop, unten Mobilstufe bei 600 Zeilen, gleiche Sekunde, aber je Lauf eine andere Spielszene. Gemessen im laufenden Spiel bei 2400 × 1080:
 
 | | Desktop Hoch | Mobilstufe |
 |---|---|---|
