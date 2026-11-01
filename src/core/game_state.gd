@@ -63,6 +63,9 @@ var data_stand := ""
 var settings := default_settings()
 var lineups: Dictionary = {}
 var season: Dictionary = {}
+var career: Career = null
+var extra_leagues: Dictionary = {}  ## Erfundene Ligen der Karriere
+var _season_stash: Dictionary = {}
 var season_note := ""  ## Hinweis, falls ein Spielstand repariert oder verworfen wurde
 var match_cfg: Dictionary = {}
 var data_dir := "user://"
@@ -90,7 +93,7 @@ func _ready() -> void:
 		if a.begins_with("--profil="):
 			data_dir = a.substr(9).trim_suffix("/") + "/"
 			DirAccess.make_dir_recursive_absolute(data_dir)
-		if a in ["--demo", "--human"] or a.begins_with("--menushot") or a.begins_with("--uishot") or a.begins_with("--uitest") or a.begins_with("--hudshot"):
+		if a in ["--demo", "--human", "--careertest"] or a.begins_with("--menushot") or a.begins_with("--uishot") or a.begins_with("--uitest") or a.begins_with("--hudshot"):
 			dev_mode = true
 	_build_teams()
 	_menu_actions()
@@ -115,7 +118,7 @@ func league_ids() -> Array:
 	return out
 
 func league_name(id: int, short := false) -> String:
-	var l: Dictionary = leagues.get(str(id), {})
+	var l: Dictionary = leagues.get(str(id), extra_leagues.get(str(id), {}))
 	return String(l.get("short" if short else "name", "Liga"))
 
 func league_teams(league_id: int) -> Array:
@@ -195,9 +198,18 @@ func make_match_cfg(home_idx: int, away_idx: int, humans: Array, extra := {}) ->
 ## bench[0..4] ist die 2. Reihe, bench[5..] die 3. Reihe und Ersatz.
 func team_for_match(idx: int) -> Dictionary:
 	var t: Dictionary = (teams[idx] as Dictionary).duplicate()
-	var saved: Dictionary = lineups.get(String(t.id), {})
+	var own: bool = career != null and idx == int(career.d.team)
+	if own:
+		t = career.dress_team(t)
+	_apply_saved(t, lineups.get(String(t.id), {}))
+	if own and career.d.mode != "team":  # Mit nur der eigenen Figur entscheidet der Trainer über deren Reihe.
+		t = career.place_figure(t)
+	return t
+
+func _apply_saved(t: Dictionary, saved: Dictionary) -> void:
+	t["tribune"] = []
 	if saved.is_empty():
-		return t
+		return
 	var pool: Dictionary = {}
 	for p: Dictionary in (t.players as Array) + (t.bench as Array) + (t.get("spare_keepers", []) as Array):
 		pool[String(p.name)] = p
@@ -211,20 +223,25 @@ func team_for_match(idx: int) -> Dictionary:
 	var pl: Array = take.call(saved.get("players", []))
 	var be: Array = take.call(saved.get("bench", []))
 	var sp: Array = take.call(saved.get("spare", []))
+	var tr: Array = take.call(saved.get("tribune", []))
 	if pl.size() != 6:  # Kader hat sich geändert: Standard behalten
-		return t
+		return
 	# Neue Spieler aus einem geänderten Kader hinten anstellen.
 	for k: String in pool.keys():
 		be.append(pool[k])
 	t.players = pl
 	t.bench = be
 	t.spare_keepers = sp
-	return t
+	t.tribune = tr
+	t["pp"] = saved.get("pp", [])
+	t["pk"] = saved.get("pk", [])
 
-func set_lineup(idx: int, players: Array, bench: Array, spare: Array) -> void:
+## slots: 20 Plätze (15 in Reihen, 5 Tribüne) mit "" für freie, pp und pk: Namen der Spezialreihen.
+func set_lineup(idx: int, players: Array, bench: Array, spare: Array, tribune: Array = [], slots: Array = [], pp: Array = [], pk: Array = []) -> void:
 	var names := func(list: Array) -> Array:
 		return list.map(func(p): return String(p.name))
-	lineups[String(teams[idx].id)] = {"players": names.call(players), "bench": names.call(bench), "spare": names.call(spare)}
+	lineups[String(teams[idx].id)] = {"players": names.call(players), "bench": names.call(bench), "spare": names.call(spare),
+		"tribune": names.call(tribune), "slots": slots, "pp": pp, "pk": pk}
 	_write_json(LINEUP_FILE, lineups)
 
 func reset_lineup(idx: int) -> void:
@@ -261,9 +278,10 @@ func _double_round_robin(ids: Array) -> Array:
 	rounds.append_array(back)
 	return rounds
 
-func new_season(team_idx: int, from_table := false) -> void:
-	var league := int(teams[team_idx].league)
-	var ids := league_teams(league)
+## Die Karriere gibt Liga und Teilnehmer selbst vor (Auf- und Abstieg).
+func new_season(team_idx: int, from_table := false, fixed_ids: Array = [], fixed_league := -1) -> void:
+	var league := int(teams[team_idx].league) if fixed_league < 0 else fixed_league
+	var ids: Array = league_teams(league) if fixed_ids.is_empty() else fixed_ids
 	var rounds := _double_round_robin(ids)
 	var total: int = 2 * (ids.size() - 1)
 	var table: Array = []
@@ -376,7 +394,7 @@ func simulate_round_after_user(user_result: Array, goals: Array = []) -> void:
 
 func _simulate_round(user_result: Array, goals: Array) -> void:
 	var rng := RandomNumberGenerator.new()
-	rng.randomize()
+	rng.seed = hash([int(season.get("seed", 1)), int(season.round), 5])
 	var round_res: Array = []
 	for g: Array in season.rounds[int(season.round)]:
 		var h := int(g[0])
@@ -534,7 +552,7 @@ func _book_user_goals(home: int, away: int, goals: Array) -> void:
 		if e.get("own", false) or e.get("name", "") == "Eigentor":
 			continue
 		var team: int = home if int(e.team) == 0 else away
-		var t: Dictionary = teams[team]
+		var t: Dictionary = team_for_match(team)
 		var all: Array = (t.players as Array) + (t.bench as Array)
 		for p: Dictionary in all:
 			if p.name == e.name:
@@ -602,6 +620,9 @@ func sorted_table() -> Array:
 
 func save_season() -> void:
 	if season.is_empty():
+		return
+	if career != null:  # Saison gehört gerade zur Karriere
+		career.save()
 		return
 	_write_json(SAVE_FILE, season)
 
@@ -677,12 +698,33 @@ func _remap_ids(v: Dictionary) -> Dictionary:
 
 func delete_season() -> void:
 	season = {}
+	delete_file(SAVE_FILE)
+
+func delete_file(file: String) -> void:
 	if not is_inside_tree():
 		return
 	for suffix: String in ["", ".bak"]:
-		var p := data_dir + SAVE_FILE + suffix
+		var p := data_dir + file + suffix
 		if FileAccess.file_exists(p):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
+
+# ---------------------------------------------------------------- Karriere
+
+## Solange die Karriere läuft, ist ihre Saison die Saison des Spiels. Tabelle, Spieltage und
+## Drittelpausen-Tafel funktionieren dadurch unverändert.
+func enter_career(c: Career) -> void:
+	if career == null:
+		_season_stash = season
+	career = c
+	season = c.d.season
+
+func leave_career() -> void:
+	if career == null:
+		return
+	career.save()
+	career = null
+	season = _season_stash
+	_season_stash = {}
 
 # ---------------------------------------------------------------- Dateien
 
@@ -903,6 +945,7 @@ func _menu_actions() -> void:
 	add.call("menu_next", KEY_E, JOY_BUTTON_RIGHT_SHOULDER)
 	add.call("menu_alt", KEY_R, JOY_BUTTON_X)
 	add.call("menu_info", KEY_F, JOY_BUTTON_Y)
+	add.call("menu_start", KEY_C, JOY_BUTTON_START)
 
 ## Merkt sich das zuletzt benutzte Gerät für die Tastensymbole.
 func _input(e: InputEvent) -> void:

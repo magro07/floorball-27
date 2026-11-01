@@ -1,0 +1,1606 @@
+{
+ "_hinweis": "Interviews nur für die eigene Figur. Keine Namen echter Spieler, kein Platzhalter für sie.",
+ "tones": {
+  "b": {
+   "name": "bescheiden",
+   "fx": {
+    "moral": 0,
+    "trainer": 2,
+    "mates": 1,
+    "fans": 0
+   }
+  },
+  "s": {
+   "name": "selbstbewusst",
+   "fx": {
+    "moral": 2,
+    "trainer": 0,
+    "mates": 0,
+    "fans": 1
+   }
+  },
+  "a": {
+   "name": "angriffslustig",
+   "fx": {
+    "moral": 1,
+    "trainer": -2,
+    "mates": -1,
+    "fans": 3
+   }
+  },
+  "t": {
+   "name": "teamorientiert",
+   "fx": {
+    "moral": 0,
+    "trainer": 1,
+    "mates": 3,
+    "fans": 0
+   }
+  }
+ },
+ "topics": {
+  "sieg_knapp": {
+   "ctx": "nach_spiel",
+   "when": {
+    "ergebnis": "sieg",
+    "diff_max": 1,
+    "extra": false
+   },
+   "q": [
+    "{figur}, {stand} gegen {gegner}. Das war bis zur letzten Minute eng. Wie fühlt sich das an?",
+    "Ein Tor Unterschied, drei Punkte. War das heute Glück oder Können?",
+    "Hattest du am Ende noch Angst, dass der Sieg wegrutscht?",
+    "Der Puls dürfte noch oben sein. Was hat heute den Unterschied gemacht?",
+    {
+     "t": "Auswärts so knapp zu gewinnen, das ist doch eine Ansage, oder?",
+     "when": {
+      "heim": false
+     }
+    },
+    {
+     "t": "Die eigene Halle war laut in der Schlussphase. Hat das geholfen?",
+     "when": {
+      "heim": true
+     }
+    }
+   ],
+   "a": {
+    "b": [
+     "Wir hatten auch das nötige Quäntchen Glück. Ich nehme die Punkte gern mit.",
+     "Das hätte genauso anders ausgehen können. Wir sollten nicht übermütig werden.",
+     "Viel gut gemacht war das nicht von mir, aber am Ende zählt das Ergebnis."
+    ],
+    "s": [
+     "Solche Spiele gewinnt man, wenn man an sich glaubt. Das tun wir.",
+     "Wir wussten, dass wir hinten raus die stärkere Mannschaft sind.",
+     "Ich wollte in den letzten Minuten jeden Ball haben. So entscheidet man enge Spiele."
+    ],
+    "a": [
+     "Eng war es nur, weil wir es uns selbst schwer gemacht haben. Verdient war das allemal.",
+     "Ein Tor Vorsprung reicht. Wer meckert, kann die Tabelle lesen.",
+     "Die sollen ruhig sagen, sie seien besser gewesen. Die Punkte haben wir."
+    ],
+    "t": [
+     "Hinten raus hat jeder für jeden geblockt. Das ist unser Sieg, nicht der von Einzelnen.",
+     "Die Bank hat uns getragen, jeder Wechsel hat gesessen.",
+     "So ein Spiel schweißt zusammen. Großes Lob an die Jungs und unseren Torwart."
+    ]
+   }
+  },
+  "sieg_hoch": {
+   "ctx": "nach_spiel",
+   "when": {
+    "ergebnis": "sieg",
+    "diff_min": 4
+   },
+   "q": [
+    "{stand}! Hast du mit so einem deutlichen Ergebnis gerechnet?",
+    "Das war eine Machtdemonstration gegen {gegner}. Was lief heute so gut?",
+    "Ab wann wusstest du: Das Ding ist durch?",
+    "Bei so einem Sieg wird gern abgehoben. Wie bleibt ihr auf dem Boden?"
+   ],
+   "a": {
+    "b": [
+     "Das Ergebnis ist höher, als das Spiel war. Nächste Woche fängt es wieder bei null an.",
+     "Uns ist heute fast alles aufgegangen. Das passiert nicht jede Woche.",
+     "Freut mich, aber solche Tage sind selten. Abheben bringt nichts."
+    ],
+    "s": [
+     "So stelle ich mir unser Spiel vor. Wenn wir unsere Tempo durchziehen, wird es für jeden schwer.",
+     "Überrascht bin ich nicht. Wir haben das die ganze Woche so trainiert.",
+     "Das ist unser Niveau. Daran dürfen wir uns messen lassen."
+    ],
+    "a": [
+     "Da war heute noch mehr drin. Wir haben sogar ein paar Chancen liegen lassen.",
+     "Wer so spielt wie wir heute, muss sich vor niemandem in der Liga verstecken.",
+     "Ich hoffe, die anderen Teams haben heute zugeschaut."
+    ],
+    "t": [
+     "Jede Reihe hat getroffen oder vorbereitet, das macht mich am meisten stolz.",
+     "Das beginnt beim Torwart und endet bei der letzten Reihe. Ein Mannschaftssieg.",
+     "Dass auch die jungen Spieler ihre Minuten bekommen haben, freut mich besonders."
+    ]
+   }
+  },
+  "sieg_mittel": {
+   "ctx": "nach_spiel",
+   "when": {
+    "ergebnis": "sieg",
+    "diff_min": 2,
+    "diff_max": 3
+   },
+   "q": [
+    "Ein verdienter Sieg gegen {gegner}. Wie bewertest du das Spiel?",
+    "{stand} am Ende. Wo habt ihr die Partie entschieden?",
+    "Platz {platz} nach diesem Sieg. Was geht noch für {verein}?",
+    {
+     "t": "Trainer {trainer} wirkte zufrieden. Hat er in der Pause etwas umgestellt?",
+     "when": {}
+    }
+   ],
+   "a": {
+    "b": [
+     "Solide Leistung, mehr nicht. Es gibt noch einiges zu verbessern.",
+     "Wir haben unsere Aufgaben erledigt. Das reicht mir für heute.",
+     "Ein guter Tag. Jetzt schauen wir nach vorn und bleiben ruhig."
+    ],
+    "s": [
+     "Wir haben das Spiel kontrolliert, von der ersten bis zur letzten Minute.",
+     "Wir sind noch nicht am Ende. Diese Mannschaft kann mehr, und ich auch.",
+     "Wenn wir so weitermachen, geht nach oben noch einiges."
+    ],
+    "a": [
+     "Das hätte auch noch deutlicher ausgehen können. Wir sind heißer als die anderen.",
+     "Wer gegen uns punkten will, muss heute früher aufstehen.",
+     "Ich sehe in dieser Liga aktuell nicht viele, die uns aufhalten."
+    ],
+    "t": [
+     "Der Plan vom Trainer ist aufgegangen, und jeder hat ihn umgesetzt.",
+     "Wir haben heute einfach gut miteinander gesprochen auf dem Feld.",
+     "Die Stimmung in der Kabine trägt uns gerade. Dafür arbeiten alle."
+    ]
+   }
+  },
+  "sieg_nv": {
+   "ctx": "nach_spiel",
+   "when": {
+    "ergebnis": "sieg",
+    "extra": true
+   },
+   "q": [
+    "Verlängerung und dann der Sieg. Wie viel Kraft hat das gekostet?",
+    "Golden Goal oder Penaltys, die Nerven lagen blank. Wie hast du das erlebt?",
+    "Zwei Punkte statt drei. Überwiegt die Freude oder der Ärger?",
+    "Was sagst du den Fans, die so lange gezittert haben?"
+   ],
+   "fx": {
+    "a": {
+     "trainer": -1
+    }
+   },
+   "a": {
+    "b": [
+     "Am Ende war es ein Münzwurf. Ich bin froh, dass er für uns gefallen ist.",
+     "Ich bin platt. Zwei Punkte nehmen wir mit und sagen danke.",
+     "Das hätte in beide Richtungen kippen können. Respekt an den Gegner."
+    ],
+    "s": [
+     "In der Verlängerung gewinnt, wer den Kopf frei hat. Das waren wir.",
+     "Ich hatte keine Sekunde Zweifel, dass wir das holen.",
+     "In solchen Momenten will ich den Ball haben. Das ist mein Spiel."
+    ],
+    "a": [
+     "Eigentlich hätten wir das in der regulären Zeit erledigen müssen.",
+     "Die zwei Punkte sind das Mindeste, was wir uns heute verdient haben.",
+     "Wer uns zur Verlängerung zwingt, muss hinterher mit dem Ergebnis leben."
+    ],
+    "t": [
+     "Die Fans haben uns durch diese Verlängerung geschrien. Das gehört auch ihnen.",
+     "Keiner hat aufgesteckt, obwohl alle am Limit waren. Das zeichnet uns aus.",
+     "Unser Torwart hat uns überhaupt so weit gebracht. Das Lob gehört ihm."
+    ]
+   }
+  },
+  "sieg_ueberraschung": {
+   "ctx": "nach_spiel",
+   "prio": 2,
+   "when": {
+    "ergebnis": "sieg",
+    "gegner": "stark"
+   },
+   "q": [
+    "Niemand hatte euch gegen {gegner} auf dem Zettel. Wie habt ihr das geschafft?",
+    "Sieg gegen einen der Favoriten der Liga. Ist das der größte Erfolg der Saison?",
+    "{stand} gegen dieses Team. Wie lange feiert ihr heute?",
+    "Du hast heute gegen eine Mannschaft dieser Klasse bestanden. Ein Zeichen an die Liga?"
+   ],
+   "a": {
+    "b": [
+     "Wir sind der Außenseiter geblieben und haben einfach nichts zu verlieren gehabt.",
+     "Das war ein besonderer Abend, aber er macht uns nicht zu einem Spitzenteam.",
+     "Vor {gegner} habe ich weiter großen Respekt. Heute lief es für uns."
+    ],
+    "s": [
+     "Das ist keine Überraschung für uns. Wir wussten, dass das möglich ist.",
+     "Solche Spiele zeigen, wohin die Reise gehen kann.",
+     "Ich wollte mich gegen die Besten beweisen. Heute hat das geklappt."
+    ],
+    "a": [
+     "Favorit ist man nur auf dem Papier. Auf dem Feld zählt, was man zeigt.",
+     "Wir haben uns nicht beeindrucken lassen. Die Namen spielen ja nicht allein.",
+     "Sollen uns die Großen ruhig weiter unterschätzen."
+    ],
+    "t": [
+     "Wir haben als Einheit verteidigt, keiner hat sich versteckt.",
+     "So einen Sieg holst du nie zu fünft. Das war die ganze Bank.",
+     "Der Plan des Trainers hat gepasst, und alle haben sich daran gehalten."
+    ]
+   }
+  },
+  "nl_knapp": {
+   "ctx": "nach_spiel",
+   "when": {
+    "ergebnis": "niederlage",
+    "diff_max": 1,
+    "extra": false
+   },
+   "fx": {
+    "a": {
+     "trainer": -3,
+     "mates": -2,
+     "fans": 1
+    },
+    "s": {
+     "moral": 1,
+     "fans": 0
+    }
+   },
+   "q": [
+    "So knapp und doch keine Punkte. Wie groß ist die Enttäuschung?",
+    "{stand} gegen {gegner}. Was hat am Ende gefehlt?",
+    "War mehr drin heute?",
+    "Du hattest in der Schlussphase noch Chancen. Wie gehst du damit um?"
+   ],
+   "a": {
+    "b": [
+     "Wir waren nah dran, aber nah dran reicht nicht. Das müssen wir uns ansehen.",
+     "Der Gegner hat die entscheidende Szene besser gelöst. So ehrlich muss man sein.",
+     "Ich hätte selbst mehr daraus machen können. Das nehme ich mit in die Woche."
+    ],
+    "s": [
+     "Das Spiel hätten wir gewinnen können. Wir kommen stärker zurück.",
+     "Ich mache mir keine Sorgen. Wenn wir so spielen, holen wir unsere Punkte.",
+     "Kleine Details. Die kippen nächste Woche wieder auf unsere Seite."
+    ],
+    "a": [
+     "Einige Pfiffe heute waren schwer zu verstehen, mehr sage ich nicht.",
+     "So eine Niederlage ist unnötig. Da müssen sich hier ein paar an die eigene Nase fassen.",
+     "Wir haben uns selbst geschlagen, nicht der Gegner."
+    ],
+    "t": [
+     "Wir verlieren zusammen, so wie wir zusammen gewinnen. Keiner ist hier schuld.",
+     "Die Jungs haben alles reingeworfen, das kann ich niemandem vorwerfen.",
+     "Morgen setzen wir uns zusammen und sprechen das in Ruhe durch."
+    ]
+   }
+  },
+  "nl_hoch": {
+   "ctx": "nach_spiel",
+   "when": {
+    "ergebnis": "niederlage",
+    "diff_min": 4
+   },
+   "fx": {
+    "a": {
+     "trainer": -4,
+     "mates": -3,
+     "fans": 0
+    },
+    "s": {
+     "moral": 0,
+     "fans": -1
+    },
+    "b": {
+     "fans": 1
+    }
+   },
+   "q": [
+    "{stand}. Das tut weh. Was ist da heute passiert?",
+    "So eine deutliche Niederlage, wie erklärst du das den Fans?",
+    "Gab es einen Moment, in dem das Team auseinandergefallen ist?",
+    "Wie schnell kann man so ein Spiel abhaken?"
+   ],
+   "a": {
+    "b": [
+     "Dafür kann man sich nur entschuldigen. Das war nicht gut genug, auch von mir.",
+     "Heute waren wir in allem einen Schritt zu spät.",
+     "Ich schaue zuerst auf meine eigene Leistung. Die war zu wenig."
+    ],
+    "s": [
+     "Solche Tage gibt es. Das sagt nichts über unsere wahre Stärke aus.",
+     "Ich weiß, was in mir und in dieser Mannschaft steckt. Das war ein Ausrutscher.",
+     "Mund abwischen. Das nächste Spiel wird eine andere Geschichte."
+    ],
+    "a": [
+     "So darf man sich nicht präsentieren. Manche hier müssen aufwachen.",
+     "Mit dieser Einstellung gewinnst du in dieser Liga gar nichts.",
+     "Das war peinlich, und das sage ich auch intern ganz deutlich."
+    ],
+    "t": [
+     "Jetzt müssen wir zusammenrücken. In solchen Wochen zeigt sich eine Mannschaft.",
+     "Keiner lässt hier den anderen hängen. Wir kommen da gemeinsam raus.",
+     "Die Fans haben Besseres verdient. Das holen wir uns als Team zurück."
+    ]
+   }
+  },
+  "nl_mittel": {
+   "ctx": "nach_spiel",
+   "when": {
+    "ergebnis": "niederlage",
+    "diff_min": 2,
+    "diff_max": 3
+   },
+   "fx": {
+    "a": {
+     "trainer": -3,
+     "mates": -2,
+     "fans": 1
+    }
+   },
+   "q": [
+    "Heute hat es nicht gereicht. Woran lag es?",
+    "{gegner} war einen Tick besser. Siehst du das auch so?",
+    "Platz {platz} nach dieser Niederlage. Macht dir die Tabelle Sorgen?",
+    "Was nimmst du aus diesem Spiel mit?"
+   ],
+   "a": {
+    "b": [
+     "Der Gegner hat es heute besser gemacht. Das muss man anerkennen.",
+     "Wir müssen im Training an den einfachen Dingen arbeiten.",
+     "Die Tabelle lese ich nicht. Ich muss erst mal selbst besser spielen."
+    ],
+    "s": [
+     "Wir haben genug Qualität, um das schnell zu korrigieren.",
+     "Das ist kein Grund zur Sorge. In ein paar Wochen sieht das anders aus.",
+     "Ich bleibe bei meiner Spielweise. Die Tore fallen wieder."
+    ],
+    "a": [
+     "In den entscheidenden Zweikämpfen waren wir zu brav. Das ärgert mich.",
+     "So einfach darf man uns nicht die Punkte abnehmen.",
+     "Ich erwarte in der nächsten Woche von allen eine klare Reaktion."
+    ],
+    "t": [
+     "Wir haben als Mannschaft zu wenig geredet. Das ist lösbar.",
+     "Jetzt braucht jeder den anderen. Wir stehen zusammen.",
+     "Wir analysieren das gemeinsam mit dem Trainer und machen es nächste Woche besser."
+    ]
+   }
+  },
+  "nl_nv": {
+   "ctx": "nach_spiel",
+   "when": {
+    "ergebnis": "niederlage",
+    "extra": true
+   },
+   "fx": {
+    "a": {
+     "trainer": -2,
+     "mates": -2
+    }
+   },
+   "q": [
+    "Ein Punkt nach der Verlängerung. Gewonnen oder verloren?",
+    "Das Ende war bitter. Wie gehst du mit so einer Entscheidung um?",
+    "Ein einziger Moment entscheidet alles. Wie grausam ist dieser Modus?",
+    "Der eine Punkt, kann der am Saisonende noch wichtig werden?"
+   ],
+   "a": {
+    "b": [
+     "Ein Punkt ist mehr als nichts. Damit können wir leben.",
+     "Am Ende fehlte das Glück. Ich gratuliere dem Gegner fair.",
+     "Solche Entscheidungen muss man annehmen. Heute waren wir nicht dran."
+    ],
+    "s": [
+     "Wir haben gezeigt, dass wir mit jedem mithalten. Nur das nehme ich mit.",
+     "Der nächste Vergleich mit diesem Gegner geht an uns.",
+     "Wer so spielt, holt seine Punkte. Heute eben nur einen."
+    ],
+    "a": [
+     "Das war unnötig. Die Partie hätten wir vorher zumachen müssen.",
+     "Mich ärgert jeder verlorene Punkt, da gibt es nichts schönzureden.",
+     "Einen Punkt feiere ich nicht. Ich will hier gewinnen."
+    ],
+    "t": [
+     "Alle sind an die Grenze gegangen. Darauf sind wir stolz.",
+     "Wer heute auf dem Feld stand, hat alles gegeben. Der Punkt gehört allen.",
+     "Der Punkt kann noch Gold wert sein. Dafür haben wir als Team gekämpft."
+    ]
+   }
+  },
+  "nl_blamage": {
+   "ctx": "nach_spiel",
+   "prio": 2,
+   "when": {
+    "ergebnis": "niederlage",
+    "gegner": "schwach"
+   },
+   "fx": {
+    "a": {
+     "trainer": -4,
+     "mates": -3,
+     "fans": 1
+    },
+    "s": {
+     "fans": -2
+    }
+   },
+   "q": [
+    "Gegen {gegner} verlieren, damit hat niemand gerechnet. Wie konnte das passieren?",
+    "Habt ihr den Gegner unterschätzt?",
+    "Auf dem Papier wart ihr klarer Favorit. Warum hat man das nicht gesehen?",
+    "Ein Rückschlag zur falschen Zeit. Was sagst du dazu?"
+   ],
+   "a": {
+    "b": [
+     "In dieser Liga schenkt dir niemand etwas. Das haben wir heute gemerkt.",
+     "Der Gegner hat sich das verdient. Wir waren nicht bereit.",
+     "Favorit ist man nur, wenn man es auf dem Feld zeigt. Das haben wir nicht."
+    ],
+    "s": [
+     "Einmal stolpern ändert nichts an unseren Zielen.",
+     "Wir sind besser, als wir es heute gezeigt haben. Das wird man sehen.",
+     "Ausrutscher passieren. Wichtig ist, was wir jetzt daraus machen."
+    ],
+    "a": [
+     "Wer so einen Gegner nicht ernst nimmt, hat auf dem Feld nichts zu suchen.",
+     "Das war Arbeitsverweigerung, und ich nehme mich da nicht aus.",
+     "Das darf uns nicht passieren. Punkt."
+    ],
+    "t": [
+     "Wir tragen das als Mannschaft. Jetzt wird nicht mit dem Finger gezeigt.",
+     "Die Reaktion müssen wir gemeinsam zeigen, im Training und im nächsten Spiel.",
+     "Es liegt an keinem Einzelnen. Wir haben als Gruppe nicht funktioniert."
+    ]
+   }
+  },
+  "derby_sieg": {
+   "ctx": "nach_spiel",
+   "prio": 3,
+   "when": {
+    "ergebnis": "sieg",
+    "derby": true
+   },
+   "q": [
+    "Derbysieg gegen {gegner}! Was bedeutet dir das?",
+    "Die ganze Region hat auf dieses Spiel geschaut. Wie wird heute gefeiert?",
+    "Ein Derby gewinnt man mit dem Herzen. War das heute so?",
+    "Bleibt dieser Abend lange in Erinnerung?"
+   ],
+   "a": {
+    "b": [
+     "Ich bin einfach froh, dass die Leute heute glücklich nach Hause gehen.",
+     "Derbys sind etwas Besonderes. Ich hatte die Ehre, dabei zu sein.",
+     "Der Gegner hat uns alles abverlangt, das war ein würdiges Derby."
+    ],
+    "s": [
+     "Genau für solche Spiele trainiert man. Ich liebe diese Stimmung.",
+     "Wir haben gezeigt, wer in der Region vorne steht.",
+     "Das Derby war meine Bühne, und ich habe sie genutzt."
+    ],
+    "a": [
+     "Die Stadt gehört uns, mindestens bis zum Rückspiel.",
+     "Vor dem Spiel war viel Gerede. Jetzt ist es ruhig.",
+     "So gewinnt man ein Derby. Die können gern wiederkommen."
+    ],
+    "t": [
+     "Dieser Sieg gehört den Fans, die uns die ganze Halle gefüllt haben.",
+     "Das ganze Team, die Betreuer, alle haben auf diesen Tag hingefiebert.",
+     "Heute feiern wir zusammen, und zwar alle, die zum Verein gehören."
+    ]
+   }
+  },
+  "derby_nl": {
+   "ctx": "nach_spiel",
+   "prio": 3,
+   "when": {
+    "ergebnis": "niederlage",
+    "derby": true
+   },
+   "fx": {
+    "a": {
+     "trainer": -3,
+     "mates": -2,
+     "fans": 2
+    },
+    "b": {
+     "fans": -1
+    }
+   },
+   "q": [
+    "Ein verlorenes Derby tut doppelt weh. Wie gehst du damit um?",
+    "{gegner} darf feiern. Was sagst du den enttäuschten Fans?",
+    "Die Rivalen werden sich heute freuen. Bringt dich das auf?",
+    "Wie sehr brennt das Rückspiel jetzt schon?"
+   ],
+   "a": {
+    "b": [
+     "Glückwunsch an den Gegner. Sie waren heute einfach besser.",
+     "Das Derby verloren zu haben, tut mir für unsere Leute leid.",
+     "Wir müssen das erst mal verdauen und dann ruhig weitermachen."
+    ],
+    "s": [
+     "Im Rückspiel sieht das anders aus. Darauf gebe ich mein Wort.",
+     "Ein Derby nimmt einem niemand für immer. Wir kommen zurück.",
+     "Ich weiß, was ich in diesen Spielen leisten kann. Das nächste Mal."
+    ],
+    "a": [
+     "Das Rückspiel ist markiert. Mehr muss ich dazu nicht sagen.",
+     "Sie sollen ihren Abend genießen. Wir haben ein langes Gedächtnis.",
+     "So ein Derby verliert man nicht einfach. Das nagt an mir."
+    ],
+    "t": [
+     "Den Fans schulden wir etwas. Das zahlen wir als Mannschaft zurück.",
+     "Heute Abend sind wir alle bedient. Morgen geht es gemeinsam weiter.",
+     "Danke an alle, die uns bis zum Schluss unterstützt haben."
+    ]
+   }
+  },
+  "tor_erstes": {
+   "ctx": "nach_tor",
+   "prio": 5,
+   "when": {
+    "tor": "erstes"
+   },
+   "q": [
+    "Dein erstes Tor für {verein}! Beschreib den Moment.",
+    "Das erste Tor vergisst man nie. Was ging dir durch den Kopf?",
+    "Lange darauf hingearbeitet, und jetzt ist es da. Wem widmest du das Tor?",
+    "Wie haben die Mitspieler reagiert?"
+   ],
+   "a": {
+    "b": [
+     "Ich war selbst überrascht. Der Ball lag einfach richtig, das war nicht viel mehr.",
+     "Ich bin dankbar für die Chance. Das Tor ist nur ein kleiner Schritt.",
+     "Für meine Familie. Ohne sie wäre ich nicht hier."
+    ],
+    "s": [
+     "Das war erst der Anfang. Ich habe vor, noch viele zu schießen.",
+     "Ich wusste, dass der Moment kommt. Ich arbeite ja dafür.",
+     "Ein schönes Gefühl, und ich will mehr davon."
+    ],
+    "a": [
+     "Jetzt wissen hoffentlich alle, warum ich hier bin.",
+     "Wer dachte, ich komme nur zum Zuschauen, hat sich geirrt.",
+     "Es wurde Zeit, dass ich das allen zeige."
+    ],
+    "t": [
+     "Die Vorarbeit war stark. Das Tor gehört der ganzen Reihe.",
+     "Die Jungs haben mich sofort abgeklatscht, als wäre ich schon ewig dabei.",
+     "Ohne die Unterstützung im Team hätte ich mich das gar nicht getraut."
+    ]
+   }
+  },
+  "tor_sieg": {
+   "ctx": "nach_tor",
+   "prio": 4,
+   "when": {
+    "tor": "sieg"
+   },
+   "q": [
+    "Dein Tor hat das Spiel entschieden. Wie hast du die Situation erlebt?",
+    "Der Siegtreffer kam von dir. Fühlst du dich jetzt wie der Held des Abends?",
+    "Woher nimmst du in so einem Moment die Ruhe?",
+    "Dein Abschluss in der entscheidenden Phase, war das so geplant?"
+   ],
+   "a": {
+    "b": [
+     "Held ist das falsche Wort. Ich stand richtig, mehr war es nicht.",
+     "Das war eine schöne Szene, aber dafür braucht es viele andere Dinge davor.",
+     "Ehrlich gesagt habe ich einfach draufgehalten."
+    ],
+    "s": [
+     "Solche Momente suche ich. Ich will in diesen Situationen abschließen.",
+     "Ich wusste genau, wohin der Ball muss.",
+     "Dafür bleibe ich nach jedem Training noch länger in der Halle."
+    ],
+    "a": [
+     "Wenn es drauf ankommt, liefere ich. So einfach ist das.",
+     "Gebt mir den Ball in der Schlussminute, dann erledige ich das.",
+     "Der Torwart hat die Ecke geahnt, gereicht hat es trotzdem nicht."
+    ],
+    "t": [
+     "Der Pass davor war das eigentlich Schwierige. Danke dafür.",
+     "Das Tor steht zwar bei mir, aber erarbeitet haben es alle.",
+     "Ich habe nur noch abgestaubt, was die anderen vorbereitet haben."
+    ]
+   }
+  },
+  "tor_doppel": {
+   "ctx": "nach_tor",
+   "prio": 2,
+   "when": {
+    "tor": "doppel"
+   },
+   "q": [
+    "Zwei Tore von dir heute. Läuft es gerade?",
+    "Doppelpack gegen {gegner}. Was machst du im Moment richtig?",
+    "Du hast heute zweimal getroffen. Gehst du jetzt mit mehr Selbstvertrauen ins Training?",
+    "Zwei Treffer, und noch immer ernste Miene. Warst du trotzdem nicht zufrieden?"
+   ],
+   "a": {
+    "b": [
+     "Die Bälle fallen gerade für mich. Das kann sich schnell wieder ändern.",
+     "Schön, aber nächste Woche interessiert das niemanden mehr.",
+     "Ich bin froh, dass ich der Mannschaft helfen konnte."
+    ],
+    "s": [
+     "Ich fühle mich gut, und die Abschlüsse kommen von allein.",
+     "Der dritte wäre auch noch drin gewesen.",
+     "Das ist mein Anspruch an mich. Jede Woche."
+    ],
+    "a": [
+     "Die Abwehr hat mir heute viel zu viel Platz gegeben. Das nutze ich aus.",
+     "Zwei reichen mir nicht. Ich will die Torjägerliste anführen.",
+     "Wer mich nicht deckt, bezahlt dafür."
+    ],
+    "t": [
+     "Meine Reihe spielt mich gerade toll frei. Da muss man nur noch treffen.",
+     "Ich bekomme die Bälle auf dem Silbertablett. Das Lob geht an die anderen.",
+     "Solange das Team davon profitiert, ist mir egal, wer trifft."
+    ]
+   }
+  },
+  "tor_hattrick": {
+   "ctx": "nach_tor",
+   "prio": 6,
+   "when": {
+    "tor": "hattrick"
+   },
+   "q": [
+    "Ein Hattrick! {tore} Tore gegen {gegner}. Hast du so etwas schon mal erlebt?",
+    "Bekommst du heute den Spielball mit nach Hause?",
+    "Nach dem dritten Tor warst du kaum zu halten. Was ging in dir vor?",
+    "Ein Abend für die Geschichtsbücher von {verein}. Fühlt sich das so an?"
+   ],
+   "a": {
+    "b": [
+     "Das sind so Tage, an denen jeder Schuss sitzt. Das kommt nicht oft vor.",
+     "Ich kann es selbst kaum glauben. Ich nehme es dankbar an.",
+     "Es war viel Glück dabei, aber ich beschwere mich nicht."
+    ],
+    "s": [
+     "Ich wollte heute unbedingt noch das dritte. Dafür spiele ich.",
+     "Der Ball kommt ins Regal. Und ich hoffe, er bekommt Gesellschaft.",
+     "An so einem Tag spürst du, dass du alles treffen kannst."
+    ],
+    "a": [
+     "Drei Stück, und die Hälfte der Liga sucht jetzt einen Plan gegen mich.",
+     "Von mir aus kann das nächste Woche so weitergehen.",
+     "Wer jetzt noch Zweifel an mir hat, soll vorbeikommen."
+    ],
+    "t": [
+     "Der Ball gehört in die Kabine. Ohne die anderen hätte ich kein einziges Tor.",
+     "Heute Abend gebe ich der ganzen Reihe etwas aus.",
+     "Drei Tore, und jedes davon hat ein anderer vorbereitet."
+    ]
+   }
+  },
+  "tor_serie": {
+   "ctx": "nach_tor",
+   "prio": 3,
+   "when": {
+    "tor": "serie"
+   },
+   "q": [
+    "{serie} Spiele in Folge mit Tor. Bemerkst du die Serie überhaupt?",
+    "Deine Serie wird länger. Denkst du darüber nach?",
+    "Woher kommt diese Konstanz vor dem Tor?",
+    "Wann reißt die Serie, was meinst du?"
+   ],
+   "a": {
+    "b": [
+     "Solche Serien enden schneller, als man denkt. Ich schaue da nicht drauf.",
+     "Die Trefferquote wird sich schon wieder normalisieren.",
+     "Ich bin dankbar, aber das ist nur eine Zahl."
+    ],
+    "s": [
+     "Ich arbeite für diese Konstanz, das ist kein Zufall.",
+     "Ich sehe das Tor gerade sehr gut. Und das soll so bleiben.",
+     "Wenn es nach mir geht, reißt sie nicht."
+    ],
+    "a": [
+     "Die Serie reißt, wenn ich es sage.",
+     "Die Abwehrspieler der Liga haben schon Bescheid bekommen.",
+     "Mal sehen, wer mich als Nächstes stoppen will."
+    ],
+    "t": [
+     "Ohne meine Mitspieler stünde die Serie längst nicht so lang.",
+     "Das ist eine Serie der ganzen Reihe, nicht von mir allein.",
+     "Hauptsache, wir gewinnen. Die Serie gehört dem Team."
+    ]
+   }
+  },
+  "derby_vor": {
+   "ctx": "vor_spiel",
+   "when": {
+    "derby": true
+   },
+   "q": [
+    "Derby-Woche! Wie sehr spürst du das Kribbeln vor dem Spiel gegen {gegner}?",
+    "Was macht das Derby gegen {gegner} so besonders?",
+    "In der Stadt redet man von nichts anderem. Wie bleibst du fokussiert?",
+    "Dein Tipp für das Derby?",
+    {
+     "t": "Du bist noch nicht lange hier. Hat man dir schon erklärt, was dieses Derby bedeutet?",
+     "when": {
+      "hist": "neu"
+     }
+    },
+    {
+     "t": "Letzte Woche warst du verbal schon in Bestform. Legst du vor dem Derby noch nach?",
+     "when": {
+      "hist": "grossmaul"
+     }
+    }
+   ],
+   "a": {
+    "b": [
+     "Ich habe großen Respekt vor {gegner}. Das wird eine schwere Aufgabe.",
+     "Ich versuche, das wie jedes andere Spiel zu nehmen.",
+     "Ein Tipp? Ich hoffe auf ein faires Spiel und ein gutes Ende für uns."
+    ],
+    "s": [
+     "Genau für solche Spiele bin ich Floorballer geworden. Wir gewinnen das.",
+     "Ich freue mich auf die volle Halle. Da bin ich am besten.",
+     "Wir gehen als die bessere Mannschaft in dieses Spiel."
+    ],
+    "a": [
+     "Am Samstag wird klar, wer hier die Nummer eins ist.",
+     "Die sollen ruhig kommen. Wir sind heiß wie nie.",
+     "Ich sage nur: Drei Punkte bleiben bei uns."
+    ],
+    "t": [
+     "Wir brauchen jeden Fan in der Halle. Zusammen packen wir das.",
+     "Die Erfahrenen haben uns die ganze Woche eingestimmt. Wir sind eine Einheit.",
+     "Ein Derby gewinnt keine einzelne Reihe, das schaffen wir nur gemeinsam."
+    ]
+   }
+  },
+  "spitze_vor": {
+   "ctx": "vor_spiel",
+   "when": {
+    "spitze": true
+   },
+   "q": [
+    "Spitzenspiel gegen {gegner}! Ist das schon ein kleines Endspiel?",
+    "Platz {platz} trifft auf einen direkten Konkurrenten. Wie groß ist der Druck?",
+    "Was muss {verein} gegen {gegner} besser machen als zuletzt?",
+    "Schaust du dir vor so einem Spiel die Tabelle an?"
+   ],
+   "a": {
+    "b": [
+     "Noch ist nichts entschieden. Wir nehmen das Spiel, wie es kommt.",
+     "Die Tabelle lügt nicht. {gegner} steht verdient oben.",
+     "Druck hat vor allem der Favorit, und das sind nicht unbedingt wir."
+    ],
+    "s": [
+     "Oben stehen wir, weil wir es können. Das zeigen wir auch in diesem Spiel.",
+     "Das sind die Spiele, die ich spielen will.",
+     "Wir müssen uns vor niemandem verstecken."
+    ],
+    "a": [
+     "Nach diesem Spiel kennt die Liga den wahren Spitzenreiter.",
+     "Der Druck liegt bei denen. Wir kommen, um uns den Platz zu holen.",
+     "Natürlich schaue ich auf die Tabelle. Und ich will nach oben."
+    ],
+    "t": [
+     "Wenn alle ihre Rolle annehmen, kann uns das gelingen.",
+     "Wir haben uns das als Mannschaft erarbeitet. Das nimmt uns keiner.",
+     "Der Trainer hat uns gut eingestellt. Jetzt liegt es an uns allen."
+    ]
+   }
+  },
+  "abstieg_vor": {
+   "ctx": "vor_spiel",
+   "when": {
+    "abstieg": true
+   },
+   "fx": {
+    "a": {
+     "trainer": -2,
+     "mates": -1,
+     "fans": 2
+    }
+   },
+   "q": [
+    "Platz {platz}, der Keller drückt. Ist die Partie gegen {gegner} ein Pflichtsieg?",
+    "Wie groß ist die Angst vor dem Abstieg?",
+    "Wie ist die Stimmung in der Kabine vor diesem wichtigen Spiel?",
+    "Glaubst du noch an den Klassenerhalt?"
+   ],
+   "a": {
+    "b": [
+     "Wir müssen von Spiel zu Spiel denken. Große Worte helfen uns nicht.",
+     "Die Lage ist ernst, das weiß jeder von uns.",
+     "Ich versuche einfach, meinen Teil zu leisten."
+    ],
+    "s": [
+     "Natürlich schaffen wir das. Diese Mannschaft steigt nicht ab.",
+     "Ich mache mir keine Sorgen. Wir haben die Qualität.",
+     "Unter Druck habe ich immer am besten gespielt."
+    ],
+    "a": [
+     "Wer jetzt noch nicht wach ist, hat im Team nichts verloren.",
+     "Angst? Die sollen die anderen haben, wenn sie gegen uns spielen.",
+     "Am Samstag gibt es nur eine Richtung: nach vorne."
+    ],
+    "t": [
+     "Wir halten zusammen, da passt kein Blatt dazwischen.",
+     "Gerade jetzt zählt jeder Einzelne, auch die Fans auf der Tribüne.",
+     "Niemand wird hier allein gelassen. Wir schaffen das nur gemeinsam."
+    ]
+   }
+  },
+  "saison_start": {
+   "ctx": "saison",
+   "q": [
+    "Die neue Saison steht vor der Tür. Welche Ziele hast du dir gesteckt?",
+    "Wie lief die Vorbereitung bei {verein}?",
+    "Was traust du {verein} in der {liga} zu?",
+    "Woran hast du in der Sommerpause am meisten gearbeitet?",
+    {
+     "t": "Du gehst als Nummer {nummer} in dein {saison}. Jahr im Herrenbereich. Fühlt sich das noch neu an?",
+     "when": {
+      "saison_min": 2
+     }
+    }
+   ],
+   "a": {
+    "b": [
+     "Ich möchte mich Woche für Woche verbessern. Alles andere ergibt sich.",
+     "Erst mal gilt es, die Liga zu halten und ins Team zu finden.",
+     "Ziele setzt der Trainer, ich versuche, zu helfen."
+    ],
+    "s": [
+     "Ich will Stammspieler sein und zu den besten Scorern gehören.",
+     "Wir können oben mitspielen, davon bin ich überzeugt.",
+     "Ich habe im Sommer hart gearbeitet. Das wird man sehen."
+    ],
+    "a": [
+     "Ich bin nicht hier, um Mittelmaß zu spielen. Wir greifen an.",
+     "Wir wollen ganz nach oben, und das sage ich auch laut.",
+     "Die Liga darf sich auf etwas gefasst machen."
+    ],
+    "t": [
+     "Wir haben im Sommer als Gruppe viel zusammen gemacht. Das wird uns tragen.",
+     "Ich will vor allem der Mannschaft helfen, egal in welcher Reihe.",
+     "Wenn wir als Team funktionieren, kommen die Ergebnisse von allein."
+    ]
+   },
+   "when": {
+    "termin": "start"
+   }
+  },
+  "saison_ende": {
+   "ctx": "saison",
+   "q": [
+    "Die Saison ist vorbei. Platz {platz}, wie fällt dein Fazit aus?",
+    "{tore_saison} Tore in dieser Spielzeit. Zufrieden mit deiner Bilanz?",
+    "Was nimmst du aus dieser Saison mit?",
+    "Wie verbringst du jetzt die freie Zeit?"
+   ],
+   "a": {
+    "b": [
+     "Es gab Licht und Schatten. Ich habe viel gelernt.",
+     "Ich kann noch deutlich mehr. Daran arbeite ich im Sommer.",
+     "Erst mal Ruhe. Das Jahr war lang."
+    ],
+    "s": [
+     "Das war ein gutes Jahr für mich, und es ist noch Luft nach oben.",
+     "Ich bin stolz auf meine Zahlen. Das nächste Jahr wird noch besser.",
+     "Ich habe gezeigt, dass ich auf diesem Niveau spielen kann."
+    ],
+    "a": [
+     "Zufrieden bin ich erst, wenn wir einen Pokal hochhalten.",
+     "Das war zu wenig für die Ansprüche, die ich habe.",
+     "Nächstes Jahr greifen wir an. Das kann man sich jetzt schon notieren."
+    ],
+    "t": [
+     "Ich danke den Mitspielern und den Fans für dieses Jahr.",
+     "Wir sind als Gruppe zusammengewachsen. Das bleibt.",
+     "Großes Lob an alle, die hinter den Kulissen arbeiten."
+    ]
+   },
+   "when": {
+    "termin": "ende"
+   }
+  },
+  "krise_team": {
+   "ctx": "krise",
+   "prio": 4,
+   "when": {
+    "krise": "team"
+   },
+   "fx": {
+    "a": {
+     "trainer": -4,
+     "mates": -3,
+     "fans": 1
+    },
+    "t": {
+     "mates": 4,
+     "trainer": 2
+    },
+    "s": {
+     "moral": 1,
+     "fans": -1
+    }
+   },
+   "q": [
+    "{serie} Niederlagen in Folge. Was ist los bei {verein}?",
+    "Die Kritik wird lauter. Wie groß ist die Unruhe in der Kabine?",
+    "Sitzt die Mannschaft noch hinter Trainer {trainer}?",
+    "Wie kommt ihr aus dieser Negativserie heraus?",
+    "Die Fans werden ungeduldig. Verstehst du das?"
+   ],
+   "a": {
+    "b": [
+     "Wir müssen die einfachen Dinge wieder richtig machen. Das fängt bei mir an.",
+     "Es gibt keine einfache Lösung. Nur arbeiten hilft.",
+     "Ich verstehe jeden Fan, der gerade enttäuscht ist."
+    ],
+    "s": [
+     "Eine Serie endet irgendwann. Wir sind näher dran, als es aussieht.",
+     "Ich zweifle keine Sekunde an dieser Mannschaft.",
+     "Die Qualität ist da. Wir brauchen nur ein Erfolgserlebnis."
+    ],
+    "a": [
+     "Einige müssen sich hinterfragen, ob sie alles für diesen Verein geben.",
+     "So geht es nicht weiter, und das habe ich intern auch gesagt.",
+     "Wer das hier nicht aushält, kann gern gehen."
+    ],
+    "t": [
+     "Wir stehen geschlossen hinter dem Trainer und hinter jedem Mitspieler.",
+     "Jetzt rückt die Gruppe zusammen. So kommen wir da wieder raus.",
+     "Wir haben in dieser Woche viel miteinander geredet. Das tut uns gut."
+    ]
+   }
+  },
+  "krise_torlos": {
+   "ctx": "krise",
+   "prio": 3,
+   "when": {
+    "krise": "torlos"
+   },
+   "fx": {
+    "a": {
+     "trainer": -3,
+     "mates": -2
+    }
+   },
+   "q": [
+    "Seit {serie} Spielen ohne Tor. Belastet dich das?",
+    "Woran liegt deine Flaute vor dem Tor?",
+    "Bleibst du nach dem Training länger für Torschüsse?",
+    "Trainer {trainer} hält zu dir. Wie wichtig ist das gerade?"
+   ],
+   "a": {
+    "b": [
+     "Ich bekomme gerade wenig hin. Das muss ich mir ehrlich eingestehen.",
+     "Der Knoten wird platzen, wenn ich einfach weiterarbeite.",
+     "Ich bin dankbar für das Vertrauen und will es zurückzahlen."
+    ],
+    "s": [
+     "Jeder Stürmer kennt solche Phasen. Das Tor kommt wieder.",
+     "Mir ist nicht bange. Ich hatte beim Abschluss schon schlechtere Wochen.",
+     "Sobald der erste Ball reingeht, kommen die nächsten von allein."
+    ],
+    "a": [
+     "Mir fehlen auch die richtigen Pässe, das muss man ehrlich sagen.",
+     "Zählt ruhig mit. Danach zähle ich meine Tore.",
+     "Ich lasse mich davon nicht verrückt machen. Die anderen sind das Problem."
+    ],
+    "t": [
+     "Solange wir gewinnen, ist mir egal, wer trifft.",
+     "Die Mitspieler bauen mich gerade unglaublich auf.",
+     "Ich versuche, dem Team auf andere Art zu helfen."
+    ]
+   }
+  },
+  "krise_bank": {
+   "ctx": "krise",
+   "prio": 3,
+   "when": {
+    "krise": "bank"
+   },
+   "fx": {
+    "a": {
+     "trainer": -5,
+     "mates": -2,
+     "fans": 1
+    },
+    "b": {
+     "trainer": 3
+    }
+   },
+   "q": [
+    "Nur noch dritte Reihe. Wie gehst du mit der wenigen Spielzeit um?",
+    "Hast du schon das Gespräch mit Trainer {trainer} gesucht?",
+    "Fühlst du dich ungerecht behandelt?",
+    "Denkst du über einen Vereinswechsel nach?"
+   ],
+   "a": {
+    "b": [
+     "Ich muss mich im Training anbieten. Der Trainer entscheidet.",
+     "Andere spielen gerade besser als ich. So ist der Sport.",
+     "Ich gebe nicht auf und warte auf meine Chance."
+    ],
+    "s": [
+     "Ich weiß, was ich kann. Wenn ich gebraucht werde, bin ich da.",
+     "Das ist nur eine Momentaufnahme. Ich komme in die erste Reihe zurück.",
+     "Ein Wechsel ist kein Thema. Ich beweise mich hier."
+    ],
+    "a": [
+     "Mit mir hat niemand gesprochen. Das gehört sich nicht.",
+     "Wenn sich das nicht ändert, muss ich mir Gedanken machen.",
+     "Ich bin nicht hierhergekommen, um auf der Bank zu sitzen."
+    ],
+    "t": [
+     "Ich unterstütze die Jungs von der Bank aus, so gut ich kann.",
+     "Es geht nicht um mich, sondern darum, dass der Verein Erfolg hat.",
+     "Wer gerade spielt, hat meine volle Unterstützung."
+    ]
+   }
+  },
+  "rekord": {
+   "ctx": "rekord",
+   "prio": 6,
+   "q": [
+    "{rekord}! Was bedeutet dir dieser Meilenstein?",
+    "Hast du gewusst, dass du kurz vor dieser Marke stehst?",
+    "{rekord}. Wem verdankst du das am meisten?",
+    "Das schafft nicht jeder. Was ist dein Geheimnis?"
+   ],
+   "a": {
+    "b": [
+     "Das macht mich stolz, aber es ist nur eine Zahl.",
+     "Ich danke allen, die mich auf dem Weg begleitet haben.",
+     "Ich habe nicht darauf geachtet. Umso schöner, dass es geklappt hat."
+    ],
+    "s": [
+     "Ich habe die Zahl im Kopf gehabt. Und ich will noch mehr.",
+     "So etwas erreicht man nur mit harter Arbeit, und die liefere ich.",
+     "Das ist erst eine Etappe. Die nächste Marke habe ich schon im Blick."
+    ],
+    "a": [
+     "Marken sind da, um gebrochen zu werden. Auch meine eigenen.",
+     "Damit hatte vor ein paar Jahren niemand gerechnet. Ich schon.",
+     "Das hier ist nicht das Ende der Fahnenstange."
+    ],
+    "t": [
+     "Das ist eine Auszeichnung für alle, mit denen ich zusammengespielt habe.",
+     "Einen solchen Wert erreichst du nur mit guten Mitspielern.",
+     "Der Verein hat mir das ermöglicht. Dafür bin ich dankbar."
+    ]
+   }
+  },
+  "aufstieg": {
+   "ctx": "saison",
+   "prio": 7,
+   "when": {
+    "saison_ereignis": "aufstieg",
+    "termin": "ende"
+   },
+   "q": [
+    "Aufstieg! {verein} spielt nächste Saison eine Liga höher. Wie fühlt sich das an?",
+    "Wann hast du zum ersten Mal an den Aufstieg geglaubt?",
+    "Wie lange wird gefeiert?",
+    "Kann diese Mannschaft auch eine Liga höher bestehen?"
+   ],
+   "a": {
+    "b": [
+     "Ich kann es noch gar nicht fassen. Die Großen werden uns zeigen, wo es langgeht.",
+     "Wir haben uns das verdient, aber oben fangen wir wieder klein an.",
+     "Ein Traum, für den viele lange gearbeitet haben."
+    ],
+    "s": [
+     "Wir gehören da hoch. Und ich auch.",
+     "Ich habe schon im Sommer gesagt, dass das möglich ist.",
+     "Auch eine Liga höher werden wir unsere Spiele gewinnen."
+    ],
+    "a": [
+     "Jetzt kommen die großen Namen. Sollen sie nur kommen.",
+     "Wir steigen nicht auf, um gleich wieder abzusteigen.",
+     "Die Liga oben wird uns kennenlernen."
+    ],
+    "t": [
+     "Dieser Aufstieg gehört dem ganzen Verein, von den Fans bis zum Betreuerteam.",
+     "Ich feiere das heute mit allen, die mitgeholfen haben.",
+     "Jeder Einzelne im Kader hat seinen Anteil daran."
+    ]
+   }
+  },
+  "abstieg": {
+   "ctx": "saison",
+   "prio": 7,
+   "when": {
+    "saison_ereignis": "abstieg",
+    "termin": "ende"
+   },
+   "fx": {
+    "a": {
+     "trainer": -3,
+     "mates": -3,
+     "fans": 0
+    },
+    "s": {
+     "fans": -1
+    }
+   },
+   "q": [
+    "Der Abstieg steht fest. Wie schwer wiegt das?",
+    "Was ist in dieser Saison schiefgelaufen?",
+    "Bleibst du {verein} auch eine Liga tiefer treu?",
+    "Was sagst du den Fans, die euch die ganze Saison begleitet haben?"
+   ],
+   "a": {
+    "b": [
+     "Das tut unglaublich weh. Wir waren nicht gut genug, ich eingeschlossen.",
+     "Ich entschuldige mich bei den Fans. Sie hatten mehr verdient.",
+     "Wir müssen das erst mal sacken lassen."
+    ],
+    "s": [
+     "Wir kommen schnell wieder. Davon bin ich fest überzeugt.",
+     "Ich habe genug Qualität, um das Team zurückzuführen.",
+     "Der Abstieg ist nicht das Ende. Wir greifen neu an."
+    ],
+    "a": [
+     "In dieser Saison haben zu viele nur an sich gedacht.",
+     "Das muss Konsequenzen haben, und zwar überall im Verein.",
+     "Ich habe keine Lust, noch mal so eine Saison zu spielen."
+    ],
+    "t": [
+     "In schweren Zeiten zeigt sich, wer zum Verein steht. Das gilt für uns alle.",
+     "Danke an alle, die bis zuletzt da waren. Wir bauen das gemeinsam neu auf.",
+     "Keiner lässt jetzt den anderen im Stich."
+    ]
+   }
+  },
+  "meister": {
+   "ctx": "saison",
+   "prio": 8,
+   "when": {
+    "saison_ereignis": "meister",
+    "termin": "ende"
+   },
+   "q": [
+    "Meister! Die Saison gekrönt. Was fühlst du gerade?",
+    "Du stehst ganz oben in der {liga}. Hast du dir das so erträumt?",
+    "Wann war dir klar, dass der Titel euch nicht mehr zu nehmen ist?",
+    "Was kommt jetzt noch nach so einer Saison?"
+   ],
+   "a": {
+    "b": [
+     "Ich bin sprachlos. So etwas erlebt man nicht oft.",
+     "Das ist viel größer als ich. Danke an alle.",
+     "Ich hätte das nie für möglich gehalten."
+    ],
+    "s": [
+     "Davon habe ich immer geträumt, und wir haben es uns erarbeitet.",
+     "Wir waren die Besten, das sagt die Tabelle.",
+     "Einmal reicht mir nicht. Ich will das wiederholen."
+    ],
+    "a": [
+     "Wer hat noch mal gesagt, wir wären nicht gut genug?",
+     "Die Liga gehört uns. Nächstes Jahr wird es nicht leichter für die anderen.",
+     "Der Titel bleibt hier. Punkt."
+    ],
+    "t": [
+     "Dieser Titel gehört der Mannschaft, dem Staff und unseren Fans.",
+     "Wir haben das alle zusammen geholt, jeder einzelne.",
+     "Heute feiern wir als Familie."
+    ]
+   }
+  },
+  "neu_verein": {
+   "ctx": "saison",
+   "prio": 5,
+   "when": {
+    "saison_ereignis": "wechsel",
+    "termin": "start"
+   },
+   "q": [
+    "Dein Wechsel zu {verein} ist perfekt. Warum dieser Schritt?",
+    "Was hat dich an {verein} überzeugt?",
+    "Wie bist du in der Kabine aufgenommen worden?",
+    "Welche Rolle siehst du für dich im neuen Team?"
+   ],
+   "a": {
+    "b": [
+     "Ich will vor allem viel lernen und mich hier einfügen.",
+     "Ich bin dankbar für die Chance und will sie mir verdienen.",
+     "Die Rolle muss ich mir erst erarbeiten."
+    ],
+    "s": [
+     "Ich komme, um gleich eine wichtige Rolle zu spielen.",
+     "Der nächste Schritt war fällig, und ich bin bereit.",
+     "Die Gespräche waren klar: Man setzt auf mich."
+    ],
+    "a": [
+     "Ich komme nicht zum Zuschauen. Die erste Reihe ist mein Ziel.",
+     "Ich will hier Titel gewinnen, sonst wäre ich nicht gekommen.",
+     "Der Konkurrenzkampf kann gern beginnen."
+    ],
+    "t": [
+     "Die Jungs haben es mir leicht gemacht, ich wurde sofort aufgenommen.",
+     "Ich möchte zuerst dem Team dienen, die eigenen Zahlen kommen danach.",
+     "Das Vereinsumfeld hat mich überzeugt. Hier zählt die Gruppe."
+    ]
+   }
+  },
+  "ausland": {
+   "ctx": "saison",
+   "prio": 6,
+   "when": {
+    "saison_ereignis": "ausland",
+    "termin": "start"
+   },
+   "q": [
+    "Der Schritt ins Ausland nach Nordavia. Was erwartest du dort?",
+    "Die Nordavia Liga gilt als sehr schnell. Bist du bereit?",
+    "Wie schwer fällt der Abschied aus Deutschland?",
+    "Wie steht es um deine Sprachkenntnisse?"
+   ],
+   "a": {
+    "b": [
+     "Ich bin gespannt und will vor allem besser werden.",
+     "Das wird eine Umstellung. Ich gehe das demütig an.",
+     "Ich lerne jeden Tag ein paar Worte. Es wird noch dauern."
+    ],
+    "s": [
+     "Ich bin bereit für die beste Liga, die ich je gespielt habe.",
+     "Tempo liegt mir. Da werde ich mich wohlfühlen.",
+     "Ich will dort nicht nur mitspielen, sondern auffallen."
+    ],
+    "a": [
+     "Ich gehe nicht in den Norden, um mich zu verstecken.",
+     "Die werden sich an mich gewöhnen müssen.",
+     "Zu Hause war es zuletzt zu einfach. Jetzt wird es ernst."
+    ],
+    "t": [
+     "Ich hoffe, schnell in der neuen Mannschaft anzukommen.",
+     "Dank an alle in Deutschland, die mich so weit gebracht haben.",
+     "Im neuen Team will ich zuerst zuhören und mithelfen."
+    ]
+   }
+  },
+  "verletzt": {
+   "ctx": "verletzung",
+   "prio": 6,
+   "when": {
+    "verletzt": true
+   },
+   "fx": {
+    "a": {
+     "trainer": -1,
+     "mates": 0,
+     "fans": 1
+    }
+   },
+   "q": [
+    "Bittere Nachricht: {wochen} Wochen Pause. Wie geht es dir?",
+    "Wie kam es zu der Verletzung?",
+    "Wie groß ist der Frust, gerade jetzt auszufallen?",
+    "Was steht in den nächsten Wochen an?"
+   ],
+   "a": {
+    "b": [
+     "Es hätte schlimmer kommen können. Ich halte mich an die Ärzte.",
+     "So ist der Sport. Ich muss jetzt geduldig sein.",
+     "Es nervt, aber ich mache brav meine Übungen."
+    ],
+    "s": [
+     "Ich komme stärker zurück, das verspreche ich.",
+     "Ich werde schneller wieder da sein, als alle denken.",
+     "Das wirft mich nicht zurück. Ich arbeite an mir weiter."
+    ],
+    "a": [
+     "Ich hasse es, zuzuschauen. Ich will sofort zurück aufs Feld.",
+     "So etwas lasse ich nicht auf mir sitzen.",
+     "Ich habe keine Zeit für so was. Ich will spielen."
+    ],
+    "t": [
+     "Ich bin trotzdem bei jedem Spiel in der Halle dabei.",
+     "Die Jungs machen das auch ohne mich. Ich bin ihr größter Fan.",
+     "Danke für die vielen Nachrichten. Das hilft enorm."
+    ]
+   }
+  },
+  "comeback": {
+   "ctx": "verletzung",
+   "prio": 6,
+   "when": {
+    "comeback": true
+   },
+   "q": [
+    "Zurück nach der Verletzung! Wie fühlt sich das an?",
+    "Wie sehr hast du das hier vermisst?",
+    "Du warst {wochen} Wochen raus. Ist das Knie wieder hundertprozentig?",
+    "Wann bist du wieder bei voller Stärke?"
+   ],
+   "a": {
+    "b": [
+     "Ich muss noch etwas vorsichtig sein, aber es wird von Woche zu Woche besser.",
+     "Ich bin einfach froh, wieder dabei zu sein.",
+     "Das Tempo muss erst wiederkommen. Ich habe Geduld."
+    ],
+    "s": [
+     "Ich fühle mich fitter als vorher.",
+     "Ich bin zurück, und ich bleibe.",
+     "In zwei Wochen wird keiner mehr merken, dass ich weg war."
+    ],
+    "a": [
+     "Ich habe Wochen aufgeholt, die ich verpasst habe. Jetzt wird nachgelegt.",
+     "Wer dachte, ich sei raus aus dem Rennen, hat sich geirrt.",
+     "Ich habe etwas gutzumachen, und das bekommt der nächste Gegner zu spüren."
+    ],
+    "t": [
+     "Danke an das medizinische Team, das mich wieder hingekriegt hat.",
+     "Die Kabine hat mir gefehlt. Schön, wieder bei den Jungs zu sein.",
+     "Ich will der Mannschaft sofort helfen, egal in welcher Reihe."
+    ]
+   }
+  },
+  "national": {
+   "ctx": "national",
+   "prio": 6,
+   "q": [
+    "Du bist für die Nationalmannschaft nominiert! Wie hast du davon erfahren?",
+    "Länderspiel gegen {land}. Wie aufgeregt bist du?",
+    "Was bedeutet es dir, das Trikot mit dem Adler zu tragen?",
+    "Welche Rolle siehst du für dich im Nationalteam?"
+   ],
+   "a": {
+    "b": [
+     "Ich habe die Nachricht zweimal gelesen. Eine große Ehre.",
+     "Ich will vor allem aufsaugen und lernen.",
+     "Allein dabei zu sein, ist schon mehr, als ich erwartet hatte."
+    ],
+    "s": [
+     "Darauf habe ich hingearbeitet. Jetzt will ich mich festspielen.",
+     "Ich bin bereit, Verantwortung zu übernehmen.",
+     "Ich bleibe nicht nur ein Mal dabei."
+    ],
+    "a": [
+     "Ich komme, um zu spielen, nicht um Trainingsbälle zu sammeln.",
+     "Gegen {land} will ich mein erstes Tor. Mindestens.",
+     "Es war langsam Zeit für diese Nominierung."
+    ],
+    "t": [
+     "Das ist auch eine Anerkennung für meinen Verein und meine Mitspieler.",
+     "Ich danke allen bei {verein}, die mich so weit gebracht haben.",
+     "Ich will der Mannschaft dienen, in welcher Rolle auch immer."
+    ]
+   }
+  },
+  "vertrag": {
+   "ctx": "vertrag",
+   "prio": 4,
+   "q": [
+    "Dein Vertrag läuft aus. Wie geht es weiter?",
+    "Man hört, andere Vereine interessieren sich für dich. Stimmt das?",
+    "Wie wichtig ist dir die Spielzeit bei der nächsten Entscheidung?",
+    "Hast du schon mit deinem Berater gesprochen?"
+   ],
+   "a": {
+    "b": [
+     "Ich konzentriere mich auf die nächsten Spiele. Alles andere kommt später.",
+     "Mein Berater regelt das. Ich will einfach spielen.",
+     "Ich schätze, was ich hier habe."
+    ],
+    "s": [
+     "Ich bin in einer guten Position und schaue mir alles in Ruhe an.",
+     "Es gibt Interesse, und das schmeichelt mir.",
+     "Ich entscheide mich dort, wo ich mich am besten entwickeln kann."
+    ],
+    "a": [
+     "Wer mich haben will, muss sich beeilen.",
+     "Ich spiele nur dort, wo ich gebraucht werde. Das wissen hier alle.",
+     "Mein Preis steigt mit jedem Tor."
+    ],
+    "t": [
+     "Ich fühle mich hier sehr wohl und würde gern bleiben.",
+     "Mir ist wichtig, dass das Umfeld und die Mannschaft stimmen.",
+     "Die Jungs wissen, was sie mir bedeuten."
+    ]
+   }
+  },
+  "form_hoch": {
+   "ctx": "nach_spiel",
+   "prio": 1,
+   "when": {
+    "form": "hoch"
+   },
+   "q": [
+    "Du spielst gerade die beste Phase deiner Karriere. Was hat sich verändert?",
+    "Es gibt Stimmen, die sagen, du seist gerade der formstärkste Spieler bei {verein}. Überrascht dich das?",
+    "Fliegen dir die guten Leistungen gerade zu?",
+    "Was tust du, damit diese Form bleibt?"
+   ],
+   "a": {
+    "b": [
+     "Die Form kommt und geht. Ich versuche einfach, die Abläufe zu halten.",
+     "Ich mache nichts anderes als sonst. Es fällt gerade nur alles leichter.",
+     "Das hört man gern, aber im Training bekomme ich das Gegenteil zu hören."
+    ],
+    "s": [
+     "Ich arbeite besser als je zuvor. Das zahlt sich jetzt aus.",
+     "Ich spüre, dass ich auf dem Feld alles sehe.",
+     "Mein Spiel hat ein neues Niveau, und das halte ich."
+    ],
+    "a": [
+     "Das ist noch nicht das Ende. Es wird noch unangenehmer für die Gegner.",
+     "Wer mich jetzt nicht bemerkt, schaut nicht richtig hin.",
+     "Ich kann so weitermachen, solange ihr wollt."
+    ],
+    "t": [
+     "Wenn die Mannschaft läuft, sieht auch jeder Einzelne gut aus.",
+     "Dank des Teamgefüges kann ich mein Spiel spielen.",
+     "Ich gebe das Lob an die Mitspieler weiter."
+    ]
+   }
+  },
+  "grossmaul": {
+   "ctx": "nach_spiel",
+   "prio": 1,
+   "when": {
+    "hist": "grossmaul"
+   },
+   "fx": {
+    "a": {
+     "trainer": -4,
+     "mates": -3,
+     "fans": 3
+    },
+    "b": {
+     "trainer": 3,
+     "mates": 2
+    }
+   },
+   "q": [
+    "Du warst zuletzt ziemlich laut in den Medien. Bereust du deine Aussagen?",
+    "Trainer {trainer} soll über deine Worte nicht begeistert gewesen sein. Gab es ein Gespräch?",
+    "Einige Mitspieler sollen sich über deine Aussagen gewundert haben. Was sagst du dazu?",
+    "Musst du jetzt liefern, nachdem du so viel versprochen hast?"
+   ],
+   "a": {
+    "b": [
+     "Ich war da etwas zu emotional. Das nehme ich auf meine Kappe.",
+     "Ich habe mit dem Trainer gesprochen, damit ist die Sache erledigt.",
+     "Ich sollte vielleicht weniger reden und mehr spielen."
+    ],
+    "s": [
+     "Ich stehe zu meinen Worten. Ich will gewinnen, das ist alles.",
+     "Liefern wollte ich sowieso. Der Druck macht mich besser.",
+     "Das gehört dazu, wenn man Ansprüche hat."
+    ],
+    "a": [
+     "Ich sage, was ich denke. Daran wird sich nichts ändern.",
+     "Wer damit nicht klarkommt, soll mir das ins Gesicht sagen.",
+     "Mir hat noch niemand erklärt, wo ich falsch lag."
+    ],
+    "t": [
+     "Wir haben intern alles geklärt. In der Kabine ist alles gut.",
+     "Ich will nur das Beste für die Mannschaft. Das wissen die Jungs.",
+     "Es tut mir leid, wenn das falsch angekommen ist. Wir ziehen an einem Strang."
+    ]
+   }
+  },
+  "bescheiden_ruf": {
+   "ctx": "nach_spiel",
+   "prio": 1,
+   "when": {
+    "hist": "leise"
+   },
+   "q": [
+    "Man hört dich selten laut werden. Bist du zu brav für den Spitzensport?",
+    "Du wirkst immer zurückhaltend. Fehlt dir manchmal der Mut zur großen Ansage?",
+    "Könntest du in der Kabine nicht etwas mehr Führung übernehmen?",
+    "Warum stellst du dich eigentlich nie in den Vordergrund?"
+   ],
+   "a": {
+    "b": [
+     "Ich bin eben so. Ich lasse lieber das Spiel sprechen.",
+     "Große Worte liegen mir nicht.",
+     "Andere können das besser, ich arbeite lieber."
+    ],
+    "s": [
+     "Ich brauche keine Ansagen. Meine Zahlen reden für mich.",
+     "Wer mich auf dem Feld sieht, weiß, was ich will.",
+     "Führung geht auch ohne Lautstärke."
+    ],
+    "a": [
+     "Vielleicht werde ich mal laut. Dann sollte man besser zuhören.",
+     "Brav bin ich nur am Mikrofon.",
+     "Unterschätzt mich ruhig. Das hilft mir nur."
+    ],
+    "t": [
+     "Führung heißt für mich, für die anderen da zu sein.",
+     "In der Kabine kümmere ich mich vor allem um die Jungen.",
+     "Mir geht es um die Gruppe, nicht um Schlagzeilen."
+    ]
+   }
+  },
+  "vorlagen": {
+   "ctx": "nach_tor",
+   "prio": 2,
+   "when": {
+    "tor": "vorlagen"
+   },
+   "q": [
+    "{vorlagen} Vorlagen heute. Bist du der stille Held dieses Abends?",
+    "Du hast heute vor allem vorbereitet. Macht das genauso viel Spaß wie selbst zu treffen?",
+    "Dein Blick für den Mitspieler war stark. Woher kommt das?",
+    "Ein Pass ist oft schöner als ein Tor. Stimmst du zu?"
+   ],
+   "a": {
+    "b": [
+     "Das sieht besser aus, als es ist. Die anderen müssen ja noch treffen.",
+     "Ich habe einfach den freien Mann gesehen.",
+     "Schön, wenn es so aufgeht. Mehr ist es nicht."
+    ],
+    "s": [
+     "Ich sehe Lücken, die andere nicht sehen. Das ist meine Stärke.",
+     "Vorlagen sind genauso viel wert wie Tore, und ich liefere beides.",
+     "Heute lief das Spiel über mich. Das wollte ich so."
+    ],
+    "a": [
+     "Die Abwehr hat mir kein einziges Mal den Pass abgenommen.",
+     "Solche Pässe spielen in dieser Liga nicht viele.",
+     "Wer mich unterschätzt, sieht den Ball erst, wenn er im Tor liegt."
+    ],
+    "t": [
+     "Nichts ist schöner, als einen Kollegen jubeln zu sehen.",
+     "Wir kennen uns blind. Dafür trainieren wir.",
+     "Die Tore gehören denen, die sie geschossen haben."
+    ]
+   }
+  },
+  "alter": {
+   "ctx": "saison",
+   "prio": 3,
+   "when": {
+    "alter_min": 31,
+    "termin": "ende"
+   },
+   "q": [
+    "Mit {alter} Jahren noch auf diesem Niveau. Wie schaffst du das?",
+    "Denkst du schon über das Karriereende nach?",
+    "Die Jungen werden immer schneller. Wie hältst du dagegen?",
+    "Was gibst du den jungen Spielern bei {verein} mit?"
+   ],
+   "a": {
+    "b": [
+     "Ich bin dankbar für jedes Jahr, das ich noch spielen darf.",
+     "Irgendwann ist Schluss. Das entscheide ich dann in Ruhe.",
+     "Ich mache es mit etwas mehr Erfahrung und etwas weniger Laufen."
+    ],
+    "s": [
+     "Solange ich mithalte, höre ich nicht auf.",
+     "Ich lese das Spiel schneller, als die Jungen laufen.",
+     "Mein Körper macht noch alles mit."
+    ],
+    "a": [
+     "Die Jungen müssen erst mal an mir vorbeikommen.",
+     "Mich schreibt niemand ab.",
+     "Ich zeige denen immer noch, wie es geht."
+    ],
+    "t": [
+     "Ich gebe gern alles weiter, was ich gelernt habe.",
+     "Die jungen Spieler halten mich selbst jung.",
+     "Wenn die Kabine mich noch braucht, bin ich da."
+    ]
+   }
+  }
+ }
+}

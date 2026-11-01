@@ -1,0 +1,812 @@
+{
+ "_hinweis": "Alles hier ist frei erfunden: Vereine dieser Ligen, Land, Reporter, Trainer, Berater, Funktionäre. Echte Vereine stehen in teams.json.",
+ "land": "Nordavia",
+ "leagues": {
+  "9001": {
+   "name": "Nordavia Liga Herren",
+   "short": "Nordavia H"
+  },
+  "9002": {
+   "name": "2. Liga Damen",
+   "short": "2. Liga D"
+  },
+  "9003": {
+   "name": "Nordavia Liga Damen",
+   "short": "Nordavia D"
+  }
+ },
+ "clubs": {
+  "9001": [
+   {
+    "id": "z101",
+    "name": "Havnby Stormar",
+    "city": "Havnby",
+    "abbr": "HST",
+    "c1": "#0f4c81",
+    "c2": "#f2f4f7",
+    "rating": 0.86,
+    "arena": "Sporthalle Havnby"
+   },
+   {
+    "id": "z102",
+    "name": "IF Kaldvik",
+    "city": "Kaldvik",
+    "abbr": "IFK",
+    "c1": "#b3122b",
+    "c2": "#f6e7c1",
+    "rating": 0.84,
+    "arena": "Sporthalle Kaldvik"
+   },
+   {
+    "id": "z103",
+    "name": "Soldal Vargar",
+    "city": "Soldal",
+    "abbr": "SVA",
+    "c1": "#23272e",
+    "c2": "#d9b23a",
+    "rating": 0.83,
+    "arena": "Sporthalle Soldal"
+   },
+   {
+    "id": "z104",
+    "name": "Tornes Pilar",
+    "city": "Tornes",
+    "abbr": "TPI",
+    "c1": "#0e7a5a",
+    "c2": "#f2f4f7",
+    "rating": 0.82,
+    "arena": "Sporthalle Tornes"
+   },
+   {
+    "id": "z105",
+    "name": "FBC Rimhamn",
+    "city": "Rimhamn",
+    "abbr": "RIM",
+    "c1": "#5a2a9e",
+    "c2": "#e8e8ee",
+    "rating": 0.81,
+    "arena": "Sporthalle Rimhamn"
+   },
+   {
+    "id": "z106",
+    "name": "Ostvika Lodjur",
+    "city": "Ostvika",
+    "abbr": "OLO",
+    "c1": "#d9601a",
+    "c2": "#20242c",
+    "rating": 0.8,
+    "arena": "Sporthalle Ostvika"
+   },
+   {
+    "id": "z107",
+    "name": "Brunnsjö IK",
+    "city": "Brunnsjö",
+    "abbr": "BIK",
+    "c1": "#1b86c9",
+    "c2": "#f6d33c",
+    "rating": 0.79,
+    "arena": "Sporthalle Brunnsjö"
+   },
+   {
+    "id": "z108",
+    "name": "Nordholm Hökar",
+    "city": "Nordholm",
+    "abbr": "NHÖ",
+    "c1": "#7c1f3e",
+    "c2": "#f2f4f7",
+    "rating": 0.78,
+    "arena": "Sporthalle Nordholm"
+   }
+  ],
+  "9002": [
+   {
+    "id": "z201",
+    "name": "Bornfeld Falkinnen",
+    "city": "Bornfeld",
+    "abbr": "BFA",
+    "c1": "#7a1fa2",
+    "c2": "#f2f4f7",
+    "rating": 0.62,
+    "arena": "Sporthalle Bornfeld"
+   },
+   {
+    "id": "z202",
+    "name": "SV Lindenhagen",
+    "city": "Lindenhagen",
+    "abbr": "SVL",
+    "c1": "#0b7a4b",
+    "c2": "#f6e7c1",
+    "rating": 0.6,
+    "arena": "Sporthalle Lindenhagen"
+   },
+   {
+    "id": "z203",
+    "name": "Elbmarsch Möwen",
+    "city": "Elbmarsch",
+    "abbr": "ELM",
+    "c1": "#10689e",
+    "c2": "#f2f4f7",
+    "rating": 0.59,
+    "arena": "Sporthalle Elbmarsch"
+   },
+   {
+    "id": "z204",
+    "name": "TSG Waldkirchen",
+    "city": "Waldkirchen",
+    "abbr": "TSW",
+    "c1": "#c2281f",
+    "c2": "#20242c",
+    "rating": 0.58,
+    "arena": "Sporthalle Waldkirchen"
+   },
+   {
+    "id": "z205",
+    "name": "Unihockey Steinbach",
+    "city": "Steinbach",
+    "abbr": "UST",
+    "c1": "#d68b12",
+    "c2": "#20242c",
+    "rating": 0.56,
+    "arena": "Sporthalle Steinbach"
+   },
+   {
+    "id": "z206",
+    "name": "Rheinauen Luchse",
+    "city": "Rheinauen",
+    "abbr": "RLU",
+    "c1": "#254a9e",
+    "c2": "#e8e8ee",
+    "rating": 0.55,
+    "arena": "Sporthalle Rheinauen"
+   },
+   {
+    "id": "z207",
+    "name": "Harzblick Kometen",
+    "city": "Harzblick",
+    "abbr": "HKO",
+    "c1": "#20242c",
+    "c2": "#e23d7b",
+    "rating": 0.53,
+    "arena": "Sporthalle Harzblick"
+   },
+   {
+    "id": "z208",
+    "name": "FC Mühltal",
+    "city": "Mühltal",
+    "abbr": "FCM",
+    "c1": "#3f8f2c",
+    "c2": "#f2f4f7",
+    "rating": 0.51,
+    "arena": "Sporthalle Mühltal"
+   }
+  ],
+  "9003": [
+   {
+    "id": "z301",
+    "name": "Havnby Stormar Damer",
+    "city": "Havnby",
+    "abbr": "HSD",
+    "c1": "#0f4c81",
+    "c2": "#f2f4f7",
+    "rating": 0.85,
+    "arena": "Sporthalle Havnby"
+   },
+   {
+    "id": "z302",
+    "name": "IF Kaldvik Damer",
+    "city": "Kaldvik",
+    "abbr": "IKD",
+    "c1": "#b3122b",
+    "c2": "#f6e7c1",
+    "rating": 0.84,
+    "arena": "Sporthalle Kaldvik"
+   },
+   {
+    "id": "z303",
+    "name": "Soldal Vargar Damer",
+    "city": "Soldal",
+    "abbr": "SVD",
+    "c1": "#23272e",
+    "c2": "#d9b23a",
+    "rating": 0.82,
+    "arena": "Sporthalle Soldal"
+   },
+   {
+    "id": "z304",
+    "name": "Tornes Pilar Damer",
+    "city": "Tornes",
+    "abbr": "TPD",
+    "c1": "#0e7a5a",
+    "c2": "#f2f4f7",
+    "rating": 0.81,
+    "arena": "Sporthalle Tornes"
+   },
+   {
+    "id": "z305",
+    "name": "Rimhamn Damer",
+    "city": "Rimhamn",
+    "abbr": "RID",
+    "c1": "#5a2a9e",
+    "c2": "#e8e8ee",
+    "rating": 0.8,
+    "arena": "Sporthalle Rimhamn"
+   },
+   {
+    "id": "z306",
+    "name": "Ostvika Damer",
+    "city": "Ostvika",
+    "abbr": "OVD",
+    "c1": "#d9601a",
+    "c2": "#20242c",
+    "rating": 0.79,
+    "arena": "Sporthalle Ostvika"
+   },
+   {
+    "id": "z307",
+    "name": "Brunnsjö Damer",
+    "city": "Brunnsjö",
+    "abbr": "BRD",
+    "c1": "#1b86c9",
+    "c2": "#f6d33c",
+    "rating": 0.78,
+    "arena": "Sporthalle Brunnsjö"
+   },
+   {
+    "id": "z308",
+    "name": "Nordholm Damer",
+    "city": "Nordholm",
+    "abbr": "NOD",
+    "c1": "#7c1f3e",
+    "c2": "#f2f4f7",
+    "rating": 0.77,
+    "arena": "Sporthalle Nordholm"
+   }
+  ]
+ },
+ "names": {
+  "first_m": [
+   "Jonas",
+   "Lukas",
+   "Finn",
+   "Noah",
+   "Mats",
+   "Till",
+   "Erik",
+   "Janne",
+   "Bastian",
+   "Malte",
+   "Ole",
+   "Rasmus",
+   "Tjark",
+   "Levin",
+   "Henrik",
+   "Fiete",
+   "Nils",
+   "Kolja",
+   "Arvid",
+   "Linus",
+   "Jannik",
+   "Mika",
+   "Theo",
+   "Emil",
+   "Bjarne"
+  ],
+  "first_f": [
+   "Lena",
+   "Mia",
+   "Jule",
+   "Frieda",
+   "Svea",
+   "Ida",
+   "Hanna",
+   "Merle",
+   "Tilda",
+   "Greta",
+   "Nele",
+   "Pia",
+   "Marit",
+   "Thea",
+   "Lotta",
+   "Enna",
+   "Wiebke",
+   "Saskia",
+   "Runa",
+   "Juna",
+   "Malin",
+   "Carla",
+   "Anouk",
+   "Stine",
+   "Elin"
+  ],
+  "last": [
+   "Harmsen",
+   "Brandt",
+   "Köhnlein",
+   "Thiessen",
+   "Wiedemann",
+   "Ostermeier",
+   "Lindqvist",
+   "Sandvik",
+   "Reimers",
+   "Vossberg",
+   "Falkner",
+   "Hollmann",
+   "Rautenbach",
+   "Steinhoff",
+   "Tiedemann",
+   "Marquardt",
+   "Hagedorn",
+   "Ellinger",
+   "Kruse",
+   "Nordahl",
+   "Bergholt",
+   "Sörensen",
+   "Dahlgren",
+   "Eklund",
+   "Hallberg",
+   "Fjeldsted",
+   "Rosendahl",
+   "Lindholm",
+   "Winterberg",
+   "Sonnleitner",
+   "Kirchhoff",
+   "Bachmeier",
+   "Dorfmann",
+   "Albrecht",
+   "Fuchsberger",
+   "Wendland",
+   "Haberkorn",
+   "Lauterbach",
+   "Niemeyer",
+   "Ruhland"
+  ]
+ },
+ "reporters": [
+  {
+   "name": "Lena Brückmann",
+   "medium": "Hallenecho",
+   "c": "#e23d7b",
+   "hair": "#6d4a26"
+  },
+  {
+   "name": "Tobias Rennert",
+   "medium": "Sportkanal Nord",
+   "c": "#1b86c9",
+   "hair": "#2c1d13"
+  },
+  {
+   "name": "Mira Sandhagen",
+   "medium": "Flurfunk Floorball",
+   "c": "#d6ff3a",
+   "hair": "#caa763"
+  },
+  {
+   "name": "Kai Oberländer",
+   "medium": "Radio Bande",
+   "c": "#ee6a1d",
+   "hair": "#47301e"
+  },
+  {
+   "name": "Anouk Terhalle",
+   "medium": "Die Sportseite",
+   "c": "#17a35c",
+   "hair": "#17130f"
+  },
+  {
+   "name": "Ruben Weitzel",
+   "medium": "Liveticker 27",
+   "c": "#b93ad0",
+   "hair": "#7d3a1c"
+  }
+ ],
+ "trainers": [
+  "Dietmar Rohlfs",
+  "Ansgar Tönnies",
+  "Sören Wichmann",
+  "Birgit Halvorsen",
+  "Ulf Rademacher",
+  "Claudia Mehring",
+  "Henning Quast",
+  "Pekka Laine-Roth",
+  "Gesine Vollmer",
+  "Marek Sobota",
+  "Ingo Lüttgens",
+  "Astrid Kolbe"
+ ],
+ "agents": [
+  "Mirko Haldenbach",
+  "Sina Overkamp",
+  "Paul Westerhoff",
+  "Vera Stahlhut"
+ ],
+ "officials": [
+  "Rainer Duvenbeck",
+  "Nadja Ziemann",
+  "Holger Pantel",
+  "Tanja Riebesell"
+ ],
+ "regions": [
+  [
+   "Berlin",
+   "Potsdam"
+  ],
+  [
+   "Hamburg",
+   "Schenefeld",
+   "Kiel",
+   "Lilienthal",
+   "Bremen",
+   "Hannover"
+  ],
+  [
+   "Leipzig",
+   "Halle (Saale)",
+   "Weißenfels",
+   "Chemnitz",
+   "Dresden",
+   "Döbeln",
+   "Dessau"
+  ],
+  [
+   "Köln",
+   "Bonn",
+   "Kaarst",
+   "Mülheim an der Ruhr"
+  ],
+  [
+   "München",
+   "Ingolstadt",
+   "Kaufering"
+  ],
+  [
+   "Frankfurt",
+   "Pohlgöns"
+  ],
+  [
+   "Wernigerode",
+   "Neuhaus am Rennweg"
+  ],
+  [
+   "Havnby",
+   "Kaldvik",
+   "Soldal"
+  ],
+  [
+   "Tornes",
+   "Rimhamn",
+   "Ostvika"
+  ],
+  [
+   "Brunnsjö",
+   "Nordholm"
+  ],
+  [
+   "Bornfeld",
+   "Lindenhagen",
+   "Elbmarsch"
+  ],
+  [
+   "Waldkirchen",
+   "Steinbach",
+   "Rheinauen"
+  ],
+  [
+   "Harzblick",
+   "Mühltal"
+  ]
+ ],
+ "national": [
+  "Schweden",
+  "Finnland",
+  "Schweiz",
+  "Tschechien",
+  "Norwegen",
+  "Lettland",
+  "Dänemark",
+  "Polen"
+ ],
+ "injuries": [
+  "Zerrung im Oberschenkel",
+  "Bänderdehnung im Sprunggelenk",
+  "Prellung am Knie",
+  "Muskelfaserriss in der Wade",
+  "Stauchung der Schulter",
+  "Reizung der Achillessehne"
+ ],
+ "training": [
+  {
+   "id": "abschluss",
+   "name": "Abschluss",
+   "text": "Schusskraft und Platzierung. Viele Wiederholungen nach dem Mannschaftstraining.",
+   "icon": "ball",
+   "attrs": {
+    "sho": 1.0
+   }
+  },
+  {
+   "id": "pass",
+   "name": "Passspiel",
+   "text": "Timing, Rückhandpass, Spielverlagerung.",
+   "icon": "two",
+   "attrs": {
+    "pas": 1.0
+   }
+  },
+  {
+   "id": "tempo",
+   "name": "Athletik",
+   "text": "Antritt und Ausdauer. Kostet mehr Kraft.",
+   "icon": "play",
+   "attrs": {
+    "spd": 1.0
+   },
+   "fit": -6
+  },
+  {
+   "id": "zweikampf",
+   "name": "Zweikampf",
+   "text": "Stellungsspiel, Stockarbeit, Blocken.",
+   "icon": "lineup",
+   "attrs": {
+    "tkl": 1.0
+   }
+  },
+  {
+   "id": "technik",
+   "name": "Ballführung",
+   "text": "Dribbling auf engem Raum.",
+   "icon": "cone",
+   "attrs": {
+    "dri": 1.0
+   }
+  },
+  {
+   "id": "moves",
+   "name": "Moves",
+   "text": "Freie Einheit an neuen Tricks. Schaltet Moves frei.",
+   "icon": "pad",
+   "attrs": {
+    "dri": 0.35
+   },
+   "moves": 1
+  },
+  {
+   "id": "erholung",
+   "name": "Erholung",
+   "text": "Lockeres Auslaufen. Kraft und Moral erholen sich schneller.",
+   "icon": "flag",
+   "attrs": {},
+   "fit": 14,
+   "moral": 2
+  }
+ ],
+ "moves": [
+  {
+   "id": "drag",
+   "name": "Ball vorbeiziehen",
+   "dri": 0.0,
+   "cost": 0
+  },
+  {
+   "id": "backhand",
+   "name": "Rückhand",
+   "dri": 0.0,
+   "cost": 0
+  },
+  {
+   "id": "shot_fake",
+   "name": "Schussfinte",
+   "dri": 0.58,
+   "cost": 3
+  },
+  {
+   "id": "tunnel",
+   "name": "Tunnel",
+   "dri": 0.64,
+   "cost": 5
+  },
+  {
+   "id": "spin",
+   "name": "Drehung",
+   "dri": 0.68,
+   "cost": 7
+  },
+  {
+   "id": "zorro",
+   "name": "Zorro",
+   "dri": 0.74,
+   "cost": 10
+  },
+  {
+   "id": "bauer",
+   "name": "Bauer",
+   "dri": 0.72,
+   "cost": 9
+  }
+ ],
+ "jubel": [
+  {
+   "id": "celebrate",
+   "name": "Faust und Schrei"
+  },
+  {
+   "id": "celebrate2",
+   "name": "Sprung"
+  },
+  {
+   "id": "celebrate3",
+   "name": "Arme hoch"
+  },
+  {
+   "id": "celebrate4",
+   "name": "Zur Bank"
+  }
+ ],
+ "mail": {
+  "start": [
+   {
+    "von": "agent",
+    "betreff": "Willkommen im Geschäft",
+    "text": "Hallo {vorname}, ich bin {agent} und kümmere mich ab sofort um deine Verträge. {verein} gibt dir die Chance, also nutze sie. Ich melde mich, wenn es Neuigkeiten gibt."
+   }
+  ],
+  "trainer_rauf": [
+   {
+    "von": "trainer",
+    "betreff": "Neue Rolle",
+    "text": "{vorname}, du hast dir das erarbeitet: Ab jetzt stehst du in Reihe {reihe}. Mach weiter so."
+   },
+   {
+    "von": "trainer",
+    "betreff": "Du rückst auf",
+    "text": "Gute Wochen, {vorname}. Ich stelle dich in Reihe {reihe}. Zeig, dass das richtig war."
+   }
+  ],
+  "trainer_runter": [
+   {
+    "von": "trainer",
+    "betreff": "Aufstellung",
+    "text": "{vorname}, für die nächsten Spiele plane ich dich in Reihe {reihe} ein. Das ist kein Urteil, aber ich brauche von dir mehr."
+   },
+   {
+    "von": "trainer",
+    "betreff": "Klartext",
+    "text": "Ich muss reagieren: Reihe {reihe} für dich. Im Training kannst du das ändern."
+   }
+  ],
+  "halbzeit": [
+   {
+    "von": "agent",
+    "betreff": "Zwischenbilanz",
+    "text": "{vorname}, Halbzeit der Saison: {tore} Tore, {vorlagen} Vorlagen. {kommentar}"
+   }
+  ],
+  "verletzung": [
+   {
+    "von": "verein",
+    "betreff": "Diagnose",
+    "text": "Die Untersuchung hat ergeben: {verletzung}. Du fällst rund {wochen} Wochen aus. Unsere Physios melden sich."
+   }
+  ],
+  "move": [
+   {
+    "von": "trainer",
+    "betreff": "Neuer Move: {move}",
+    "text": "Das sah im Training schon sehr ordentlich aus. {move} darfst du ab jetzt auch im Spiel zeigen."
+   }
+  ],
+  "national": [
+   {
+    "von": "verband",
+    "betreff": "Nominierung",
+    "text": "Hallo {vorname}, du bist für das Länderspiel gegen {land} nominiert. Glückwunsch vom Trainerstab des Nationalteams."
+   }
+  ],
+  "national_res": [
+   {
+    "von": "verband",
+    "betreff": "Länderspiel gegen {land}",
+    "text": "Ergebnis {stand}. Du kommst auf {einsaetze} Länderspiele und {ltore} Tore."
+   }
+  ],
+  "aufstieg": [
+   {
+    "von": "verein",
+    "betreff": "Aufstieg!",
+    "text": "{verein} steigt auf. Danke für deinen Einsatz, {vorname}. Wir sehen uns zur Vorbereitung."
+   }
+  ],
+  "abstieg": [
+   {
+    "von": "verein",
+    "betreff": "Abstieg",
+    "text": "{verein} muss absteigen. Wir planen mit dir weiter und melden uns zur Vorbereitung."
+   }
+  ],
+  "vertrag_auto": [
+   {
+    "von": "agent",
+    "betreff": "Einjahresvertrag",
+    "text": "Kein Angebot angenommen, {vorname}. Ich habe dir bei {verein} wenigstens ein weiteres Jahr gesichert."
+   }
+  ],
+  "wechsel": [
+   {
+    "von": "agent",
+    "betreff": "Wechsel fix",
+    "text": "Glückwunsch, {vorname}: Ab Sommer spielst du für {verein}. Die Papiere sind unterschrieben."
+   }
+  ],
+  "auszeichnung": [
+   {
+    "von": "verband",
+    "betreff": "Auszeichnung: {preis}",
+    "text": "Herzlichen Glückwunsch, {vorname}. Die Liga ehrt dich für diese Saison als {preis}."
+   }
+  ]
+ },
+ "von": {
+  "trainer": "Trainer {trainer}",
+  "agent": "Berater {agent}",
+  "verein": "{verein}, Geschäftsstelle {funktionaer}",
+  "verband": "Nationalteam, Teammanagement"
+ },
+ "kommentare": {
+  "gut": "Das spricht sich herum, es gibt erste Anfragen.",
+  "mittel": "Solide. Da geht noch was.",
+  "schlecht": "Da müssen wir nachlegen, sonst wird es beim Vertrag zäh."
+ },
+ "news": {
+  "ergebnis": [
+   "{sieger} schlägt {verlierer} {stand}",
+   "{stand}: {sieger} setzt sich gegen {verlierer} durch",
+   "{sieger} gewinnt gegen {verlierer} {stand}"
+  ],
+  "spitze": [
+   "{team} führt die {liga} nach dem {spieltag}. Spieltag an",
+   "Neuer Tabellenführer der {liga}: {team}"
+  ],
+  "eigenes_tor": [
+   "{figur} trifft für {verein}",
+   "{tore} Tore von {figur} beim {stand}",
+   "{figur} entscheidet das Spiel für {verein}"
+  ],
+  "eigene_krise": [
+   "Flaute: {figur} wartet weiter auf ein Tor",
+   "Schwere Wochen für {figur}"
+  ],
+  "geruecht": [
+   "Gerücht: {verein} soll sich nach {figur} erkundigt haben",
+   "Berater von {figur} prüft angeblich Angebote"
+  ],
+  "verletzung": [
+   "{figur} fällt {wochen} Wochen aus",
+   "Pech für {figur}: {verletzung}"
+  ],
+  "wechsel": [
+   "Wechsel perfekt: {figur} geht zu {verein}"
+  ],
+  "aufstieg": [
+   "{verein} steigt auf"
+  ],
+  "abstieg": [
+   "{verein} steigt ab"
+  ],
+  "meister": [
+   "{verein} ist Meister der {liga}"
+  ],
+  "preis": [
+   "{figur} ausgezeichnet: {preis}"
+  ],
+  "rekord": [
+   "{figur}: {rekord}"
+  ],
+  "national": [
+   "{figur} im Nationalteam",
+   "Nominierung für {figur}"
+  ],
+  "ende": [
+   "{figur} beendet die Karriere"
+  ]
+ }
+}

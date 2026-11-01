@@ -20,14 +20,20 @@ func _ready() -> void:
 
 func build() -> void:
 	var s: Dictionary = host.select
-	set_head({"quick": "SPIELVORBEREITUNG", "shootout": "PENALTYSCHIESSEN", "training": "TRAINING"}[s.mode], "%s gegen %s" % [Game.teams[int(s.home)].name, Game.teams[int(s.away)].name])
+	set_head({"quick": "SPIELVORBEREITUNG", "shootout": "PENALTYSCHIESSEN", "training": "TRAINING", "season": "SAISONSPIEL", "career": "KARRIERESPIEL"}[s.mode], "%s gegen %s" % [Game.teams[int(s.home)].name, Game.teams[int(s.away)].name])
 	var row := UI.grow(UI.hbox(30), true, true)
 	body.add_child(row)
 	row.add_child(_side(int(s.home), "HEIM"))
 	var mid := UI.grow(UI.vbox(10))
 	mid.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_child(mid)
-	mid.add_child(OptionRow.choice("Teams", SIDES, _human_mode(), _set_human_mode))
+	if s.mode != "season" and s.mode != "career":
+		mid.add_child(OptionRow.choice("Teams", SIDES, _human_mode(), _set_human_mode))
+	if s.mode == "career":
+		var c: Career = Game.career
+		mid.add_child(OptionRow.choice("Du steuerst", ["Nur deine Figur", "Das ganze Team"], 0 if c.d.mode == "figur" else 1, func(i: int): c.d.mode = "figur" if i == 0 else "team"))
+	elif s.mode != "shootout":
+		_control_row(mid)
 	mid.add_child(OptionRow.choice("Schwierigkeit", Game.LEVELS, int(Game.settings.difficulty), func(i: int): Game.set_setting("difficulty", i)))
 	if s.mode == "quick":
 		var lens: Array = Game.LENGTHS.map(func(x): return "%d Minuten" % roundi(x / 60.0))
@@ -48,7 +54,28 @@ func build() -> void:
 	go = PrimaryTile.new("ANPFIFF", Vector2(0, 124), 76)
 	go.pressed.connect(func(): host.kickoff())
 	mid.add_child(go)
+	if s.mode == "career":
+		var q := MenuTile.new("SPIEL NUR BERECHNEN", "", "", Vector2(0, 60), 26)
+		q.pressed.connect(func():
+			Game.career.sim_match()
+			host.back())
+		mid.add_child(q)
 	row.add_child(_side(int(s.away), "GAST"))
+
+## Ganzes Team oder ein bestimmter echter Spieler. Über cfg.career_player, ohne Karrierefolgen.
+func _control_row(parent: Control) -> void:
+	var h: Array = host.select.humans
+	if h[0] == h[1]:
+		host.select.control = ""
+		return
+	var t := Game.team_for_match(int(host.select.home if h[0] else host.select.away))
+	var names: Array = ["Ganzes Team"]
+	var ids: Array = [""]
+	for p: Dictionary in (t.players as Array).slice(1) + (t.bench as Array):
+		names.append("#%d %s" % [int(p.num), p.name])
+		ids.append(String(p.name))
+	var at := maxi(0, ids.find(String(host.select.get("control", ""))))
+	parent.add_child(OptionRow.choice("Du steuerst", names, at, func(i: int): host.select.control = ids[i]))
 
 func _side(i: int, tag: String) -> Control:
 	var t: Dictionary = Game.teams[i]
@@ -83,6 +110,8 @@ func _human_mode() -> int:
 
 func _set_human_mode(m: int) -> void:
 	host.select.humans = [[true, false], [false, true], [true, true], [false, false]][m]
+	host.select.control = ""
+	host.replace(ScreenMatchup.new)
 
 func _lineup(i: int) -> void:
 	host.open(func() -> Screen: return ScreenLineup.new(i))

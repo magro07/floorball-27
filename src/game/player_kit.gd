@@ -48,6 +48,32 @@ static func look_of(full_name: String, woman: bool, keeper: bool) -> Dictionary:
 		l.beard = 0.0 if b < 3 else (0.35 if b < 6 else 0.95)
 	return l
 
+## Eigene Figur: Merkmale aus dem Editor überschreiben die aus dem Namen. Farben als Hex-Text,
+## damit das Dictionary in den Spielstand passt. Schlüssel: skin, hair, style, beard, shoe, stick
+## (Schaufel), shaft, sock, height, build, jubel, morph {jaw, chin, nose, cheek, brow, lips}.
+static func look_from(custom: Dictionary, full_name: String, woman: bool, keeper: bool) -> Dictionary:
+	var l := look_of(full_name, woman, keeper)
+	for k: String in ["skin", "hair", "shoe", "stick", "shaft", "sock"]:
+		if custom.has(k) and String(custom[k]) != "":
+			l[k] = Color(String(custom[k]))
+	if custom.has("style"):
+		l.style = String(custom.style)
+	if custom.has("beard") and not woman:
+		l.beard = float(custom.beard)
+	for k: String in custom.get("morph", {}).keys():
+		l.morph[k] = float(custom.morph[k])
+	l.height = float(custom.get("height", 1.0))
+	l.build = float(custom.get("build", 0.0))
+	l.jubel = String(custom.get("jubel", ""))
+	return l
+
+## Schläger mit eigener Schaftfarbe: gleiche Karten, nur für das Schlägernetz.
+static func stick_material(look: Dictionary, team: Dictionary, kit_alt: bool) -> ShaderMaterial:
+	var m := body_material(look, team, kit_alt)
+	m.set_shader_parameter("col_shaft", look.shaft)
+	m.set_shader_parameter("shaft_on", 1.0)
+	return m
+
 static func _shader(path: String) -> Shader:
 	if not _shaders.has(path):
 		_shaders[path] = load(path)
@@ -148,6 +174,10 @@ static func kit_material(team: Dictionary, kit_alt: bool, keeper: bool, number: 
 	dv[int(c.design)] = 1.0
 	m.set_shader_parameter("design", dv)
 	return m
+
+static func set_socks(m: ShaderMaterial, c: Color) -> void:
+	m.set_shader_parameter("col_sock", c)
+	m.set_shader_parameter("sock_on", 1.0)
 
 static func body_material(look: Dictionary, team: Dictionary, kit_alt: bool, keeper := false) -> ShaderMaterial:
 	var m := ShaderMaterial.new()

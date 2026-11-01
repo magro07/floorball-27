@@ -26,6 +26,8 @@ float panel_v(float z) {
 	return PANEL_V + (z - Z0) * KS;
 }
 
+uniform vec3 col_sock : source_color = vec3(1.0);
+uniform float sock_on = 0.0;  // Eigene Stutzenfarbe aus dem Editor
 uniform float plain = 0.0;  // Schiedsrichter: einfarbiges Hemd, dunkle Stutzen, kein Wappen, kein Druck
 
 void vertex() {
@@ -44,6 +46,9 @@ void fragment() {
 	float w = dot(z, design);
 	bool shorts = vup < 0.40 && UV.x > 0.5;
 	vec3 col = shorts ? mix(col_short, col_short2, w) : mix(col_main, col_second, w);
+	if (sock_on > 0.5 && UV.x < 0.25 && vup < 0.22) {
+		col = col_sock;
+	}
 	if (plain > 0.5) {
 		col = shorts || (UV.x < 0.25 && vup < 0.22) ? col_short : col_main;
 	} else if (vup > PANEL_V) {

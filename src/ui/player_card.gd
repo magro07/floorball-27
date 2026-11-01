@@ -22,6 +22,10 @@ func build() -> void:
 	var m := UI.margin(24, 8, 18, 8)
 	m.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(m)
+	if player.is_empty():
+		base = Color(UI.GRAPHITE, 0.4)
+		m.add_child(UI.label("frei", UI.SIZE_SMALL, UI.DIM, "Medium", HORIZONTAL_ALIGNMENT_CENTER))
+		return
 	var v := UI.vbox(-2)
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	m.add_child(v)

@@ -57,9 +57,94 @@ func _season(real := true) -> void:
 	if Game.season.is_empty():
 		Game.new_season(2, real)
 
+func _career_shot(n: String) -> void:
+	host.stack.clear()
+	host.stack.append(ScreenHome.new)
+	match n:
+		"editor":
+			host.open(func() -> Screen: return ScreenEditor.new(true))
+		"editor2":
+			_career_ready()
+			host.open(func() -> Screen: return ScreenEditor.new(false))
+			await _wait(0.4)
+			host.screen.tabs.step(1)
+		"careernew":
+			Career.load_world()
+			var f := {"name": "Jonas Falk", "first": "Jonas", "last": "Falk", "num": 17, "pos": "C", "hand": "L", "woman": false, "look": {}}
+			host.open(func() -> Screen: return ScreenCareerNew.new(f))
+		"career0", "career1", "career2", "career3", "career4", "career5":
+			_career_ready()
+			var tab := int(n.substr(6))
+			host.open(func() -> Screen: return ScreenCareer.new(tab))
+		"interview":
+			await _career_card("interview")
+			host.open(ScreenInterview.new)
+		"careeroffer", "careersummary", "careerretire":
+			await _career_card(n.substr(6))
+			host.open(ScreenCareerCard.new)
+		"training":
+			_career_ready()
+			host.open(ScreenTraining.new)
+		"lineup2":
+			_career_ready()
+			host.open(func() -> Screen: return ScreenLineup.new(int(Game.career.d.team)))
+			await _wait(0.3)
+			host.screen.tabs.step(1)
+	await _wait(1.0)
+	await _save(n)
+	if Game.career != null and n in ["interview", "careeroffer", "careersummary", "careerretire"]:
+		Game.career.d.todo.pop_front()
+
+## Laufende Karriere in eigenem Profil, mit festen Werten für gleiche Standbilder.
+func _career_ready(rounds := 6) -> Career:
+	if Game.career != null:
+		return Game.career
+	Career.load_world()
+	var look := {"skin": PlayerKit.SKINS[3], "hair": PlayerKit.HAIRS[1], "style": "quiff", "beard": 0.35, "shoe": "#17a35c", "stick": "#ff2a8a", "shaft": "#14151a", "sock": "#e8e9ee",
+		"height": 1.04, "build": 0.3, "jubel": "celebrate2", "morph": {"jaw": 0.6, "chin": 0.5}}
+	var c := Career.create({"first": "Jonas", "last": "Falk", "num": 17, "pos": "C", "hand": "L", "woman": false, "look": look, "team": Game.league_teams(2449)[0], "mode": "figur", "seed": 5})
+	Game.enter_career(c)
+	c.begin()
+	Game.enter_career(c)
+	var plays := 0
+	while plays < rounds:
+		var s := c.next_step()
+		match String(s.kind):
+			"interview":
+				c.answer(0)
+			"training":
+				c.train(Career.world.training[0].id)
+			"match":
+				c.sim_match()
+				plays += 1
+			_:
+				return c
+	return c
+
+func _career_card(kind: String) -> void:
+	var c := _career_ready()
+	if kind == "offer":
+		c.d.todo.push_front(c._offer(Game.league_teams(2447)[1]))
+	elif kind == "summary":
+		c.d.todo.push_front({"kind": "summary", "row": {"year": 2026, "team": c.team().name, "league": Game.league_name(c.league_id()), "rank": 2, "gp": 18, "g": 14, "a": 9, "rate": 7.2, "awards": ["Nachwuchs des Jahres"], "events": ["aufstieg"]}})
+	elif kind == "retire":
+		c.d.todo.push_front({"kind": "retire_ask"})
+	elif kind == "interview":
+		if String(c.next_step().kind) != "interview":
+			var f := c._facts(c._any_rival(), [])
+			f.ergebnis = "sieg"
+			f.diff = 2
+			f.stand = "5:3"
+			f.tore = 1
+			var q := CareerTalk.pick("nach_spiel", f, c.d, c.rng)
+			c.d.todo.push_front(q)
+
 func _shot(n: String) -> void:
 	host.stack.clear()
 	host.stack.append(ScreenHome.new)
+	if n.begins_with("career") or n == "interview" or n == "editor" or n == "editor2" or n == "training" or n == "lineup2":
+		await _career_shot(n)
+		return
 	match n:
 		"home":
 			host.home()
