@@ -100,6 +100,13 @@ func _run() -> void:
 	_ok("Pad trägt virtuelles Gerät", hc.pad == Platform.VIRTUAL_DEVICE)
 	await _to_play()
 	await _save("spiel")
+	print("     Grafikspeicher %.0f MB, Texturen %.0f MB, Arbeitsspeicher %.0f MB, Zeichenaufrufe %d, Dreiecke %d" % [
+		Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0,
+		Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0,
+		Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0,
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
+	_tier()
 	await _stick()
 	await _buttons()
 	await _shot_swipes()
@@ -121,6 +128,22 @@ func _to_play() -> void:
 		await _tap(pad.place.pass)
 		await _wait(0.2)
 	_ok("Anpfiff per Touch erreicht", false)
+
+## Mobilstufe wirklich aktiv, und die Auflösung folgt einer zu niedrigen Bildrate.
+func _tier() -> void:
+	var vp := get_viewport()
+	var st: ArenaStage = m.stage
+	_ok("Mobilstufe aktiv", Platform.tier_active() and Engine.max_fps == Platform.TIER.fps)
+	_ok("12 Figuren", m.visuals.size() == 12, str(m.visuals.size()))
+	_ok("Publikum reduziert", st.crowd_mm.visible_instance_count == int(st.crowd_full * Platform.TIER.crowd), "%d von %d" % [st.crowd_mm.visible_instance_count, st.crowd_full])
+	_ok("Boden in Mobilfassung", st.floor_mat.shader.resource_path.ends_with("floor_mobile.gdshader"))
+	var want := Platform.render_scale(vp.size.y)
+	_ok("3D-Auflösung begrenzt", absf(vp.scaling_3d_scale - want) < 0.01 and vp.size.y * vp.scaling_3d_scale <= Platform.TIER.height + 1.0, "%.0f Zeilen" % (vp.size.y * vp.scaling_3d_scale))
+	for i in 130:
+		Platform._process(0.05)
+	_ok("Bei 20 Bildern sinkt die Auflösung", Platform.dyn_scale < 1.0, "Faktor %.2f" % Platform.dyn_scale)
+	Platform.dyn_scale = 1.0
+	Platform._apply_render()
 
 func _stick() -> void:
 	var start: Vector2 = pad.place.stick
