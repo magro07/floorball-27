@@ -9,6 +9,8 @@ var dir := ""
 var names: PackedStringArray = []
 var failed := 0
 var hud_run := false
+var ui_run := false
+var passed := 0
 
 func _ready() -> void:
 	host = get_parent()
@@ -17,6 +19,8 @@ func _ready() -> void:
 			dir = a.substr(10).trim_suffix("/") + "/"
 		elif a.begins_with("--uishot="):
 			names = a.substr(9).split(",")
+		elif a == "--uitest":
+			ui_run = true
 		elif a.begins_with("--hudshot="):
 			dir = a.substr(10).trim_suffix("/") + "/"
 			hud_run = true
@@ -31,6 +35,11 @@ func _ready() -> void:
 	host._load_stage(true)
 	host.open(ScreenHome.new)
 	await _wait(1.2)
+	if ui_run:
+		await _tour()
+		print("UI-Test: %d bestanden, %d Fehler" % [passed, failed])
+		get_tree().quit(1 if failed > 0 else 0)
+		return
 	if not names.is_empty():
 		for n in names:
 			await _shot(n)
@@ -94,6 +103,13 @@ func _shot(n: String) -> void:
 	await _wait(0.9)
 	await _save(n)
 
+## Wartet auf laufendes Spiel: kein Tor, keine Wiederholung.
+func _playing(m: Match) -> void:
+	for i in 400:
+		if m.sim.phase == MatchSim.Phase.PLAY and m.replay_i < 0.0:
+			return
+		await get_tree().process_frame
+
 func _key(code: Key, down: bool) -> void:
 	var e := InputEventKey.new()
 	e.physical_keycode = code
@@ -105,14 +121,16 @@ func _key(code: Key, down: bool) -> void:
 func _hud() -> void:
 	host.select.home = 2
 	host.select.away = 5
-	host.start_match(Game.make_match_cfg(2, 5, [true, false], {"period_sec": 180.0}))
+	host.start_match(Game.make_match_cfg(2, 5, [true, false], {"period_sec": 180.0, "seed": 11}))
 	await _wait(9.0)
 	var m: Match = host.match_node
 	var sim: MatchSim = m.sim
 	var hud: MatchHud = m.hud
 	var hc: HumanController = m.humans[0]
-	await _wait(4.0)
+	await _wait(3.0)
+	await _playing(m)
 	await _save("hud_play")
+	await _playing(m)
 	sim.take_ball(hc.sel)
 	_key(KEY_K, true)
 	await _wait(0.35)
@@ -155,3 +173,291 @@ func _hud() -> void:
 	hud.show_stats("SIEG: BERLIN ROCKETS", "")
 	await _wait(0.8)
 	await _save("hud_end")
+
+# ---------------------------------------------------------------- Rundgang mit echten Eingaben
+
+func _ok(cond: bool, what: String) -> void:
+	if cond:
+		passed += 1
+		print("OK     ", what)
+	else:
+		failed += 1
+		print("FEHLER ", what)
+
+func _tap(code: Key) -> void:
+	_key(code, true)
+	await _wait(0.1)
+	_key(code, false)
+	await _wait(0.16)
+
+func _pad(button: JoyButton) -> void:
+	var e := InputEventJoypadButton.new()
+	e.button_index = button
+	e.pressed = true
+	Input.parse_input_event(e)
+	await _wait(0.1)
+	var r := InputEventJoypadButton.new()
+	r.button_index = button
+	r.pressed = false
+	Input.parse_input_event(r)
+	await _wait(0.16)
+
+func _focus() -> Control:
+	return get_viewport().gui_get_focus_owner()
+
+func _title() -> String:
+	var f := _focus()
+	return String(f.get("title")) if f != null and f.get("title") != null else ""
+
+func _tour() -> void:
+	await _tour_menus()
+	await _tour_season_data()
+	await _tour_keys()
+	await _tour_match()
+	await _tour_season_match()
+	await _tour_tutorial()
+
+func _tour_menus() -> void:
+	_ok(host.screen is ScreenHome, "Start im Hauptmenü")
+	_ok(_title() == "SCHNELLSPIEL", "Erster Fokus auf Schnellspiel")
+	await _tap(KEY_ENTER)
+	_ok(host.screen is ScreenTeams, "Enter öffnet die Teamwahl")
+	var first: Control = _focus()
+	await _tap(KEY_RIGHT)
+	_ok(_focus() != first and _focus() is TeamCard, "Pfeil bewegt den Fokus über die Karten")
+	await _tap(KEY_E)
+	await _wait(0.3)
+	_ok(host.screen.tabs.index == 1 and host.screen.cards.size() == 8, "E wechselt in die Damen-Liga mit 8 Karten")
+	_ok(_focus() is TeamCard, "Fokus bleibt nach dem Ligawechsel auf einer Karte")
+	await _tap(KEY_Q)
+	await _tap(KEY_ENTER)
+	_ok(host.screen is ScreenTeams and host.screen.step == 1, "Heimteam gewählt, Schritt 2")
+	await _pad(JOY_BUTTON_DPAD_RIGHT)
+	await _pad(JOY_BUTTON_RIGHT_SHOULDER)
+	await _pad(JOY_BUTTON_LEFT_SHOULDER)
+	_ok(Game.pad_active, "Gamepad wird als Gerät erkannt")
+	await _pad(JOY_BUTTON_A)
+	await _wait(0.2)
+	_ok(host.screen is ScreenMatchup, "Gamepad A wählt das Gastteam")
+	_ok(_title() == "ANPFIFF", "Fokus auf Anpfiff")
+	_ok(int(host.select.home) != int(host.select.away), "Heim und Gast sind verschieden")
+	await _pad(JOY_BUTTON_DPAD_UP)
+	_ok(_title().begins_with("AUFSTELLUNG"), "Hoch führt zur Aufstellung")
+	await _pad(JOY_BUTTON_A)
+	await _wait(0.2)
+	_ok(host.screen is ScreenLineup, "Aufstellung offen")
+	var lu: ScreenLineup = host.screen
+	var idx := lu.team_idx
+	var a: String = lu.field[2].name
+	var b: String = lu.field[3].name
+	await _pad(JOY_BUTTON_A)
+	_ok(lu.held != null, "Spieler aufgenommen")
+	await _pad(JOY_BUTTON_DPAD_RIGHT)
+	await _pad(JOY_BUTTON_A)
+	await _wait(0.2)
+	_ok(lu.field[2].name == b and lu.field[3].name == a, "Tausch auf der Reihe ausgeführt")
+	await _pad(JOY_BUTTON_B)
+	await _wait(0.2)
+	_ok(host.screen is ScreenMatchup, "B geht zurück zur Spielvorbereitung")
+	var team: Dictionary = Game.team_for_match(idx)
+	_ok(team.players[3].name == b and team.players[4].name == a, "Aufstellung kommt in der Partie an")
+	await _pad(JOY_BUTTON_DPAD_UP)
+	await _pad(JOY_BUTTON_DPAD_UP)
+	await _pad(JOY_BUTTON_DPAD_UP)
+	await _pad(JOY_BUTTON_DPAD_UP)
+	var row := _focus() as OptionRow
+	_ok(row != null and row.title == "Schwierigkeit", "Hoch erreicht die Schwierigkeit")
+	var d := int(Game.settings.difficulty)
+	await _pad(JOY_BUTTON_DPAD_RIGHT)
+	_ok(int(Game.settings.difficulty) == (d + 1) % 4, "Rechts ändert den Wert")
+	await _pad(JOY_BUTTON_DPAD_LEFT)
+	await _tap(KEY_ESCAPE)
+	await _tap(KEY_ESCAPE)
+	await _tap(KEY_ESCAPE)
+	await _wait(0.2)
+	_ok(host.screen is ScreenHome, "Esc führt zurück ins Hauptmenü")
+
+## Alle Ligen, beide Startarten: Jedes Team kommt auf genau seine Spiele.
+func _tour_season_data() -> void:
+	for league: int in Game.league_ids():
+		var ids := Game.league_teams(league)
+		for real: bool in [false, true]:
+			Game.new_season(ids[1], real)
+			var want: int = 2 * (ids.size() - 1)
+			while not Game.season_finished():
+				var g := Game.season_next_game()
+				Game.simulate_round_after_user([g[0], g[1], 4, 2, false])
+			var good := true
+			for r: Dictionary in Game.season.table:
+				good = good and int(r.p) == want
+				good = good and int(r.pts) == 3 * int(r.w) + 2 * int(r.otw) + int(r.otl)
+			_ok(good, "%s %s: alle Teams %d Spiele, Punkte stimmen" % [Game.league_name(league, true), "echt" if real else "neu", want])
+			_ok(not Game.top_scorers(5).is_empty(), "Scorerliste gefüllt")
+	Game.delete_season()
+	Game.new_season(2, true)
+	var p: String = Game.data_dir + Game.SAVE_FILE
+	Game.simulate_round_after_user(_fake_result())
+	var round_saved := int(Game.season.round)
+	var f := FileAccess.open(p, FileAccess.WRITE)
+	f.store_string("{kaputt")
+	f.close()
+	Game.season = {}
+	Game._load_season()
+	_ok(not Game.season.is_empty() and Game.season_note != "", "Kaputter Stand fällt auf die Sicherung zurück")
+	_ok(int(Game.season.round) <= round_saved, "Sicherung ist ein gültiger Stand")
+	Game.season_note = ""
+	var v: Variant = JSON.parse_string(FileAccess.get_file_as_string(p))
+	_ok(v is Dictionary and int(v.version) == Game.SEASON_VERSION, "Wiederhergestellter Stand liegt wieder auf der Platte")
+	Game.delete_season()
+
+func _fake_result() -> Array:
+	var g := Game.season_next_game()
+	return [g[0], g[1], 4, 2, false]
+
+func _tour_keys() -> void:
+	host.stack.clear()
+	host.stack.append(ScreenHome.new)
+	host.open(func() -> Screen: return ScreenSettings.new(false, 4))
+	await _wait(0.5)
+	var row := _focus() as BindRow
+	_ok(row != null, "Tastenreiter fokussiert die erste Zeile")
+	await _tap(KEY_DOWN)
+	await _tap(KEY_DOWN)
+	await _tap(KEY_DOWN)
+	await _tap(KEY_DOWN)
+	await _tap(KEY_DOWN)
+	row = _focus() as BindRow
+	_ok(row != null and row.action.id == "pass", "Zeile Pass erreicht")
+	await _tap(KEY_ENTER)
+	await _wait(0.2)
+	_ok(host.screen.capture != null, "Aufnahme läuft")
+	await _tap(KEY_M)
+	await _wait(0.2)
+	_ok(Game.key_for("pass") == KEY_M, "Pass liegt auf M")
+	await _tap(KEY_ENTER)
+	await _wait(0.2)
+	await _tap(KEY_K)
+	await _wait(0.2)
+	_ok(Game.key_for("pass") == KEY_K and Game.key_for("shot") == KEY_M, "Konflikt: Pass und Schuss getauscht")
+	await _tap(KEY_ENTER)
+	await _wait(0.2)
+	await _tap(KEY_ENTER)
+	_ok(host.screen.capture != null, "Enter wird als Belegung abgelehnt, Aufnahme läuft weiter")
+	await _tap(KEY_ESCAPE)
+	await _wait(0.2)
+	_ok(host.screen.capture == null, "Esc bricht die Aufnahme ab")
+	Game.reset_bindings()
+	_ok(Game.key_for("pass") == KEY_J, "Zurücksetzen stellt J wieder her")
+	await _tap(KEY_ESCAPE)
+	await _wait(0.2)
+
+func _tour_match() -> void:
+	host.select.home = 2
+	host.select.away = 5
+	host.select.mode = "quick"
+	host.select.humans = [true, false]
+	host.kickoff()
+	await _wait(7.0)
+	var m: Match = host.match_node
+	_ok(m != null and m.hud != null, "Partie läuft")
+	await _tap(KEY_ESCAPE)
+	await _wait(0.5)
+	_ok(m.paused and m.hud.pause != null, "Esc öffnet die Pause")
+	_ok(_title() == "WEITERSPIELEN", "Fokus auf Weiterspielen")
+	await _pad(JOY_BUTTON_DPAD_DOWN)
+	await _pad(JOY_BUTTON_DPAD_DOWN)
+	await _pad(JOY_BUTTON_A)
+	await _wait(0.3)
+	_ok(m.hud.pause.screen is ScreenStats, "Statistik per Gamepad offen")
+	await _pad(JOY_BUTTON_B)
+	await _wait(0.3)
+	_ok(m.hud.pause.screen is ScreenPause, "B zurück zur Pause")
+	await _pad(JOY_BUTTON_DPAD_DOWN)
+	await _pad(JOY_BUTTON_DPAD_DOWN)
+	await _pad(JOY_BUTTON_DPAD_DOWN)
+	await _pad(JOY_BUTTON_DPAD_DOWN)
+	await _pad(JOY_BUTTON_DPAD_DOWN)
+	await _wait(0.1)
+	_ok(_title() == "AUFGEBEN", "Aufgeben erreicht")
+	await _pad(JOY_BUTTON_DPAD_UP)
+	await _pad(JOY_BUTTON_A)
+	await _wait(0.3)
+	_ok(m.hud.pause.screen is ScreenSettings, "Einstellungen in der Pause")
+	await _pad(JOY_BUTTON_B)
+	await _wait(0.3)
+	await _pad(JOY_BUTTON_START)
+	await _wait(0.3)
+	_ok(not m.paused and m.hud.pause == null, "Start setzt das Spiel fort")
+	await _pad(JOY_BUTTON_START)
+	await _wait(0.4)
+	_ok(m.paused, "Start pausiert")
+	for i in 5:
+		await _pad(JOY_BUTTON_DPAD_DOWN)
+	await _pad(JOY_BUTTON_A)
+	await _wait(0.3)
+	await _pad(JOY_BUTTON_DPAD_RIGHT)
+	await _pad(JOY_BUTTON_A)
+	await _wait(0.6)
+	_ok(host.match_node == null and host.screen is ScreenHome, "Aufgeben führt ins Hauptmenü")
+	await _wait(0.5)
+
+func _tour_season_match() -> void:
+	Game.new_season(2, true)
+	host.play_season_game(Game.season_next_game())
+	await _wait(7.0)
+	var m: Match = host.match_node
+	var sim: MatchSim = m.sim
+	_ok(sim.cfg.get("season", false), "Saisonspiel gestartet")
+	sim.period = MatchSim.PERIODS
+	sim.score[0] = 3
+	sim.goal_log.append({"team": 0, "name": sim.roster[0][3].name_, "num": 1, "clock": 300.0, "period": 3, "assist": sim.roster[0][4].name_, "own": false})
+	sim.goal_log.append({"team": 0, "name": sim.roster[0][4].name_, "num": 1, "clock": 200.0, "period": 3, "assist": "", "own": false})
+	sim.score[1] = 1
+	sim.clock = 0.2
+	await _wait(5.0)
+	_ok(m.hud.board != null, "Endbild steht")
+	await _pad(JOY_BUTTON_A)
+	await _wait(1.2)
+	_ok(host.match_node == null and host.screen is ScreenSeason, "Weiter führt zur Saison")
+	_ok(int(Game.season.round) == 1, "Spieltag gewertet")
+	_ok(host.screen.tabs.index == 3, "Ergebnisse des Spieltags werden gezeigt")
+	var key := "%d:%s" % [int(sim.cfg.team_idx[0]), sim.roster[0][3].name_]
+	_ok(Game.season.scorers.has(key), "Torschütze steht in der Scorerliste")
+	await _tap(KEY_ESCAPE)
+	Game.delete_season()
+	await _wait(0.4)
+
+func _tour_tutorial() -> void:
+	host.select.home = 2
+	host.select.away = 5
+	host.start_tutorial()
+	await _wait(7.0)
+	var m: Match = host.match_node
+	var c: TutorialCoach = m.hud.coach
+	_ok(c != null and c.step == 0, "Einführung startet bei Schritt 1")
+	await _wait(0.5)
+	await _save("tutorial")
+	_key(KEY_D, true)
+	for i in 80:
+		if c.step >= 1:
+			break
+		await get_tree().process_frame
+	_ok(c.step == 1, "Laufen erkannt")
+	_key(KEY_SHIFT, true)
+	for i in 120:
+		if c.step >= 2:
+			break
+		await get_tree().process_frame
+	_ok(c.step == 2, "Sprint erkannt")
+	_key(KEY_SHIFT, false)
+	_key(KEY_D, false)
+	m.sim.take_ball(m.humans[0].sel)
+	await _wait(0.3)
+	await _tap(KEY_J)
+	await _wait(1.0)
+	_ok(c.step == 3, "Pass erkannt")
+	await _tap(KEY_ESCAPE)
+	await _wait(0.4)
+	m.hud.give_up()
+	await _wait(0.8)
+	_ok(bool(Game.settings.tutorial_done), "Einführung gilt als gesehen")

@@ -790,6 +790,20 @@ func _menu_actions() -> void:
 		var j := InputEventJoypadButton.new()
 		j.button_index = button
 		InputMap.action_add_event(n, j)
+	# Godot belegt Bestätigen und Zurück nicht fürs Gamepad, den Stick je nach Version auch nicht.
+	var pad_button := func(action: String, button: JoyButton) -> void:
+		var j := InputEventJoypadButton.new()
+		j.button_index = button
+		if not InputMap.action_has_event(action, j):
+			InputMap.action_add_event(action, j)
+	pad_button.call("ui_accept", JOY_BUTTON_A)
+	pad_button.call("ui_cancel", JOY_BUTTON_B)
+	for pair: Array in [["ui_left", JOY_AXIS_LEFT_X, -1.0], ["ui_right", JOY_AXIS_LEFT_X, 1.0], ["ui_up", JOY_AXIS_LEFT_Y, -1.0], ["ui_down", JOY_AXIS_LEFT_Y, 1.0]]:
+		var m := InputEventJoypadMotion.new()
+		m.axis = pair[1]
+		m.axis_value = pair[2]
+		if not InputMap.action_has_event(pair[0], m):
+			InputMap.action_add_event(pair[0], m)
 	add.call("menu_prev", KEY_Q, JOY_BUTTON_LEFT_SHOULDER)
 	add.call("menu_next", KEY_E, JOY_BUTTON_RIGHT_SHOULDER)
 	add.call("menu_alt", KEY_R, JOY_BUTTON_X)

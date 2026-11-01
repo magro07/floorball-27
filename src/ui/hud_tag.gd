@@ -8,7 +8,6 @@ var game_node: Node
 var sim: MatchSim
 var index := 0
 var color := UI.VOLT
-var scale_2d := Vector2.ONE
 
 func setup(m: Node, s: MatchSim, i: int) -> void:
 	game_node = m
@@ -21,9 +20,7 @@ func setup(m: Node, s: MatchSim, i: int) -> void:
 func _project(cam: Camera3D, p: Vector3) -> Variant:
 	if cam.is_position_behind(p):
 		return null
-	var win := Vector2(get_viewport().get_visible_rect().size)
-	var real := Vector2(cam.get_viewport().size)
-	return cam.unproject_position(p) * (win / real)
+	return cam.unproject_position(p)
 
 func _process(_dt: float) -> void:
 	queue_redraw()
@@ -69,20 +66,20 @@ func _power(at: Vector2, hc: HumanController) -> void:
 	var c: float = hc.charge
 	var over := c > 1.0
 	var x := at.x - BAR_W * 0.5
-	var y := at.y
+	var y := at.y + 28.0
 	var h := 22.0
-	draw_rect(Rect2(x - 3, y - 3, BAR_W + 6, h + 6), Color(0, 0, 0, 0.85))
+	var f := UI.font("ExtraBoldItalic")
+	draw_rect(Rect2(x - 4, at.y, BAR_W + 8, h + 32), Color(UI.CARBON, 0.88))
+	draw_string(f, Vector2(x + 2, at.y + 23), "PASS" if hc.charge_kind == "pass" else "SCHUSS", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, UI.CHALK)
+	if over:
+		draw_string(f, Vector2(x, at.y + 23), "ZU HART", HORIZONTAL_ALIGNMENT_RIGHT, BAR_W - 2.0, 24, UI.SIGNAL)
 	draw_rect(Rect2(x, y, BAR_W, h), Color(1, 1, 1, 0.14))
-	var fill := clampf(c / 1.15, 0.0, 1.0) * BAR_W
-	draw_rect(Rect2(x, y, fill, h), UI.SIGNAL if over else color)
-	# Marke: bis hier zielt der Schuss noch aufs Tor.
+	draw_rect(Rect2(x, y, clampf(c / 1.15, 0.0, 1.0) * BAR_W, h), UI.SIGNAL if over else color)
+	# Marke: bis hier geht der Schuss noch aufs Tor.
 	var mark := BAR_W / 1.15
 	draw_rect(Rect2(x + mark - 2.0, y - 3, 4, h + 6), UI.CHALK)
 	for i in range(1, 5):
 		draw_rect(Rect2(x + mark * i * 0.2 - 1.0, y, 2, h), Color(0, 0, 0, 0.45))
-	var f := UI.font("ExtraBoldItalic")
-	draw_string(f, Vector2(x, y + h + 26), "PASS" if hc.charge_kind == "pass" else "SCHUSS", HORIZONTAL_ALIGNMENT_LEFT, -1, 25, UI.CHALK)
-	draw_string(f, Vector2(x, y + h + 26), "ZU HART" if over else "", HORIZONTAL_ALIGNMENT_RIGHT, BAR_W, 25, UI.SIGNAL)
 
 func _pass_target(cam: Camera3D, hc: HumanController, s: SimPlayer) -> void:
 	var d: Vector2 = hc.stick()
