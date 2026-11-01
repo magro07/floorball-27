@@ -92,7 +92,7 @@ func _gui_input(e: InputEvent) -> void:
 	elif e.is_action_pressed("ui_right", true):
 		nudge(1)
 		accept_event()
-	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+	elif (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT) or (e is InputEventScreenTouch and e.pressed):
 		nudge(-1 if e.position.x < size.x - 180.0 else 1)
 		accept_event()
 
