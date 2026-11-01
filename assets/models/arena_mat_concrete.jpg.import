@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dexcliyb1gw06"
-path="res://.godot/imported/arena_mat_concrete.jpg-b2b54848c8b2d8f948fd1f4a37e6824e.ctex"
+path.s3tc="res://.godot/imported/arena_mat_concrete.jpg-b2b54848c8b2d8f948fd1f4a37e6824e.s3tc.ctex"
+path.etc2="res://.godot/imported/arena_mat_concrete.jpg-b2b54848c8b2d8f948fd1f4a37e6824e.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "6285690b58dc02df7c5c2e729901345b"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/arena_mat_concrete.jpg"
-dest_files=["res://.godot/imported/arena_mat_concrete.jpg-b2b54848c8b2d8f948fd1f4a37e6824e.ctex"]
+dest_files=["res://.godot/imported/arena_mat_concrete.jpg-b2b54848c8b2d8f948fd1f4a37e6824e.s3tc.ctex", "res://.godot/imported/arena_mat_concrete.jpg-b2b54848c8b2d8f948fd1f4a37e6824e.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

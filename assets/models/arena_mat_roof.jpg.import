@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ciobjd2aj4y2v"
-path="res://.godot/imported/arena_mat_roof.jpg-aaebe8a625ff70d42c9fc20ff21e8767.ctex"
+path.s3tc="res://.godot/imported/arena_mat_roof.jpg-aaebe8a625ff70d42c9fc20ff21e8767.s3tc.ctex"
+path.etc2="res://.godot/imported/arena_mat_roof.jpg-aaebe8a625ff70d42c9fc20ff21e8767.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "0779c8dd500cedd8552456befdbe9a0e"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/arena_mat_roof.jpg"
-dest_files=["res://.godot/imported/arena_mat_roof.jpg-aaebe8a625ff70d42c9fc20ff21e8767.ctex"]
+dest_files=["res://.godot/imported/arena_mat_roof.jpg-aaebe8a625ff70d42c9fc20ff21e8767.s3tc.ctex", "res://.godot/imported/arena_mat_roof.jpg-aaebe8a625ff70d42c9fc20ff21e8767.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

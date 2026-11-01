@@ -1,0 +1,78 @@
+# Baut Android nur auf Knopfdruck (Actions > Android bauen > Run workflow). Das Repo enthält keine
+# Geheimnisse: Ohne die optionalen Secrets signiert ein bei jedem Lauf neu erzeugter Debug-Schlüssel.
+# Das Android-SDK kommt fertig mit dem Runner-Abbild von GitHub.
+name: Android bauen
+
+on:
+  workflow_dispatch:
+    inputs:
+      ziel:
+        description: Was gebaut wird
+        type: choice
+        default: apk
+        options: [apk, aab]
+
+permissions:
+  contents: read
+
+env:
+  GODOT_VERSION: 4.7.2
+
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Godot und Vorlagen laden
+        run: |
+          url=https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable
+          mkdir -p "$RUNNER_TEMP/godot"
+          cd "$RUNNER_TEMP/godot"
+          curl -fsSLO "$url/SHA512-SUMS.txt"
+          curl -fsSLO "$url/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          curl -fsSLO "$url/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          grep -E "Godot_v${GODOT_VERSION}-stable_(linux.x86_64.zip|export_templates.tpz)$" SHA512-SUMS.txt | sha512sum -c -
+          unzip -q "Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          echo "GODOT=$PWD/Godot_v${GODOT_VERSION}-stable_linux.x86_64" >> "$GITHUB_ENV"
+          vorlagen=$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          mkdir -p "$vorlagen"
+          unzip -q -j "Godot_v${GODOT_VERSION}-stable_export_templates.tpz" 'templates/android*' 'templates/version.txt' -d "$vorlagen"
+
+      - name: Projekt importieren
+        run: |
+          "$GODOT" --headless --path . --import
+
+      - name: Release-Schlüssel aus den Secrets
+        if: ${{ inputs.ziel == 'aab' }}
+        env:
+          STORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          USER_: ${{ secrets.ANDROID_KEYSTORE_USER }}
+          PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$STORE" ]; then
+            echo "$STORE" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            {
+              echo "GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$RUNNER_TEMP/release.keystore"
+              echo "GODOT_ANDROID_KEYSTORE_RELEASE_USER=$USER_"
+              echo "GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=$PASS"
+            } >> "$GITHUB_ENV"
+          fi
+
+      - name: Bauen
+        env:
+          ZIEL: ${{ inputs.ziel }}
+          FLOORBALL_CACHE: ${{ runner.temp }}/floorball
+        run: tools/mobil/export.sh "$ZIEL" build/android
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: floorball27-${{ inputs.ziel }}
+          path: build/android/
+          retention-days: 7

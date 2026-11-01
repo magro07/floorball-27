@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d2wsxi45fj650"
-path="res://.godot/imported/arena_mat_steel.jpg-9f1bc9c151b0984446c81f684476546b.ctex"
+path.s3tc="res://.godot/imported/arena_mat_steel.jpg-9f1bc9c151b0984446c81f684476546b.s3tc.ctex"
+path.etc2="res://.godot/imported/arena_mat_steel.jpg-9f1bc9c151b0984446c81f684476546b.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "3a1f436f52310622558c008b3f2ebc95"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/arena_mat_steel.jpg"
-dest_files=["res://.godot/imported/arena_mat_steel.jpg-9f1bc9c151b0984446c81f684476546b.ctex"]
+dest_files=["res://.godot/imported/arena_mat_steel.jpg-9f1bc9c151b0984446c81f684476546b.s3tc.ctex", "res://.godot/imported/arena_mat_steel.jpg-9f1bc9c151b0984446c81f684476546b.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

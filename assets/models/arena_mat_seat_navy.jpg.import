@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cog2oa6mk6vgs"
-path="res://.godot/imported/arena_mat_seat_navy.jpg-f09a8fdfb059df7b49e1781eca59787a.ctex"
+path.s3tc="res://.godot/imported/arena_mat_seat_navy.jpg-f09a8fdfb059df7b49e1781eca59787a.s3tc.ctex"
+path.etc2="res://.godot/imported/arena_mat_seat_navy.jpg-f09a8fdfb059df7b49e1781eca59787a.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "a9e918f4028d40e9428a4a16cb7aa809"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/arena_mat_seat_navy.jpg"
-dest_files=["res://.godot/imported/arena_mat_seat_navy.jpg-f09a8fdfb059df7b49e1781eca59787a.ctex"]
+dest_files=["res://.godot/imported/arena_mat_seat_navy.jpg-f09a8fdfb059df7b49e1781eca59787a.s3tc.ctex", "res://.godot/imported/arena_mat_seat_navy.jpg-f09a8fdfb059df7b49e1781eca59787a.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

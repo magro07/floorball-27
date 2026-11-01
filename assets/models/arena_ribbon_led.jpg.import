@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cj4cdokbtve0w"
-path="res://.godot/imported/arena_ribbon_led.jpg-1b3bc61319f96e6f6ae47d7145dd48ce.ctex"
+path.s3tc="res://.godot/imported/arena_ribbon_led.jpg-1b3bc61319f96e6f6ae47d7145dd48ce.s3tc.ctex"
+path.etc2="res://.godot/imported/arena_ribbon_led.jpg-1b3bc61319f96e6f6ae47d7145dd48ce.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "e356e7eef627cb846f7c26aaa1991ac4"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/arena_ribbon_led.jpg"
-dest_files=["res://.godot/imported/arena_ribbon_led.jpg-1b3bc61319f96e6f6ae47d7145dd48ce.ctex"]
+dest_files=["res://.godot/imported/arena_ribbon_led.jpg-1b3bc61319f96e6f6ae47d7145dd48ce.s3tc.ctex", "res://.godot/imported/arena_ribbon_led.jpg-1b3bc61319f96e6f6ae47d7145dd48ce.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
