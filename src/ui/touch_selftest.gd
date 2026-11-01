@@ -19,7 +19,6 @@ var pad: TouchPad
 var sim: MatchSim
 var hc: HumanController
 var shots: Array = []
-var aim_z := 0.0  ## Stick beim letzten Schuss: Daraus wählt der Controller die Ecke
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -173,30 +172,37 @@ func _give_ball() -> void:
 func _on_event(kind: String, d: Dictionary) -> void:
 	if kind == "shot":
 		shots.append(d.power)
-		aim_z = hc.stick().y
+
+## Ball geben und wischen, bis der Schuss fällt: Ein Gegner kann ihn in der Ausholbewegung stören.
+## Gibt zurück, wohin der Stick beim Abziehen zeigte; daraus wählt der Controller die Ecke.
+func _swipe_shot(from: Vector2, to: Vector2) -> float:
+	var aim := 0.0
+	for attempt in 4:
+		var n := shots.size()
+		await _give_ball()
+		await _swipe(from, to)
+		for i in 60:
+			var y := Input.get_joy_axis(Platform.VIRTUAL_DEVICE, JOY_AXIS_LEFT_Y)
+			if absf(y) > absf(aim):
+				aim = y
+			if shots.size() > n:
+				return aim
+			await get_tree().process_frame
+	return aim
 
 func _shot_swipes() -> void:
 	sim.event.connect(_on_event)
 	var from := Vector2(get_viewport().get_visible_rect().size.x * 0.62, 300)
-	await _give_ball()
-	await _swipe(from, from + Vector2(90, 0))
-	await _frames(12)
-	await _give_ball()
-	await _swipe(from, from + Vector2(420, -60))
-	await _frames(12)
+	await _swipe_shot(from, from + Vector2(90, 0))
+	await _swipe_shot(from, from + Vector2(420, -60))
 	_ok("Zwei Wischer ergeben zwei Schüsse", shots.size() == 2, str(shots))
 	if shots.size() == 2:
 		_ok("Längerer Wisch schießt härter", shots[1] > shots[0] + 0.1)
-	await _give_ball()
-	await _swipe(from, from + Vector2(60, -220))
-	await _frames(12)
-	var up := aim_z
-	await _give_ball()
-	await _swipe(from, from + Vector2(60, 220))
-	await _frames(12)
-	var down := aim_z
+	var up := await _swipe_shot(from, from + Vector2(60, -220))
+	var down := await _swipe_shot(from, from + Vector2(60, 220))
 	_ok("Beide Zielschüsse gefallen", shots.size() == 4, str(shots))
-	_ok("Wisch nach oben und unten zielt in verschiedene Ecken", up < -0.25 and down > 0.25, "Stick %.2f / %.2f" % [up, down])
+	_ok("Wisch nach oben und unten zielt in verschiedene Ecken", up < -0.5 and down > 0.5, "Stick %.2f / %.2f" % [up, down])
+	await _frames(4)
 	_ok("Linke Achse nach dem Wisch frei", absf(Input.get_joy_axis(Platform.VIRTUAL_DEVICE, JOY_AXIS_LEFT_Y)) < 0.01)
 	sim.event.disconnect(_on_event)
 

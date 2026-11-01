@@ -28,10 +28,19 @@ export/android/java_sdk_path = "$JAVA_HOME"
 EOF
 python3 tools/mobil/version.py
 gd=${GODOT:-godot}
+# Kein Gradle-Daemon: Er bliebe nach dem Bau im Speicher.
+export GRADLE_OPTS="-Dorg.gradle.daemon=false -Dorg.gradle.workers.max=4"
 case $was in
 	pck) exec "$gd" --headless --path . --export-pack "Android AAB" "$ziel/floorball27.pck" ;;
 	apk) exec "$gd" --headless --path . --export-debug "Android Debug APK" "$ziel/floorball27-debug.apk" ;;
 	aab)
-		"$gd" --headless --path . --install-android-build-template --export-release "Android AAB" "$ziel/floorball27.aab" ;;
+		# Ohne eigenen Release-Schlüssel signiert der Debug-Schlüssel: taugt zum Messen, nicht für den Store.
+		if [ -z "${GODOT_ANDROID_KEYSTORE_RELEASE_PATH:-}" ]; then
+			export GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$store GODOT_ANDROID_KEYSTORE_RELEASE_USER=androiddebugkey GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=android
+		fi
+		# Die Gradle-Vorlage ist 200 MB groß und gehört nicht ins Repo.
+		trap 'rm -rf android' EXIT
+		"$gd" --headless --path . --install-android-build-template --export-release "Android AAB" "$ziel/floorball27.aab"
+		[ -f "$ziel/floorball27.aab" ] ;;
 	*) echo "unbekannt: $was" >&2; exit 2 ;;
 esac
