@@ -1,5 +1,6 @@
 #!/bin/bash
 # Größen der Android-Pakete. Aufruf: tools/mobil/groesse.sh <ordner mit floorball27.aab>
+export LC_ALL=C
 ordner=${1:?Ordner}
 ziel=500
 for f in "$ordner"/floorball27.aab "$ordner"/floorball27-debug.apk; do

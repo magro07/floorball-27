@@ -4,9 +4,8 @@ extends Node
 ## Stick, Tasten, Wischen, Moves, Pause, Hintergrund, Menüs, Scrollen, Tasten-Editor, Größen.
 ## Aufruf: -- --human --touch --touchtest --profil=<pfad> [--shotdir=<pfad>] [--safe=l,o,r,u]
 
-const PHONE_HEIGHT_MM := 62.4  ## 6 Zoll bei 20:9
+const PHONE_DIAG_MM := 152.4  ## 6 Zoll, die Höhe folgt aus dem Seitenverhältnis
 const MIN_TARGET_MM := 7.0
-const MIN_TEXT_MM := 1.6
 const SCREENS := ["home", "teams", "matchup", "lineup", "seasonstart", "season0", "season1", "season2", "season3", "season4",
 	"settings0", "settings1", "settings2", "settings3", "controls"]
 
@@ -107,6 +106,7 @@ func _run() -> void:
 		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
 		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
 	_tier()
+	_hud_text()
 	await _stick()
 	await _buttons()
 	await _shot_swipes()
@@ -334,7 +334,7 @@ func _open(n: String) -> void:
 func _fits(n: String) -> void:
 	var view := get_viewport().get_visible_rect()
 	var safe: Rect2 = Platform.safe_rect().grow(2.0)
-	var mm := PHONE_HEIGHT_MM / view.size.y
+	var mm := _mm_per_px()
 	var out := []
 	var small := []
 	var font_px := [1000]
@@ -342,6 +342,15 @@ func _fits(n: String) -> void:
 	_walk(scr, safe, out, small, font_px, mm)
 	_ok("%s: im sicheren Bereich" % n, out.is_empty(), str(out.slice(0, 4)))
 	print("     %s: Ziele unter %.1f mm mit Fangradius: %s, kleinste Schrift %.1f mm" % [n, MIN_TARGET_MM, str(small.slice(0, 4)), font_px[0] * mm])
+
+func _mm_per_px() -> float:
+	var v := get_viewport().get_visible_rect().size
+	return PHONE_DIAG_MM / v.length()
+
+func _hud_text() -> void:
+	var font_px := [1000]
+	_walk(m.hud.view, Rect2(), [], [], font_px, 1.0)
+	print("     HUD: kleinste Schrift %d px, %.1f mm auf 6 Zoll" % [font_px[0], font_px[0] * _mm_per_px()])
 
 func _walk(c: Node, safe: Rect2, out: Array, small: Array, font_px: Array, mm: float) -> void:
 	if c is CanvasItem and not c.visible:
