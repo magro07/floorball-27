@@ -59,6 +59,16 @@ func tick(dt: float) -> void:
 			_consider(t)
 		consider_keeper(t)
 
+## Für die Anzeige: Reihe auf dem Feld, Ausdauer je Reihe und Stand der Schicht.
+func line_status(t: int) -> Dictionary:
+	var out: Array = []
+	for l: Array in lines[t]:
+		var s := 0.0
+		for p: SimPlayer in l:
+			s += p.stamina
+		out.append(s / maxf(l.size(), 1.0))
+	return {"line": cur[t], "stamina": out, "shift": shift_t[t], "changing": changing[t]}
+
 func _team_stamina(t: int) -> float:
 	var s := 0.0
 	var n := 0

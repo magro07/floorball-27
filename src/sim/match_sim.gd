@@ -112,6 +112,9 @@ func _init(config: Dictionary) -> void:
 	coach = LineCoach.new(self)
 	coach.build()
 	for t in 2:
+		for p: SimPlayer in squad[t]:
+			p.pace = TeamAI.PACE[ai[t].idx]
+	for t in 2:
 		coach.auto[t] = config.get("auto_lines", true) or not config.get("humans", [false, false])[t]
 		for p: SimPlayer in squad[t]:
 			if p.benched:
@@ -536,6 +539,7 @@ func control_chance(p: SimPlayer, rel_speed: float, cp: Vector2, y: float) -> fl
 	if y > 0.18:
 		c -= 0.3 * (y - 0.18) / 0.34
 	c -= 0.1 * (1.0 - p.fresh())
+	c += (float(ai[p.team].duel()) - 1.0) * 0.5
 	if nearest_opponent(p) < 1.3:
 		c -= 0.06
 	if p != ball.pass_to:
@@ -629,6 +633,8 @@ func _body_contact(p: SimPlayer, cp: Vector2, y: float, bv: Vector2) -> void:
 	ball.pos.z = p.pos.y + n.y * (BODY_R + 0.04)
 	ball.last_touch = p
 	ball.touched_by = "foot" if y < SimPlayer.KNEE else "body"
+	if p == ball.pass_to and y < SimPlayer.KNEE:
+		ball.touched_by = "foot_kick"  # Absichtlich mit dem Fuß weitergeleitet (Regel 703.2)
 	ball.pass_to = null
 	ball.no_pick_until = time + 0.1
 	if shooter != null and shooter.team != p.team:
@@ -718,7 +724,7 @@ func fire(p: SimPlayer, target: Vector3, power: float, kind: String, timing: flo
 	ang += signf(mis) * minf(off * 0.5 * lerpf(1.0, 0.35, assist), 0.5)
 	# Zu spät abgezogen: Ball zieht links weg und steigt.
 	ang -= timing * 0.1 * lerpf(1.0, 0.55, assist)
-	var sigma: float = t.err * lerpf(1.5, 0.5, q) * (1.0 + _pressure(p)) * lerpf(1.3, 1.0, f)
+	var sigma: float = t.err * lerpf(1.5, 0.5, q) * (1.0 + _pressure(p)) * lerpf(1.3, 1.0, f) * ai[p.team].exec()
 	if err_mul > 0.0:
 		sigma *= err_mul
 	sigma *= 1.0 + off * 1.5
@@ -837,7 +843,7 @@ func _release_pass(p: SimPlayer, target: Vector2, power: float, lob: bool, recei
 	var err := lerpf(0.075, 0.016, q) * lerpf(1.25, 0.8, clampf(assist, 0.0, 1.0))
 	if bh:
 		err *= 1.5
-	err *= 1.0 + 0.5 * (1.0 - p.fresh())
+	err *= (1.0 + 0.5 * (1.0 - p.fresh())) * ai[p.team].exec()
 	if nearest_opponent(p) < 1.6:
 		err *= 1.35
 	var ang := flat.angle() + rng.randfn(0.0, err)
@@ -903,7 +909,7 @@ func _resolve_tackle(p: SimPlayer) -> void:
 		return
 	var from_behind := o.dir().dot((p.pos - o.pos).normalized()) < -0.25
 	var clean := reach_ball < 0.62 and not from_behind and ball.pos.y < SimPlayer.KNEE
-	var ok := (0.34 + 0.42 * p.tackle_stat - 0.2 * o.dribble_stat) * 0.72
+	var ok: float = (0.34 + 0.42 * p.tackle_stat - 0.2 * o.dribble_stat) * 0.72 * ai[p.team].duel()
 	var foul := (0.42 if from_behind else 0.10) * (1.15 - p.tackle_stat) * 0.62
 	foul *= lerpf(1.5, 0.75, ai[p.team].discipline())
 	if clean:
@@ -997,6 +1003,10 @@ func _on_goal_crossed(side: int) -> void:
 	if (scorer == null or scorer.team != scoring_team) and ls != null and ls.team == scoring_team and time - ball.last_shot_t < 2.5:
 		scorer = ls
 	var own := scorer != null and scorer.team != scoring_team
+	if ball.touched_by == "foot_kick" and ball.last_touch != null and ball.last_touch.team == scoring_team:
+		referee.event_disallowed("fuss")
+		_setup_faceoff(Rink.nearest_dot(Vector2(ball.pos.x, ball.pos.z)), "faceoff")
+		return
 	if not from_shot and not referee.on_goal(scoring_team, own):
 		_setup_faceoff(Rink.nearest_dot(Vector2(ball.pos.x, ball.pos.z)), "faceoff")
 		return

@@ -11,7 +11,8 @@ func _init(s: MatchSim) -> void:
 	sim = s
 
 func quality(k: SimPlayer) -> float:
-	return clampf((k.keeper_stat - 0.45) / 0.45, 0.0, 1.0)
+	var lvl: float = (sim.ai[k.team].duel() - 1.0) * 0.5
+	return clampf((k.keeper_stat - 0.45) / 0.45 + lvl, 0.0, 1.0)
 
 func tick(dt: float) -> void:
 	for t in 2:
@@ -87,7 +88,7 @@ func on_bauer(p: SimPlayer, post: Vector2) -> void:
 		return
 	var q := quality(k)
 	k.keeper_seal = signf(post.y)
-	k.keeper_seal_at = sim.time + lerpf(0.38, 0.26, q) + sim.rng.randf() * 0.12
+	k.keeper_seal_at = sim.time + lerpf(0.34, 0.26, q) + sim.rng.randf() * 0.12
 	sim.event.emit("bauer_read", {"player": k})
 
 ## Zorro hinter dem Tor: Schaufel taucht am Pfosten auf, der Torwart geht hin.
@@ -97,6 +98,15 @@ func on_zorro(p: SimPlayer, s: float) -> void:
 		return
 	k.keeper_seal = s
 	k.keeper_seal_at = sim.time + lerpf(0.5, 0.25, quality(k)) + sim.rng.randf() * 0.12
+
+## Zorro aus nächster Nähe: Der Schütze hebt den Ball über die Schulter, der Torwart streckt sich.
+func zorro_duel(p: SimPlayer) -> void:
+	var k := sim.keeper(1 - p.team)
+	if not k.active or k.pulled:
+		return
+	var block := 0.3 + 0.45 * quality(k) - 0.3 * p.skill(p.shot_stat)
+	if sim.rng.randf() >= block:
+		sim.ball.past_keeper_until = sim.time + 0.12
 
 ## Finte: Schwache Torhüter glauben sie und rutschen, gute warten. Nah am Tor wirkt sie stärker.
 func on_feint(p: SimPlayer, dirn: Vector2) -> void:
@@ -134,7 +144,7 @@ func on_shot(team: int, shooter: SimPlayer, kind: String) -> void:
 	var read: float = ShotModel.TYPES.get(kind, {}).get("read", 0.0)
 	if sim.time < shooter.fake_until:
 		read += 0.06
-	k.keeper_react = maxf(0.05, lerpf(0.24, 0.12, q) + screen * 0.13 + read + sim.rng.randf() * 0.02)
+	k.keeper_react = maxf(0.05, lerpf(0.22, 0.1, q) + screen * 0.13 + read + sim.rng.randf() * 0.02)
 	k.keeper_read = sim.rng.randfn(0.0, lerpf(0.13, 0.04, q)) * (1.0 + screen)
 	k.keeper_track = false
 
@@ -170,7 +180,9 @@ func check_save(prev: Vector3) -> bool:
 		# Nahschuss und Bauer: Der Körper steht im Weg, unabhängig von der Ebene.
 		var close := Vector2(b.pos.x, b.pos.z).distance_to(k.pos)
 		var sealed := k.keeper_seal != 0.0 and sim.time >= k.keeper_seal_at + 0.06
-		if close < (0.42 if sealed else 0.32) and b.pos.y < (0.95 if sealed else 0.8) and b.vel.length() > 4.0:
+		if sim.time < b.past_keeper_until:
+			continue
+		if close < (0.42 if sealed else 0.32) and b.pos.y < (0.9 if sealed else 0.8) and b.vel.length() > 4.0:
 			_save(k, b.pos.z, b.pos.y, side, b.vel.length(), 0.5)
 			return true
 		var px := k.pos.x + side * 0.1
@@ -190,7 +202,7 @@ func _covers(k: SimPlayer, z: float, y: float, side: int) -> bool:
 	var body: float
 	var arm: float
 	if y < 0.3:
-		body = 0.38  # Beine knien breit
+		body = 0.43  # Beine knien breit
 		arm = 0.56
 	elif y < 0.8:
 		body = 0.26

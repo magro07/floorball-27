@@ -134,7 +134,7 @@ func _tick_carry(p: SimPlayer, dt: float) -> void:
 		zorro_down(p)
 		return
 	var side: int = sim.attack_side(p.team)
-	if p.pos.x * side > Rink.GOAL_X - 1.5 and p.pos.distance_to(Vector2(side * Rink.GOAL_X, 0)) < 3.2:
+	if p.pos.x * side > Rink.GOAL_X - 1.5 and p.pos.distance_to(Vector2(side * Rink.GOAL_X, 0)) < 2.4:
 		sim.keepers.on_zorro(p, signf(p.pos.y) if p.pos.y != 0.0 else 1.0)
 	p.zorro_h = _carry_h(p)
 	p.stick_h = p.zorro_h
@@ -173,6 +173,7 @@ func _zorro_fire(p: SimPlayer, target: Vector3, power: float) -> void:
 			b.pos = Vector3(at.x, minf(p.zorro_h, SimPlayer.KNEE - 0.04), at.y)
 	b.pos.y = minf(b.pos.y, SimPlayer.KNEE - 0.04)
 	p.stick_h = 0.6
+	sim.keepers.zorro_duel(p)
 	sim.fire(p, target, power, "zorro_shot", 0.0, 1.0)
 
 # ---------------------------------------------------------------- Ball auf fester Bahn

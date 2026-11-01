@@ -8,9 +8,12 @@ const DECIDE := [0.5, 0.36, 0.26, 0.18]  ## Entscheidung am Ball
 const NOISE := [0.3, 0.16, 0.07, 0.03]  ## Fehleinschätzung
 const AIM := [0.32, 0.17, 0.08, 0.04]  ## Streuung beim Anvisieren in Metern
 const DISCIPLINE := [0.25, 0.6, 0.85, 1.0]  ## Wie streng das System gehalten wird
-const SHOOT_BAR := [0.46, 0.53, 0.58, 0.6]  ## Schüsse unter dieser Chance lässt die Stufe bleiben
+const SHOOT_BAR := [0.58, 0.54, 0.57, 0.6]  ## Schüsse unter dieser Chance lässt die Stufe bleiben
 const OT_SKILL := [0.25, 0.5, 0.72, 0.9]  ## Treffsicherheit bei Direktschüssen
 const MOVE_USE := [0.25, 0.7, 1.1, 1.5]  ## Wie gern die Stufe Moves zeigt
+const EXEC := [1.9, 1.25, 1.0, 0.85]  ## Streuung bei Schuss und Pass
+const DUEL := [0.66, 0.88, 1.0, 1.1]  ## Zweikampf und Annahme
+const PACE := [0.9, 0.96, 1.0, 1.03]  ## Tempo der Spieler
 
 static var PERMS: Dictionary = {}
 
@@ -48,6 +51,12 @@ func skill() -> float:
 
 func discipline() -> float:
 	return DISCIPLINE[idx]
+
+func exec() -> float:
+	return EXEC[idx]
+
+func duel() -> float:
+	return DUEL[idx]
 
 func update(dt: float) -> void:
 	d = sim.attack_side(team)
@@ -98,9 +107,7 @@ func _style() -> String:
 		return "press"
 	if late and margin > 0:
 		return "block"
-	if idx >= 2:
-		return "press" if margin <= 0 else "block"
-	return "block"
+	return "press" if margin <= 0 else "block"
 
 # ---------------------------------------------------------------- Koordinaten
 
@@ -452,14 +459,14 @@ func _should_press(owner: SimPlayer) -> bool:
 	var u := owner.pos.x * d
 	if style == "chaos" or style == "press":
 		return true
-	return u < 3.5
+	return u < 6.0
 
 func _second_chaser(o: SimPlayer) -> SimPlayer:
 	var u := o.pos.x * d
 	if style == "press" and u > 5.0:
 		return _nearest_other(o.pos, chaser, 9.0)
 	if style == "chaos":
-		return _nearest_other(o.pos, chaser, 7.0)
+		return _nearest_other(o.pos, chaser, 4.0)
 	# Doppeln an der Bande in der eigenen Hälfte.
 	if idx >= 2 and absf(o.pos.y) > 6.5 and u < 2.0:
 		return _nearest_other(o.pos, chaser, 6.0)

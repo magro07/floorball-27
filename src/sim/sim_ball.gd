@@ -33,6 +33,7 @@ var last_shot_by: SimPlayer = null  ## Für Tore nach Abprallern
 var last_shot_t := -99.0
 var touch_block: SimPlayer = null  ## Ausführender eines Standards darf nicht zweimal berühren
 var touch_block_until := 0.0
+var past_keeper_until := 0.0  ## Zorro hat die Schulter des Torwarts überwunden
 
 func place(p: Vector2) -> void:
 	pos = Vector3(p.x, R, p.y)

@@ -33,6 +33,7 @@ var tackle_stat := 0.7
 var dribble_stat := 0.7
 var keeper_stat := 0.7
 var mass := 78.0  ## Stabil aus dem Namen, wirkt auf Antritt und Zweikampf
+var pace := 1.0  ## Stufe der KI wirkt aufs Tempo
 
 var pos := Vector2.ZERO
 var vel := Vector2.ZERO
@@ -136,7 +137,7 @@ func skill(stat: float) -> float:
 	return clampf((stat - 0.5) / 0.35, 0.0, 1.0)
 
 func base_speed() -> float:
-	return 4.3 + 2.6 * speed_stat
+	return (4.3 + 2.6 * speed_stat) * pace
 
 func sprint_speed() -> float:
 	return base_speed() * 1.3
