@@ -162,7 +162,7 @@ func _intro() -> void:
 	overlay.letterbox(true, 0.01)
 	var t0: Dictionary = sim.teams[0]
 	var t1: Dictionary = sim.teams[1]
-	overlay.title("%s  –  %s" % [t0.name, t1.name], "%s, %s" % [t0.get("arena", ""), t0.city], 2.8)
+	overlay.title("%s  –  %s" % [t0.name, t1.name], "%s, %s" % [m.stage.venue(), t0.city], 2.8)
 	scene = "intro"
 	_run([
 		{"name": "halle", "len": 4.2, "cam": _shot_hall},
@@ -174,7 +174,8 @@ func _intro() -> void:
 
 func _shot_hall(t: float, _dt: float) -> void:
 	var k := smoothstep(0.0, 1.0, t)
-	cam.aim(Vector3(-22.5, 7.8, 12.6).lerp(Vector3(-8.0, MatchCamera.TV_Y, MatchCamera.TV_Z), k), Vector3(2, 1.8, -5).lerp(Vector3(0, 0.4, -1), k), lerpf(62.0, 50.0, k), 0.2)
+	var start := Vector3(-minf(22.5, cam.hall_hx - 1.4), minf(7.8, cam.hall_top - 0.7), minf(12.6, cam.hall_zn - 0.8))
+	cam.aim(start.lerp(Vector3(-8.0, cam.tv_y, cam.tv_z), k), Vector3(2, 1.8, -5).lerp(Vector3(0, 0.4, -1), k), lerpf(62.0, 50.0, k), 0.2)
 
 ## Spielerpositionen in der Aufstellung: beide Teams nebeneinander, Blick zur Hauptkamera.
 func _line_pos(team: int, i: int) -> Vector2:
@@ -211,7 +212,7 @@ func _shot_line(team: int, t: float, _dt: float) -> void:
 func _shot_wide(t: float, _dt: float) -> void:
 	cam.set_dof(false)
 	var k := smoothstep(0.0, 1.0, t)
-	cam.aim(Vector3(lerpf(-5.0, 5.0, k), MatchCamera.TV_Y, MatchCamera.TV_Z), Vector3(lerpf(-3.0, 3.0, k), 0.6, -1.0), 46.0, 0.3)
+	cam.aim(Vector3(lerpf(-5.0, 5.0, k), cam.tv_y, cam.tv_z), Vector3(lerpf(-3.0, 3.0, k), 0.6, -1.0), cam.tv_fov + 2.0, cam.tv_near)
 
 func _intro_end() -> void:
 	overlay.hide_card()
@@ -270,7 +271,7 @@ func on_event(kind: String, d: Dictionary) -> void:
 func _shot_break(dt: float) -> void:
 	orbit_t += dt * 0.055
 	var a := orbit_t + 1.1
-	cam.aim(Vector3(cos(a) * 20.0, 7.6, sin(a) * 11.0 + 1.0), Vector3(0, 0.4, 0), 54.0, 0.3)
+	cam.aim(Vector3(cos(a) * 20.0, minf(7.6, cam.hall_top - 0.8), clampf(sin(a) * 11.0 + 1.0, cam.hall_zf + 0.8, cam.hall_zn - 0.6)), Vector3(0, 0.4, 0), 54.0, 0.3)
 
 ## Merkt sich eine große Parade; beim Fangen läuft die Wiederholung gleich, sonst bei der nächsten Unterbrechung.
 func _note_save(d: Dictionary) -> void:
@@ -391,8 +392,8 @@ func _shot_hero(t: float, dt: float) -> void:
 func _shot_fans(t: float, _dt: float) -> void:
 	cam.set_dof(false)
 	# Tele quer durch die Halle auf die Galerie, dorthin, wo die Leute des Schützen sitzen.
-	var x := m.stage.fan_spot(goal_team) + lerpf(-1.2, 1.2, t)
-	cam.aim(Vector3(x * 0.6, 1.5, -7.0), Vector3(x, 4.75, 15.2), 11.0, 0.1)
+	var v := m.stage.fan_view(goal_team, lerpf(-1.2, 1.2, t))
+	cam.aim(v[0], v[1], v[2], 0.1)
 
 func _goal_replay() -> void:
 	if not replays_on() or not replay.has_frames():

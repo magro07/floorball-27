@@ -1,7 +1,7 @@
 extends Node
 ## Hauptmenü-Steuerung: Bildschirme, Halle im Hintergrund, Start und Ende der Partien.
 
-const STAGE_ASSETS := ["res://assets/models/arena.glb", "res://assets/models/goal.glb", "res://assets/models/fan.glb"]
+const STAGE_ASSETS := ["res://assets/models/halls/schule.glb", "res://assets/models/goal.glb", "res://assets/models/fan.glb"]
 
 var ui: CanvasLayer
 var root: Control
