@@ -43,7 +43,7 @@ Jede Datei gehört genau einer Session. Fremde Dateien werden nicht angefasst. W
 - Max arbeitet eventuell am Rechner: Keine sichtbaren Fenster öffnen. Standbilder nur über `xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --rendering-driver vulkan --resolution 1280x720 -- --demo --shot=<pfad> --at=<sekunden>`. Unter Xvfb sind die FPS-Werte falsch.
 - Ein neuer Worktree hat keinen `.godot`-Ordner: Zuerst `godot --headless --path . --import` über `build.sh`.
 - Fremde Assets nur mit eindeutiger CC0-Lizenz und Quellenangabe in `docs/QUELLEN.md`-Abschnitt des Berichts. Kein Rippen aus kommerziellen Spielen.
-- Die Teamdaten enthalten echte Namen und echte Logos. Das Projekt bleibt privat: nichts veröffentlichen, nichts pushen. Jugendspieler bleiben außen vor.
+- Die Teamdaten enthalten echte Namen und echte Logos. Das Repo ist öffentlich: Nur Arbeitszweige pushen, keine Store-Veröffentlichung, keine Geheimnisse oder Personendaten committen. Jugendspieler bleiben außen vor.
 - Kommentare auf Deutsch, knapp, im Stil des vorhandenen Codes. Keine Fremdbibliotheken ohne Not.
 - Häufig auf dem eigenen Zweig committen, jede Commit-Nachricht endet mit `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. Nie pushen, nie nach `main` mergen.
 
