@@ -15,6 +15,24 @@ const CREASE_HZ := 2.5
 const KEEPER_X := 15.5
 const KEEPER_HZ := 1.25
 
+## Bullypunkte (Regel 1.2.6): Mittellinie und Torlinien-Verlängerung, 1,5 m von der Bande.
+const DOT_Z := 8.5
+const DOTS: Array[Vector2] = [
+	Vector2(0, -DOT_Z), Vector2(0, DOT_Z),
+	Vector2(-GOAL_X, -DOT_Z), Vector2(-GOAL_X, DOT_Z),
+	Vector2(GOAL_X, -DOT_Z), Vector2(GOAL_X, DOT_Z),
+]
+## Abstand der Gegner bei Standards (Regel 5.4.3, 5.6.3) und zum Torraum bei Freischlägen (5.6.2).
+const SET_DIST := 3.0
+const FREE_HIT_CREASE := 3.5
+const SET_BOARD := 1.5
+## Wechselzone (Regel 1.4): 10 m lang, 5 m von der Mittellinie entfernt, Längsseite z+.
+const SUB_X0 := 5.0
+const SUB_X1 := 15.0
+const SUB_Z := HZ - 0.55
+## Strafbank neben der Mittellinie.
+const BOX_X := 2.2
+
 ## Liefert (nx, nz, Eindringtiefe) der Bande; Eindringtiefe <= 0 heißt: kein Kontakt.
 static func wall(p: Vector2, margin: float) -> Vector3:
 	var ax := HX - CORNER
@@ -61,3 +79,95 @@ static func push_out_of_goal(p: Vector2, margin: float) -> Vector2:
 		else:
 			p.x = s * (GOAL_X + GOAL_D + margin)
 	return p
+
+## Nächster Bullypunkt (Regel 5.2.3). Der Mittelpunkt gilt nur für Tore und Drittelbeginn.
+static func nearest_dot(p: Vector2) -> Vector2:
+	var best := DOTS[0]
+	var best_d := 1e9
+	for d: Vector2 in DOTS:
+		var l := d.distance_squared_to(p)
+		if l < best_d:
+			best_d = l
+			best = d
+	return best
+
+static func _crease_gap(p: Vector2) -> float:
+	var dx := maxf(CREASE_X - absf(p.x), 0.0)
+	var dz := maxf(absf(p.y) - CREASE_HZ, 0.0)
+	return Vector2(dx, dz).length()
+
+## Ausführungsort eines Freischlags (Regel 5.6.2).
+static func free_hit_spot(at: Vector2) -> Vector2:
+	if absf(at.x) > GOAL_X:
+		return nearest_dot(at)
+	var p := at
+	var s := signf(p.x) if p.x != 0.0 else 1.0
+	var c := Vector2(s * GOAL_X, 0)
+	var away := (p - c).normalized() if p.distance_to(c) > 0.1 else Vector2(-s, 0)
+	var guard := 0
+	while _crease_gap(p) < FREE_HIT_CREASE and guard < 80:
+		p += away * 0.2
+		guard += 1
+	p.y = clampf(p.y, -(HZ - SET_BOARD), HZ - SET_BOARD)
+	return constrain(p, SET_BOARD)
+
+## Ausführungsort eines Einschlags (Regel 5.4.2).
+static func hit_in_spot(at: Vector2) -> Vector2:
+	if absf(at.x) > GOAL_X:
+		return nearest_dot(at)
+	var p := at
+	p.y = clampf(p.y, -(HZ - SET_BOARD), HZ - SET_BOARD)
+	return constrain(p, SET_BOARD)
+
+## Punkt an der eigenen Bank, an dem Spieler das Feld verlassen und betreten.
+static func bench_gate(defend_side: int, from_x: float) -> Vector2:
+	var lo := SUB_X0 + 0.6
+	var hi := SUB_X1 - 0.6
+	return Vector2(defend_side * clampf(absf(from_x) if from_x * defend_side > 0.0 else lo, lo, hi), SUB_Z)
+
+static func in_sub_zone(p: Vector2, defend_side: int) -> bool:
+	return p.y > HZ - 1.4 and p.x * defend_side > SUB_X0 and p.x * defend_side < SUB_X1
+
+## Nächster Wegpunkt auf dem Weg von a nach b: führt um Tor und Schutzraum herum.
+static func route(a: Vector2, b: Vector2) -> Vector2:
+	var s := 1 if a.x + b.x > 0.0 else -1
+	var front := KEEPER_X - 0.45
+	var rear := GOAL_X + GOAL_D + 0.75
+	var hw := KEEPER_HZ + 0.5
+	var ua := a.x * s
+	var ub := b.x * s
+	if not _hits_cage(a, b, s, front, rear, hw):
+		return b
+	var z_side := signf(a.y + b.y)
+	if absf(a.y) > hw:
+		z_side = signf(a.y)
+	if z_side == 0.0:
+		z_side = 1.0
+	if ua < front:
+		return Vector2(s * front, z_side * (hw + 0.05))
+	if ua > rear:
+		return Vector2(s * rear, z_side * (hw + 0.05))
+	return Vector2(s * (rear if ub > ua else front), z_side * (hw + 0.05))
+
+static func _hits_cage(a: Vector2, b: Vector2, s: int, front: float, rear: float, hw: float) -> bool:
+	var u0 := a.x * s
+	var u1 := b.x * s
+	var t0 := 0.0
+	var t1 := 1.0
+	var du := u1 - u0
+	var dz := b.y - a.y
+	for pair: Array in [[-du, u0 - front], [du, rear - u0], [-dz, a.y + hw], [dz, hw - a.y]]:
+		var pp: float = pair[0]
+		var q: float = pair[1]
+		if absf(pp) < 0.00001:
+			if q < 0.0:
+				return false
+			continue
+		var r := q / pp
+		if pp < 0.0:
+			t0 = maxf(t0, r)
+		else:
+			t1 = minf(t1, r)
+		if t0 > t1:
+			return false
+	return true

@@ -1,9 +1,21 @@
 class_name SimPlayer
 extends RefCounted
+## Körper eines Spielers: Antritt, Bremsen, Kurvenlauf, Masse, Ausdauer und Stockhaltung.
+## Figuren sind Linksschützen: Die Schaufel führt links vom Körper, rechts ist Rückhand.
 
-enum Role { G, LD, RD, C, LW, RW }
+enum Role { G, LD, RD, C, LW, RW, X }  ## X: sechster Feldspieler bei gezogenem Torwart
 
-const RADIUS := 0.42
+const RADIUS := 0.38
+const STICK_REACH := 1.05  ## Reichweite der Schaufel ab Körpermitte
+const KNEE := 0.52  ## Ball darüber darf nicht mit Stock oder Fuß gespielt werden (Regel 5.7.4)
+const HIP := 0.95
+
+## Aktionsnamen, die beim Schuss anders heißen; Darstellung darf auf die rechte Seite ausweichen.
+const ACTION_FALLBACK := {
+	"snap": "shot", "backhand": "shot", "onetimer": "shot", "feint": "shot", "deke": "pass",
+	"pass_bh": "pass", "g_slide": "save", "g_roll": "g_throw", "g_getup": "", "receive": "",
+	"slide_block": "block", "fall": "stumble", "hop_out": "",
+}
 
 var team := 0
 var role := Role.C
@@ -15,10 +27,12 @@ var pass_stat := 0.7
 var tackle_stat := 0.7
 var dribble_stat := 0.7
 var keeper_stat := 0.7
+var mass := 78.0  ## Stabil aus dem Namen, wirkt auf Antritt und Zweikampf
 
 var pos := Vector2.ZERO
 var vel := Vector2.ZERO
 var facing := 0.0  ## Blickwinkel in der x/z-Ebene: Vector2.from_angle
+var look_at := Vector2.ZERO  ## Wohin der Oberkörper schaut (Weltpunkt, Lesezugriff für die Figur)
 var stamina := 1.0
 var active := true
 var penalty_left := 0.0
@@ -28,7 +42,10 @@ var cmd_sprint := false
 var cmd_face := Vector2.ZERO
 var human_control := false
 
-var action := ""  ## "", pass, shot, slap, tackle, block, stumble, celebrate, faceoff
+## "", pass, pass_bh, shot, snap, slap, backhand, onetimer, feint, deke, tackle, block,
+## slide_block, stumble, fall, receive, celebrate, faceoff, hop_out,
+## Torwart: save, g_slide, g_throw, g_roll, g_getup
+var action := ""
 var action_t := 0.0
 var action_len := 0.0
 var release_at := -1.0
@@ -42,12 +59,40 @@ var goals := 0
 var assists := 0
 var shots := 0
 var save_count := 0
+var ice_time := 0.0
+
+# Stockhaltung und Ballführung
+var blade_side := 1.0  ## +1 Vorhand (links), -1 Rückhand (rechts); wandert weich
+var blade_want := 1.0
+var touch_t := 0.0
+var contact_block_until := 0.0  ## Annahme verpasst: Ball rutscht durch
+var down_t := 0.0  ## Liegt am Boden (Regel 6.5.13 Bodenspiel)
+
+# Direktschuss
+var ot_armed := false
+var ot_aim := Vector3.ZERO
+var ot_power := 0.8
+var ot_quality := 0.6
+
+# Lauf- und Wechselzustand
+var spot := Vector2.ZERO  ## Zielpunkt der Taktik
+var line_slot := -1  ## Position in der Reihe
+var leaving := false  ## Läuft zur Bank
+var replacement: SimPlayer = null
+var run_until := 0.0  ## Laufweg nach Pass (Doppelpass)
+var run_to := Vector2.ZERO
 
 # Torwart-Zustand
 var keeper_target_z := 0.0
 var keeper_react := 0.0
 var keeper_dive := ""
 var keeper_hold := 0.0
+var keeper_track := false  ## Hat den Schuss erkannt und geht zum Ball
+var keeper_read := 0.0  ## Lesefehler in Metern
+var keeper_t0 := 0.0  ## Reaktionsbeginn
+var keeper_commit := Vector2.ZERO  ## Täuschung geglaubt: Rutscht in diese Richtung
+var keeper_commit_t := 0.0
+var pulled := false
 
 func is_keeper() -> bool:
 	return role == Role.G
@@ -55,13 +100,28 @@ func is_keeper() -> bool:
 func dir() -> Vector2:
 	return Vector2.from_angle(facing)
 
+## Linke Körperseite in der Bodenebene (x rechts, z zum Betrachter).
+func left() -> Vector2:
+	return dir().orthogonal()
+
+func skill(stat: float) -> float:
+	return clampf((stat - 0.5) / 0.35, 0.0, 1.0)
+
+func base_speed() -> float:
+	return 4.3 + 2.6 * speed_stat
+
+func sprint_speed() -> float:
+	return base_speed() * 1.3
+
+## 1 frisch, 0 platt: Unter 45 % Ausdauer lassen Tempo, Antritt und Schuss sichtbar nach.
+func fresh() -> float:
+	return clampf(stamina / 0.45, 0.0, 1.0)
+
 func top_speed() -> float:
-	var v := 5.0 + 1.3 * speed_stat
-	if cmd_sprint and stamina > 0.05:
-		v *= 1.3
-	if stamina < 0.3:
-		v *= 0.8 + 0.2 * stamina / 0.3
-	return v
+	var v := base_speed()
+	if cmd_sprint and stamina > 0.04:
+		v *= lerpf(1.1, 1.3, clampf(stamina / 0.25, 0.0, 1.0))
+	return v * lerpf(0.74, 1.0, fresh())
 
 func start_action(a: String, length: float, rel := -1.0, fn := Callable()) -> void:
 	action = a
@@ -70,44 +130,167 @@ func start_action(a: String, length: float, rel := -1.0, fn := Callable()) -> vo
 	release_at = rel
 	release_fn = fn
 
+func cancel_action() -> void:
+	action = ""
+	release_at = -1.0
+	release_fn = Callable()
+
 func busy() -> bool:
-	return action in ["shot", "slap", "pass", "tackle", "stumble", "block"]
+	return action in ["shot", "snap", "slap", "backhand", "onetimer", "feint", "deke", "pass", "pass_bh", "tackle", "stumble", "fall", "block", "slide_block", "receive"]
+
+func shooting() -> bool:
+	return action in ["shot", "snap", "slap", "backhand", "onetimer"]
+
+## Weltpunkt der Schaufel: Vorhand links, Rückhand vor dem rechten Fuß.
+func blade_point() -> Vector2:
+	var f := dir()
+	var reach := 0.62 + clampf(vel.length() * 0.035, 0.0, 0.3)
+	return pos + f * reach + f.orthogonal() * (0.34 * blade_side)
+
+## Wo die Schaufel nach t Sekunden voraussichtlich ist.
+func blade_point_at(t: float, side: float) -> Vector2:
+	var f := vel.normalized() if vel.length() > 2.0 else dir()
+	var reach := 0.62 + clampf(vel.length() * 0.035, 0.0, 0.3)
+	return pos + vel * t + f * reach + f.orthogonal() * (0.34 * side)
 
 func step(dt: float, ball_owner: bool) -> void:
 	cooldown = maxf(0.0, cooldown - dt)
-	if action != "":
-		action_t += dt
-		if release_at >= 0.0 and action_t >= release_at:
-			release_at = -1.0
-			if release_fn.is_valid():
-				release_fn.call()
-			release_fn = Callable()
-		if action_t >= action_len and action != "celebrate" and action != "faceoff":
-			action = ""
-	var want := cmd_move.limit_length(1.0) * top_speed()
+	_tick_action(dt)
+	if down_t > 0.0:
+		down_t = maxf(0.0, down_t - dt)
+	if is_keeper():
+		_step_keeper(dt)
+		return
+	blade_side = move_toward(blade_side, blade_want, 7.0 * dt)
+	_run(dt, ball_owner)
+
+func _tick_action(dt: float) -> void:
+	if action == "":
+		return
+	action_t += dt
+	if release_at >= 0.0 and action_t >= release_at:
+		release_at = -1.0
+		if release_fn.is_valid():
+			release_fn.call()
+		release_fn = Callable()
+	if action_t >= action_len and action != "celebrate" and action != "faceoff":
+		action = ""
+
+func _action_factor() -> float:
+	match action:
+		"shot", "backhand":
+			return 0.6
+		"snap":
+			return 0.5
+		"slap":
+			return 0.25
+		"onetimer":
+			return 0.35
+		"pass", "pass_bh", "feint", "receive":
+			return 0.75
+		"deke":
+			return 0.9
+		"stumble":
+			return 0.1
+		"fall":
+			return 0.0
+		"block":
+			return 0.15
+		"slide_block":
+			return 0.0
+		"hop_out":
+			return 0.6
+	return 1.0
+
+## Lauftechnik: Vorwärts voll, seitlich etwa vier Fünftel, rückwärts knapp zwei Drittel.
+func _stance_factor(want_dir: Vector2) -> float:
+	var a := dir().dot(want_dir)
+	if a >= 0.5:
+		return 1.0
+	if a >= -0.2:
+		return lerpf(0.8, 1.0, (a + 0.2) / 0.7)
+	return lerpf(0.62, 0.8, (a + 1.0) / 0.8)
+
+func _run(dt: float, ball_owner: bool) -> void:
+	var stick := cmd_move.limit_length(1.0)
+	var top := top_speed()
+	var want := stick * top
+	if want.length() > 0.05:
+		want *= _stance_factor(stick.normalized())
 	if ball_owner:
-		want *= 0.72 + 0.2 * dribble_stat
-	if action in ["shot", "slap", "pass"]:
-		want *= 0.45
-	elif action == "stumble":
-		want *= 0.1
-	elif action == "tackle":
+		want *= 0.8 + 0.17 * dribble_stat
+	want *= _action_factor()
+	if action == "tackle":
 		want = want.limit_length(3.5) + dir() * 2.5 * (1.0 - action_t / maxf(action_len, 0.01))
-	elif action == "block":
-		want *= 0.15
 	if locked:
 		want = Vector2.ZERO
-	var a := 16.0 if want.length() > vel.length() else 22.0
-	# Geschwindigkeitswechsel quer zur Laufrichtung kosten Tempo.
-	if vel.length() > 3.0 and want.length() > 0.1:
-		a *= remap(vel.normalized().dot(want.normalized()), -1.0, 1.0, 0.55, 1.0)
+	var sp := vel.length()
+	var agil := 0.5 * (speed_stat + dribble_stat)
+	var bulk := sqrt(78.0 / mass)
+	var f := fresh()
+	# Antritt: stark aus dem Stand, oben heraus flach. Bremsen kostet zwei Schritte.
+	var acc := (6.6 + 3.2 * agil) * bulk * lerpf(0.78, 1.0, f)
+	acc *= 1.0 - 0.72 * pow(clampf(sp / maxf(top, 1.0), 0.0, 1.0), 2.0)
+	acc = maxf(acc, 1.2)
+	var brake := (9.5 + 2.5 * agil) * bulk
+	var lateral := (8.0 + 4.0 * agil) * bulk * lerpf(0.82, 1.0, f)
+	if ball_owner:
+		lateral *= 0.86
+	if sp < 0.4:
+		vel = vel.move_toward(want, maxf(acc, brake * 0.6) * dt)
+	else:
+		var head := vel / sp
+		var dv := want - vel
+		var along := dv.dot(head)
+		var across := dv - head * along
+		along = clampf(along, -brake * dt, acc * dt)
+		across = across.limit_length(lateral * dt)
+		vel += head * along + across
+	pos += vel * dt
+	_turn(dt, ball_owner)
+	_tire(dt)
+
+func _turn(dt: float, ball_owner: bool) -> void:
+	var sp := vel.length()
+	var look := cmd_face if cmd_face.length() > 0.1 else (vel if sp > 0.4 else Vector2.ZERO)
+	if look == Vector2.ZERO:
+		return
+	# Im vollen Lauf dreht der Körper über den Bogen, im Stand über die Füße.
+	var rate := lerpf(12.0, 6.0, clampf(sp / 8.0, 0.0, 1.0))
+	if ball_owner:
+		rate *= 0.82
+	if action == "fall" or action == "slide_block":
+		rate = 0.0
+	facing = rotate_toward(facing, look.angle(), rate * dt)
+
+func _tire(dt: float) -> void:
+	var sp := vel.length()
+	var effort := clampf(sp / maxf(sprint_speed(), 1.0), 0.0, 1.0)
+	var drain := 0.0
+	if sp > 2.5:
+		drain = lerpf(0.003, 0.026, effort * effort)
+	if cmd_sprint and sp > 5.0:
+		drain += 0.012
+	var rest := 0.016 * pow(1.0 - effort, 2.0)
+	stamina = clampf(stamina + (rest - drain) * dt, 0.0, 1.0)
+	ice_time += dt
+
+## Torwart: kurze, tiefe Seitwärtsschritte, Rutschen auf den Knien.
+func _step_keeper(dt: float) -> void:
+	var q := skill(keeper_stat)
+	var top := lerpf(2.6, 3.4, q)
+	var a := lerpf(13.0, 20.0, q)
+	if action == "save" or action == "g_slide":
+		top = lerpf(4.4, 5.8, q)
+		a = 34.0
+	elif pulled:
+		top = 6.0
+		a = 14.0
+	if down_t > 0.0 and action != "save" and action != "g_slide":
+		top *= 0.35
+	var want := cmd_move.limit_length(1.0) * top
 	vel = vel.move_toward(want, a * dt)
 	pos += vel * dt
-	var look := cmd_face if cmd_face.length() > 0.1 else (vel if vel.length() > 0.4 else Vector2.ZERO)
+	var look := cmd_face if cmd_face.length() > 0.1 else Vector2.ZERO
 	if look != Vector2.ZERO:
-		facing = lerp_angle(facing, look.angle(), clampf(11.0 * dt, 0.0, 1.0))
-	var load := vel.length() / 8.5
-	if cmd_sprint and vel.length() > 5.0:
-		stamina = maxf(0.0, stamina - 0.055 * dt)
-	else:
-		stamina = minf(1.0, stamina + (0.05 * (1.0 - load)) * dt)
+		facing = rotate_toward(facing, look.angle(), 10.0 * dt)

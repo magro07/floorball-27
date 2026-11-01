@@ -4,7 +4,7 @@ extends RefCounted
 
 signal event(kind: String, data: Dictionary)
 
-enum Phase { SETUP, FACEOFF, PLAY, SET_PIECE, GOAL, PERIOD_BREAK, FULL_TIME, SHOOTOUT_SETUP, SHOOTOUT, SHOOTOUT_RESULT }
+enum Phase { SETUP, FACEOFF, PLAY, SET_PIECE, GOAL, PERIOD_BREAK, FULL_TIME, PENALTY_SETUP, PENALTY_SHOT, SHOOTOUT_SETUP, SHOOTOUT, SHOOTOUT_RESULT }
 
 const PERIODS := 3
 const PERIOD_GAME_SEC := 1200.0
@@ -15,7 +15,9 @@ var cfg: Dictionary
 var rng := RandomNumberGenerator.new()
 var teams: Array = []
 var players: Array[SimPlayer] = []
-var roster: Array = [[], []]
+var roster: Array = [[], []]  ## Aktuell eingesetzte Spieler je Team, Index = SimPlayer.Role
+var squad: Array = [[], []]  ## Alle Spieler je Team, auch die Bank
+var ice: Array = [[], []]  ## Feldspieler auf dem Feld, je Tick neu aufgebaut
 var ball := SimBall.new()
 var ai: Array = [null, null]
 var controllers: Array = []
@@ -80,8 +82,10 @@ func _init(config: Dictionary) -> void:
 			sp.dribble_stat = p.dri
 			sp.keeper_stat = p.get("kpr", 0.5)
 			sp.facing = 0.0 if t == 0 else PI
+			sp.mass = 68.0 + float(hash(p.name) % 25)
 			players.append(sp)
 			roster[t].append(sp)
+			squad[t].append(sp)
 			idx += 1
 		ai[t] = TeamAI.new(self, t, config.diff[t])
 	ball.bounced.connect(func(k, s): event.emit("bounce", {"kind": k, "strength": s}))
@@ -137,28 +141,49 @@ func _idle_step(dt: float) -> void:
 	if ball.owner == null:
 		ball.step(dt)
 
+func _refresh_ice() -> void:
+	for t in 2:
+		var a: Array = ice[t]
+		a.clear()
+		for p: SimPlayer in roster[t]:
+			if p.active and not p.is_keeper():
+				a.append(p)
+
 func _move_players(dt: float) -> void:
+	_refresh_ice()
 	for t in 2:
 		ai[t].update(dt)
 	for p in players:
 		if not p.active:
 			continue
 		p.step(dt, ball.owner == p)
-		if not p.is_keeper():
-			_field_limits(p)
-		else:
-			p.pos = Rink.constrain(p.pos, 0.4)
+		_field_limits(p)
 	_separate()
 
 func _field_limits(p: SimPlayer) -> void:
+	var before := p.pos
 	p.pos = Rink.constrain(p.pos, 0.4)
-	p.pos = Rink.push_out_of_goal(p.pos, 0.4)
-	for s: int in [-1, 1]:
-		if Rink.in_keeper_box(p.pos, s):
-			p.pos.y = signf(p.pos.y if p.pos.y != 0.0 else 1.0) * Rink.KEEPER_HZ
+	if not p.is_keeper():
+		p.pos = Rink.push_out_of_goal(p.pos, 0.4)
+		for s: int in [-1, 1]:
+			if Rink.in_keeper_box(p.pos, s):
+				var to_front := p.pos.x * s - Rink.KEEPER_X
+				var to_side := Rink.KEEPER_HZ - absf(p.pos.y)
+				if to_front < to_side:
+					p.pos.x = s * Rink.KEEPER_X
+				else:
+					p.pos.y = signf(p.pos.y if p.pos.y != 0.0 else 1.0) * Rink.KEEPER_HZ
+	var push := p.pos - before
+	if push.length_squared() > 0.000001:
+		var n := push.normalized()
+		var vn := p.vel.dot(n)
+		if vn < 0.0:
+			p.vel -= n * vn
 
+## Körper weichen sich aus, die Masse entscheidet, wer stärker geschoben wird.
 func _separate() -> void:
 	var n := players.size()
+	var minl := SimPlayer.RADIUS * 2.0
 	for i in n:
 		var a := players[i]
 		if not a.active:
@@ -168,17 +193,28 @@ func _separate() -> void:
 			if not b.active:
 				continue
 			var d := b.pos - a.pos
-			var l := d.length()
-			var minl := SimPlayer.RADIUS * 2.0
-			if l < minl and l > 0.001:
-				var push := d / l * (minl - l) * 0.5
-				if a.is_keeper():
-					b.pos += push * 2.0
-				elif b.is_keeper():
-					a.pos -= push * 2.0
-				else:
-					a.pos -= push
-					b.pos += push
+			var l2 := d.length_squared()
+			if l2 >= minl * minl or l2 < 0.000001:
+				continue
+			var l := sqrt(l2)
+			var nrm := d / l
+			var over := minl - l
+			var wa := b.mass / (a.mass + b.mass)
+			if a.is_keeper():
+				wa = 0.0
+			elif b.is_keeper():
+				wa = 1.0
+			a.pos -= nrm * over * wa
+			b.pos += nrm * over * (1.0 - wa)
+			var rel := (b.vel - a.vel).dot(nrm)
+			if rel < 0.0:
+				a.vel += nrm * rel * wa * 0.6
+				b.vel -= nrm * rel * (1.0 - wa) * 0.6
+				_contact(a, b, -rel)
+
+## Körperkontakt zweier Spieler: Ansatzpunkt für Schiedsrichter und Taumeln.
+func _contact(_a: SimPlayer, _b: SimPlayer, _speed: float) -> void:
+	pass
 
 func _tick_play(dt: float) -> void:
 	if not free_play:
@@ -216,15 +252,22 @@ func penalty_count(team: int) -> int:
 # ---------------------------------------------------------------- Ballkontrolle
 
 func _ball_control(dt: float) -> void:
+	var prev := ball.pos
 	if ball.owner != null:
 		_carry(dt)
 	else:
 		ball.step(dt)
 		if ball.in_net == 0 and not ball.dead:
 			_keeper_logic(dt)
-			_try_pickups()
+			if ball.owner == null:
+				_ball_contacts(prev)
 	_keeper_positions(dt)
 
+const TOUCH_DIST := 0.4  ## Ab dieser Abweichung von der Schaufel korrigiert der Spieler
+const TOUCH_REACH := 0.85  ## Weiter weg kommt die Schaufel nicht mehr an den Ball
+const LOSE_DIST := 1.3  ## Ball verspringt endgültig
+
+## Ball rollt frei und wird nur durch Stockberührungen geführt, er klebt nicht am Spieler.
 func _carry(dt: float) -> void:
 	var o := ball.owner
 	if o.is_keeper():
@@ -232,56 +275,225 @@ func _carry(dt: float) -> void:
 		ball.vel = Vector3.ZERO
 		o.keeper_hold += dt
 		return
-	var f := o.dir()
-	var side := f.orthogonal()
-	var sw := sin(time * (6.5 + o.vel.length() * 0.8)) * 0.17
-	var t := o.pos + f * (0.62 + o.vel.length() * 0.015) + side * (0.18 + sw)
-	var cur := Vector2(ball.pos.x, ball.pos.z)
-	var n := cur.lerp(t, clampf(16.0 * dt, 0.0, 1.0))
-	n = Rink.constrain(n, 0.05)
-	ball.vel = Vector3((n.x - cur.x) / dt, 0, (n.y - cur.y) / dt)
-	ball.pos = Vector3(n.x, SimBall.R, n.y)
-
-func _try_pickups() -> void:
-	if time < ball.no_pick_until:
+	ball.step(dt)
+	if ball.owner != o or ball.in_net != 0 or ball.dead:
 		return
-	var sp := ball.vel.length()
 	var b2 := Vector2(ball.pos.x, ball.pos.z)
+	var gap := b2.distance_to(o.blade_point())
+	o.touch_t -= dt
+	if gap > LOSE_DIST:
+		_lose_ball(o)
+		return
+	if gap < TOUCH_REACH and (o.touch_t <= 0.0 or gap > TOUCH_DIST):
+		_dribble_touch(o, b2)
+
+## Stockberührung: Der Ball wird dorthin gespielt, wo die Schaufel beim nächsten Kontakt sein wird.
+func _dribble_touch(o: SimPlayer, b2: Vector2) -> void:
+	var sp := o.vel.length()
+	var t := lerpf(0.24, 0.36, clampf(sp / 8.0, 0.0, 1.0))
+	var pressed := nearest_opponent(o) < 2.2
+	if pressed:
+		o.blade_want = _shield_side(o)
+	elif sp > 6.0:
+		o.blade_want = 1.0
+	else:
+		o.blade_want = -o.blade_want if absf(o.blade_side - o.blade_want) < 0.6 else o.blade_want
+	var aim := o.blade_point_at(t, o.blade_want)
+	var v := (aim - b2) / t
+	var rv := v.length()
+	if rv > 0.1:
+		v *= 1.0 + SimBall.roll_decel(rv) * t * 0.5 / rv
+	# Fehlerhafte Berührung: je schneller und müder, desto weiter springt der Ball.
+	var ctrl := o.skill(o.dribble_stat) * 0.8 + 0.2 * o.fresh()
+	var err := (1.0 - ctrl) * (0.12 + 0.11 * sp) * (1.3 if pressed else 1.0)
+	v += Vector2.from_angle(rng.randf() * TAU) * rng.randf() * err
+	ball.vel = Vector3(v.x, 0, v.y)
+	ball.pos.y = SimBall.R
+	o.touch_t = t
+	event.emit("dribble_touch", {"player": o, "side": o.blade_want})
+
+func _shield_side(o: SimPlayer) -> float:
+	var q := nearest_opp_player(o)
+	if q == null:
+		return 1.0
+	return -1.0 if (q.pos - o.pos).dot(o.left()) > 0.0 else 1.0
+
+func _lose_ball(o: SimPlayer) -> void:
+	ball.owner = null
+	ball.last_touch = o
+	ball.pass_to = null
+	ball.shot_by = null
+	event.emit("lost_control", {"player": o})
+
+func nearest_opponent(p: SimPlayer) -> float:
+	var q := nearest_opp_player(p)
+	return p.pos.distance_to(q.pos) if q != null else 99.0
+
+func nearest_opp_player(p: SimPlayer) -> SimPlayer:
 	var best: SimPlayer = null
-	var best_d := 99.0
+	var best_d := 1e9
+	for q: SimPlayer in ice[1 - p.team]:
+		var d := q.pos.distance_squared_to(p.pos)
+		if d < best_d:
+			best_d = d
+			best = q
+	return best
+
+const BODY_R := 0.3
+
+## Prüft alle Feldspieler entlang der Flugbahn dieses Ticks: Annahme, Abfälschen, Körpertreffer.
+func _ball_contacts(prev: Vector3) -> void:
+	var a := Vector2(prev.x, prev.z)
+	var seg := Vector2(ball.pos.x, ball.pos.z) - a
+	var l2 := seg.length_squared()
+	var bv := Vector2(ball.vel.x, ball.vel.z)
+	var best: SimPlayer = null
+	var best_t := 2.0
+	var best_cp := a
+	var best_y := 0.0
+	var best_stick := false
 	for p in players:
-		if not p.active or p.is_keeper() or p.action == "stumble":
+		if not p.active or p.is_keeper() or p.action == "hop_out":
 			continue
-		if ball.shot_by == p:
+		if p == ball.last_touch and time < ball.no_pick_until:
 			continue
-		var d := p.pos.distance_to(b2)
-		var reach := 1.05 if p.action == "block" else 0.78
-		if d < reach and ball.pos.y < 0.75 and d < best_d:
-			if ball.pass_to == p or p.team == (ball.last_touch.team if ball.last_touch else -1):
-				best = p
-				best_d = d - 0.3
-			elif d < best_d:
-				best = p
-				best_d = d
+		var t := clampf((p.pos - a).dot(seg) / l2, 0.0, 1.0) if l2 > 0.00001 else 0.0
+		var cp := a + seg * t
+		var y := lerpf(prev.y, ball.pos.y, t)
+		var d := p.pos.distance_to(cp)
+		var reach := _reach(p, cp)
+		var body := d < BODY_R and y < 1.75
+		var stick := d < reach and y < SimPlayer.KNEE and time >= p.contact_block_until and _can_stick(p)
+		if not body and not stick:
+			continue
+		var order := t + (0.0 if p == ball.pass_to else 0.2)
+		if order < best_t:
+			best_t = order
+			best = p
+			best_cp = cp
+			best_y = y
+			best_stick = stick
 	if best == null:
 		return
-	if sp > 11.0 and ball.pass_to != best:
-		# Harte Bälle lassen sich nicht einfach stoppen: abfälschen oder durchrutschen.
-		var skill := best.tackle_stat * 0.5 + (0.4 if best.action == "block" else 0.0)
-		if rng.randf() < 0.08 + skill * 0.2:
-			ball.vel = Vector3(ball.vel.x * -0.25 + rng.randf_range(-3, 3), rng.randf_range(0.0, 1.5), ball.vel.z * -0.25 + rng.randf_range(-3, 3))
-			ball.no_pick_until = time + 0.25
-			ball.last_touch = best
-			ball.shot_by = null
-			event.emit("deflect", {"player": best})
+	if best_stick:
+		_stick_contact(best, best_cp, best_y, bv)
+	else:
+		_body_contact(best, best_cp, best_y, bv)
+
+func _can_stick(p: SimPlayer) -> bool:
+	return p.action not in ["stumble", "fall", "shot", "snap", "slap", "backhand", "pass", "pass_bh"] and p.down_t <= 0.0
+
+## Vorne erreicht der Stock den Ball am weitesten, hinter dem Körper kaum.
+func _reach(p: SimPlayer, cp: Vector2) -> float:
+	var to := cp - p.pos
+	var front := p.dir().dot(to.normalized()) if to.length() > 0.01 else 1.0
+	var r := lerpf(0.45, SimPlayer.STICK_REACH, clampf((front + 0.4) / 0.9, 0.0, 1.0))
+	if p.action == "block":
+		r += 0.2
+	return r
+
+## Wahrscheinlichkeit einer sauberen Annahme: Tempo, Fertigkeit, Schaufelseite, Höhe, Gegnerdruck.
+func control_chance(p: SimPlayer, rel_speed: float, cp: Vector2, y: float) -> float:
+	var skill := 0.6 * p.skill(p.dribble_stat) + 0.4 * p.skill(p.pass_stat)
+	var hard := clampf((rel_speed - 6.0) / 15.0, 0.0, 1.4)
+	var c := 1.04 - hard * (1.05 - 0.75 * skill)
+	var to := cp - p.pos
+	if to.length() > 0.05:
+		var n := to.normalized()
+		var side := n.dot(p.left())
+		var front := n.dot(p.dir())
+		if front < 0.0:
+			c -= 0.22
+		elif side < -0.25:
+			c -= 0.1  # Rückhand
+	if y > 0.18:
+		c -= 0.3 * (y - 0.18) / 0.34
+	c -= 0.1 * (1.0 - p.fresh())
+	if nearest_opponent(p) < 1.3:
+		c -= 0.06
+	if p != ball.pass_to:
+		c -= 0.08
+	return c
+
+func _stick_contact(p: SimPlayer, cp: Vector2, y: float, bv: Vector2) -> void:
+	var rel := (bv - p.vel).length()
+	if ball.shot_by != null and ball.vel.length() > 12.0:
+		# Schuss: Nur wer die Schaufel genau in der Bahn hat, kommt dran.
+		var blade := p.blade_point()
+		if blade.distance_to(cp) > 0.32:
+			p.contact_block_until = time + 0.12
+			return
+		_deflect(p, 0.32 if p.team != ball.shot_by.team else 0.75, "stick")
 		return
+	if rng.randf() < control_chance(p, rel, cp, y):
+		var passer := ball.last_touch
+		var was_pass := ball.pass_to
+		take_ball(p)
+		ball.vel.x = p.vel.x + bv.x * 0.06
+		ball.vel.z = p.vel.y + bv.y * 0.06
+		p.touch_t = 0.0
+		if was_pass != null and passer != null and passer != p:
+			pass_all[passer.team] += 1
+			if p.team == passer.team:
+				pass_ok[passer.team] += 1
+	else:
+		_miscontrol(p, bv)
+
+## Harter Ball springt vom Stock: Der Spieler bleibt dran, aber der Ball hat noch Tempo.
+func _miscontrol(p: SimPlayer, bv: Vector2) -> void:
 	var was_pass := ball.pass_to
 	var passer := ball.last_touch
-	take_ball(best)
-	if was_pass != null and passer != null:
+	var out := bv * rng.randf_range(0.3, 0.55) + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.5, 2.5)
+	ball.vel = Vector3(out.x, rng.randf_range(0.0, 0.8), out.y)
+	ball.last_touch = p
+	ball.shot_by = null
+	ball.touched_by = "stick"
+	ball.no_pick_until = time + 0.1
+	p.contact_block_until = time + 0.14
+	event.emit("miscontrol", {"player": p})
+	if was_pass != null and passer != null and passer != p and p.team != passer.team:
 		pass_all[passer.team] += 1
-		if best.team == passer.team:
-			pass_ok[passer.team] += 1
+
+func _deflect(p: SimPlayer, keep: float, how: String) -> void:
+	var v := ball.vel * keep
+	var scatter := 1.0 - keep
+	v.x += rng.randf_range(-6.0, 6.0) * scatter
+	v.z += rng.randf_range(-6.0, 6.0) * scatter
+	v.y = v.y * 0.6 + rng.randf_range(0.0, 2.0) * scatter
+	ball.vel = v
+	var shooter := ball.shot_by
+	ball.last_touch = p
+	if shooter == null or shooter.team != p.team:
+		ball.shot_by = null
+	ball.pass_to = null
+	ball.touched_by = how
+	ball.no_pick_until = time + 0.12
+	p.contact_block_until = time + 0.14
+	event.emit("deflect", {"player": p})
+
+## Ball trifft Körper oder Fuß: Legal bis Kniehöhe, Fußspiel nach Regel 5.7.4.
+func _body_contact(p: SimPlayer, cp: Vector2, y: float, bv: Vector2) -> void:
+	var sp := bv.length()
+	if sp < 2.5 and y < 0.3:
+		return  # Rollt nur am Fuß vorbei
+	var to := (cp - p.pos)
+	var n := to.normalized() if to.length() > 0.02 else -bv.normalized()
+	var keep := rng.randf_range(0.18, 0.34)
+	var r := bv - n * bv.dot(n) * 1.5
+	var v := r * keep
+	var shooter := ball.shot_by
+	ball.vel = Vector3(v.x, rng.randf_range(0.0, 1.2), v.y)
+	ball.pos.x = p.pos.x + n.x * (BODY_R + 0.04)
+	ball.pos.z = p.pos.y + n.y * (BODY_R + 0.04)
+	ball.last_touch = p
+	ball.touched_by = "foot" if y < SimPlayer.KNEE else "body"
+	ball.pass_to = null
+	ball.no_pick_until = time + 0.1
+	if shooter != null and shooter.team != p.team:
+		ball.shot_by = null
+		event.emit("shot_blocked", {"player": p, "shooter": shooter})
+	else:
+		event.emit("deflect", {"player": p})
 
 func take_ball(p: SimPlayer) -> void:
 	var prev := ball.last_touch
@@ -291,6 +503,8 @@ func take_ball(p: SimPlayer) -> void:
 	ball.last_touch = p
 	ball.shot_by = null
 	ball.pass_to = null
+	ball.was_pass = false
+	ball.touched_by = "stick"
 	ball.vel = Vector3.ZERO
 	ball.pos.y = SimBall.R
 	event.emit("touch", {"player": p})
@@ -346,34 +560,80 @@ func _release_shot(p: SimPlayer, target: Vector3, power: float, slap: bool) -> v
 	_alert_keeper(1 - p.team)
 	event.emit("shot", {"player": p, "power": power, "slap": slap})
 
-func pass_to_point(p: SimPlayer, target: Vector2, power: float, lob: bool, receiver: SimPlayer) -> void:
+## Vorhand nach links und nach vorn, Rückhand nach rechts: Das kostet Tempo und Genauigkeit.
+func pass_side(p: SimPlayer, target: Vector2) -> float:
+	var to := target - p.pos
+	if to.length() < 0.1:
+		return 1.0
+	var n := to.normalized()
+	var right := -n.dot(p.left())
+	var front := n.dot(p.dir())
+	return -1.0 if right > 0.55 and front < 0.92 else 1.0
+
+func pass_to_point(p: SimPlayer, target: Vector2, power: float, lob: bool, receiver: SimPlayer, assist := 1.0, bank := false) -> void:
 	if not can_act(p):
 		return
+	var bh := pass_side(p, target) < 0.0 and not lob
 	p.cmd_face = target - p.pos
-	p.start_action("pass", 0.34, 0.1, _release_pass.bind(p, target, power, lob, receiver))
+	var wind := 0.09 if ball_on_blade_side(p, bh) else 0.15
+	p.blade_want = -1.0 if bh else 1.0
+	p.start_action("pass_bh" if bh else "pass", wind + 0.2, wind, _release_pass.bind(p, target, power, lob, receiver, assist, bh, bank))
 
-func _release_pass(p: SimPlayer, target: Vector2, power: float, lob: bool, receiver: SimPlayer) -> void:
+func ball_on_blade_side(p: SimPlayer, backhand: bool) -> bool:
+	var s := (Vector2(ball.pos.x, ball.pos.z) - p.pos).dot(p.left())
+	return (s < 0.0) == backhand
+
+func _release_pass(p: SimPlayer, target: Vector2, power: float, lob: bool, receiver: SimPlayer, assist: float, bh: bool, bank: bool) -> void:
 	if ball.owner != p:
 		return
 	var o := Vector2(ball.pos.x, ball.pos.z)
 	var flat := target - o
 	var d := flat.length()
-	var acc := (1.1 - p.pass_stat) * 0.07
-	var ang := flat.angle() + rng.randfn(0.0, acc)
+	var q := p.skill(p.pass_stat)
+	var err := lerpf(0.075, 0.016, q) * lerpf(1.25, 0.8, clampf(assist, 0.0, 1.0))
+	if bh:
+		err *= 1.5
+	err *= 1.0 + 0.5 * (1.0 - p.fresh())
+	if nearest_opponent(p) < 1.6:
+		err *= 1.35
+	var ang := flat.angle() + rng.randfn(0.0, err)
 	var v: float
 	var vy := 0.0
 	if lob:
-		v = clampf(d * 0.95 + 3.0, 6.0, 16.0)
-		vy = clampf(d / v * SimBall.G * 0.5 + 0.8, 2.5, 7.0)
+		v = clampf(d * 0.95 + 3.0, 6.0, 15.0)
+		vy = clampf(d / v * SimBall.G * 0.5 + 0.8, 2.5, 6.5)
 	else:
-		v = clampf(5.0 + d * 1.05 + power * 6.0, 7.0, 21.0)
+		var arrive := lerpf(5.5, 11.5, clampf(power, 0.0, 1.0))
+		v = SimBall.roll_speed_for(d, arrive)
+		var cap := lerpf(16.0, 25.0, q) * (0.8 if bh else 1.0)
+		v = minf(v, cap)
 	ball.owner = null
 	ball.vel = Vector3(cos(ang) * v, vy, sin(ang) * v)
 	ball.pass_to = receiver
 	ball.last_touch = p
 	ball.shot_by = null
+	ball.was_pass = true
+	ball.touched_by = "stick"
 	ball.no_pick_until = time + 0.16
-	event.emit("pass", {"player": p, "to": receiver, "lob": lob})
+	event.emit("pass", {"player": p, "to": receiver, "lob": lob, "backhand": bh, "bank": bank})
+
+## Bandenpass: Der Abprallpunkt berücksichtigt, dass die Bande Tempo quer zur Wand schluckt.
+func bank_point(from: Vector2, to: Vector2) -> Vector2:
+	var side := signf(from.y + to.y) if absf(from.y + to.y) > 0.5 else (1.0 if from.y >= 0.0 else -1.0)
+	var wz := side * (Rink.HZ - SimBall.R)
+	var d1 := absf(wz - from.y)
+	var d2 := absf(wz - to.y)
+	const E := 0.63
+	var total := d1 + d2 / E
+	var x := from.x + (to.x - from.x) * (d1 / maxf(total, 0.01))
+	return Vector2(x, wz)
+
+func bank_pass(p: SimPlayer, receiver: SimPlayer, to: Vector2, assist := 1.0) -> void:
+	var hit := bank_point(p.pos, to)
+	var d := p.pos.distance_to(hit) + hit.distance_to(to)
+	# Weit genug zielen, damit der Ball die Bande sicher erreicht.
+	var aim := p.pos + (hit - p.pos).normalized() * (d * 0.98)
+	pass_to_point(p, aim, 0.9, false, receiver, assist, true)
 
 func tackle(p: SimPlayer) -> void:
 	if phase != Phase.PLAY or p.cooldown > 0.0 or p.busy() or ball.owner == p:
