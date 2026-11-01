@@ -77,12 +77,13 @@ func show_at(p: Vector3, dt: float, cam: Camera3D) -> void:
 		d = Vector3.ZERO
 	last = p
 	var speed := moved / dt if dt > 0.0 else 0.0
-	if moved > 0.0005 and p.y < SimBall.R + 0.03:
+	var axis := Vector3.UP.cross(d).normalized()
+	if moved > 0.0005 and p.y < SimBall.R + 0.03 and axis != Vector3.ZERO:
 		# Rollen ohne Gleiten
-		spin_axis = Vector3.UP.cross(d).normalized()
+		spin_axis = axis
 		spin_rate = speed / SimBall.R
 		turn = Basis(spin_axis, moved / SimBall.R) * turn
-	elif dt > 0.0 and spin_rate > 0.01:
+	elif dt > 0.0 and spin_rate > 0.01 and spin_axis != Vector3.ZERO:
 		# In der Luft dreht er mit nachlassendem Drall weiter.
 		turn = Basis(spin_axis, spin_rate * dt) * turn
 		spin_rate *= exp(-dt * 0.8)

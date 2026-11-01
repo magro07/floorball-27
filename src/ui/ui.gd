@@ -19,7 +19,7 @@ const WIN := Color("#5fe08a")
 ## Spielerfarben: Ring und Namensschild (Spieler 1, Spieler 2).
 const PLAYER_COLORS := [VOLT, ICE]
 
-const SIZE_TINY := 22
+static var SIZE_TINY := 22  ## Auf Touch größer, siehe platform.gd
 const SIZE_SMALL := 25
 const SIZE_BODY := 29
 const SIZE_LEAD := 36

@@ -160,11 +160,9 @@ func stats_continue() -> void:
 	var pulse := _AcceptPulse.new()
 	add_child(pulse)
 
-## Aufstellung im Spiel. Die Simulation übernimmt sie, sobald sie apply_lineup kennt;
-## bis dahin gilt sie ab der nächsten Partie und steht in Game.match_cfg.
+## Aufstellung im Spiel: Die Simulation übernimmt sie sofort, sie steht außerdem in Game.match_cfg.
 func lineup_changed(side: int, players: Array, bench: Array) -> void:
-	if sim.has_method("apply_lineup"):
-		sim.apply_lineup(side, players, bench)
+	sim.apply_lineup(side, players, bench)
 
 # ---------------------------------------------------------------- Pause
 

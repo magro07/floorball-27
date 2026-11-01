@@ -56,10 +56,75 @@ func _run() -> void:
 	for k: String in ["interview", "offer", "summary", "training", "match", "new_season"]:
 		_ok(kinds.has(k), "Schritt nie aufgetreten: " + k)
 	_ok(JSON.stringify(Game.teams) == before, "Originaldaten verändert")
+	_wiring(men)
 	print("Ereignisse: ", events)
 	print("Schritte: ", kinds)
 	Game.leave_career()
 	Career.delete_saved()
+
+## cfg.career_player in der echten Steuerung: Sperre, Moves, Einsatzzeit, Tasten in der Pause.
+func _wiring(team: int) -> void:
+	Game.leave_career()
+	var c := Career.create(_setup(team, false, "figur", 300))
+	Game.enter_career(c)
+	c.begin()
+	Game.enter_career(c)
+	while String(c.next_step().kind) != "match":
+		var s := c.next_step()
+		if s.kind == "interview":
+			c.answer(0)
+		else:
+			c.train(Career.world.training[0].id)
+	var cfg := c.match_cfg()
+	var side: int = cfg.career_player.side
+	var sim := MatchSim.new(cfg)
+	var hc := HumanController.new(sim, side, true, -1)
+	_ok(hc.career != null and hc.career.name_ == c.d.player.name, "control figur sperrt auf die Figur")
+	_ok(hc._move_open("drag") and not hc._move_open("bauer"), "Moves folgen cfg.career_player.moves")
+	hc.update(0.016)
+	hc._updated = 0
+	var e := InputEventKey.new()
+	e.physical_keycode = Game.key_for("bank")
+	e.pressed = true
+	hc._on_window_input(e)
+	_ok(not hc._peek("bank"), "Taste im Menü löst nichts im Spiel aus")
+	hc._updated = Time.get_ticks_msec()
+	hc._on_window_input(e)
+	_ok(hc._peek("bank"), "Taste im Spiel kommt an")
+	var line: int = -1
+	for l in sim.coach.lines[side].size():
+		for p: Variant in sim.coach.lines[side][l]:
+			if p != null and p.name_ == c.d.player.name:
+				line = l
+	_ok(line >= 0, "Figur steht in einer Reihe")
+	sim.coach.cur[side] = line
+	var base: float = LineCoach.SHIFT[sim.ai[side].idx]
+	cfg.career_player.ice_share = 0.2
+	_ok(sim.coach.shift_limit(side) < base, "Wenig Einsatzzeit kürzt die Schicht")
+	cfg.career_player.ice_share = 0.42
+	_ok(sim.coach.shift_limit(side) > base, "Viel Einsatzzeit verlängert die Schicht")
+	c.d.mode = "team"
+	var cfg2 := c.match_cfg()
+	var sim2 := MatchSim.new(cfg2)
+	var hc2 := HumanController.new(sim2, side, true, -1)
+	_ok(hc2.career == null, "control team sperrt nicht")
+	var real := {"side": side, "team": side, "name": "x", "num": 1, "control": "figur", "real": true, "moves": [], "ice_share": 0.0}
+	cfg2.career_player = real
+	var hc3 := HumanController.new(sim2, side, true, -1)
+	_ok(hc3.open_moves == null, "Echte Spieler haben keine Move-Grenze")
+	_ok(sim2.coach.shift_limit(side) == LineCoach.SHIFT[sim2.ai[side].idx], "Echte Spieler ohne Eiszeit-Abzug")
+	# Belegung: neue Aktionen, keine Dopplung, alte Einstellungen behalten ihre Taste.
+	var seen := {}
+	for a: Dictionary in Game.BIND_ACTIONS:
+		_ok(not seen.has(Game.key_for(a.id)), "Taste doppelt belegt: " + String(a.id))
+		seen[Game.key_for(a.id)] = true
+	var saved: Dictionary = Game.settings.bindings
+	Game.settings.bindings = {"key": {"sprint": KEY_E}, "pad": {"pass": JOY_BUTTON_DPAD_UP}}
+	Game._free_new_bindings()
+	_ok(Game.key_for("bank") == 0 and Game.key_for("bauer") == KEY_B, "Alte Belegung gewinnt gegen neue Standardtaste")
+	_ok(Game.pad_for("pull_keeper") == -1 and Game.pad_for("bank") == JOY_BUTTON_DPAD_LEFT, "Alte Pad-Belegung gewinnt")
+	Game.settings.bindings = saved
+	Game.leave_career()
 
 func _counts() -> void:
 	var n: Dictionary = CareerTalk.counts()

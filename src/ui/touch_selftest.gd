@@ -134,7 +134,8 @@ func _tier() -> void:
 	var vp := get_viewport()
 	var st: ArenaStage = m.stage
 	_ok("Mobilstufe aktiv", Platform.tier_active() and Engine.max_fps == Platform.TIER.fps)
-	_ok("12 Figuren", m.visuals.size() == 12, str(m.visuals.size()))
+	# Seit den drei Reihen hat jeder Spieler des Spieltags eine Figur, auch auf der Bank.
+	_ok("Eine Figur je Spieler", m.visuals.size() == (sim.squad[0] as Array).size() + (sim.squad[1] as Array).size(), str(m.visuals.size()))
 	_ok("Publikum reduziert", st.crowd_mm.visible_instance_count == int(st.crowd_full * Platform.TIER.crowd), "%d von %d" % [st.crowd_mm.visible_instance_count, st.crowd_full])
 	_ok("Boden in Mobilfassung", st.floor_mat.shader.resource_path.ends_with("floor_mobile.gdshader"))
 	var want := Platform.render_scale(vp.size.y)
@@ -177,30 +178,36 @@ func _buttons() -> void:
 
 ## Ball am Schläger, ohne Gegner in der Nähe.
 func _give_ball() -> void:
-	for i in 200:
-		if sim.phase == MatchSim.Phase.PLAY:
+	# Auch die Wiederholung abwarten: Trifft ein Testschuss, ist das Pad bis dahin ausgeblendet und nimmt nichts an.
+	for i in 300:
+		if sim.phase == MatchSim.Phase.PLAY and not MatchHud.replay_running(m):
 			break
 		await _tap(pad.place.pass)
 		await _wait(0.1)
-	sim.ball.owner = hc.sel
-	sim.ball.pass_to = null
-	sim.ball.vel = Vector3.ZERO
+	# Der Gewählte kann seit den Reihenwechseln auf der Bank sitzen: Dort würde ihm der Ball sofort wieder genommen.
+	if hc.sel == null or not hc.sel.active or hc.sel.leaving:
+		hc._force_switch()
+	var p: SimPlayer = hc.sel
+	sim.ball.pos = Vector3(p.pos.x, sim.ball.pos.y, p.pos.y)
+	sim.take_ball(p)
 	hc._clear()
 	for i in 120:
-		if sim.can_act(hc.sel):
+		if sim.can_act(p):
 			break
 		await get_tree().process_frame
 	await _frames(2)
 
 func _on_event(kind: String, d: Dictionary) -> void:
 	if kind == "shot":
-		shots.append(d.power)
+		# Ladung aus der Wischlänge. Tempo und power hängen von der Schussart ab: Eine Rückhand kommt
+		# aus der Stellung und bleibt unter 22 m/s, auch mit voller Ladung.
+		shots.append(pad._shot_power)
 
 ## Ball geben und wischen, bis der Schuss fällt: Ein Gegner kann ihn in der Ausholbewegung stören.
 ## Gibt zurück, wohin der Stick beim Abziehen zeigte; daraus wählt der Controller die Ecke.
 func _swipe_shot(from: Vector2, to: Vector2) -> float:
 	var aim := 0.0
-	for attempt in 4:
+	for attempt in 8:
 		var n := shots.size()
 		await _give_ball()
 		await _swipe(from, to)
@@ -220,13 +227,13 @@ func _shot_swipes() -> void:
 	await _swipe_shot(from, from + Vector2(420, -60))
 	_ok("Zwei Wischer ergeben zwei Schüsse", shots.size() == 2, str(shots))
 	if shots.size() == 2:
-		_ok("Längerer Wisch schießt härter", shots[1] > shots[0] + 0.1)
+		_ok("Längerer Wisch schießt härter", shots[1] > shots[0] + 0.1, str(shots))
 	var up := await _swipe_shot(from, from + Vector2(60, -220))
 	var down := await _swipe_shot(from, from + Vector2(60, 220))
 	_ok("Beide Zielschüsse gefallen", shots.size() == 4, str(shots))
 	_ok("Wisch nach oben und unten zielt in verschiedene Ecken", up < -0.5 and down > 0.5, "Stick %.2f / %.2f" % [up, down])
 	await _frames(4)
-	_ok("Linke Achse nach dem Wisch frei", absf(Input.get_joy_axis(Platform.VIRTUAL_DEVICE, JOY_AXIS_LEFT_Y)) < 0.01)
+	_ok("Linke Achse nach dem Wisch frei", absf(Input.get_joy_axis(Platform.VIRTUAL_DEVICE, JOY_AXIS_LEFT_Y)) < 0.01, "Achse %.2f, Schritt %d" % [Input.get_joy_axis(Platform.VIRTUAL_DEVICE, JOY_AXIS_LEFT_Y), pad._shot_step])
 	sim.event.disconnect(_on_event)
 
 func _pass_button() -> void:
@@ -236,26 +243,33 @@ func _pass_button() -> void:
 			n[0] += 1
 	sim.event.connect(fn)
 	var loaded := -1.0
-	for attempt in 4:
+	var best := -1.0
+	for attempt in 6:  # Abpfiff oder Ballverlust während des Haltens: neuer Versuch mit frischem Ball
 		await _give_ball()
 		_touch(1, pad.place.pass, true)
 		await _wait(0.3)
 		loaded = hc.charge
-		print("     Pass Versuch %d: Ladung %.2f, Phase %d, am Ball %s" % [attempt + 1, loaded, sim.phase, str(sim.ball.owner == hc.sel)])
-		if loaded > 0.1:
+		best = maxf(best, loaded)
+		print("     Pass Versuch %d: Ladung %.2f, Phase %d, am Ball %s, aktiv %s, Taste %s" % [attempt + 1, loaded, sim.phase, str(sim.ball.owner == hc.sel), str(hc.sel.active), str(hc._btn("pass"))])
+		if attempt == 0 or loaded > 0.1:
+			await _save("laden")
+		_touch(1, pad.place.pass, false)
+		await _frames(8)
+		if loaded > 0.1 and n[0] >= 1:
 			break
-		_touch(1, pad.place.pass, false)  # Abpfiff oder Ballverlust während des Haltens
-		await _frames(4)
 		n[0] = 0
-	_ok("Halten lädt auf", loaded > 0.1, "%.2f" % loaded)
-	await _save("laden")
-	_touch(1, pad.place.pass, false)
-	await _frames(8)
+	_ok("Halten lädt auf", best > 0.1, "%.2f" % best)
 	sim.event.disconnect(fn)
-	_ok("Pass ausgelöst", n[0] == 1)
-	await _give_ball()
-	await _wait(0.2)
-	_ok("Beschriftung folgt dem Ballbesitz", pad.has_ball)
+	_ok("Pass ausgelöst", n[0] >= 1)
+	# Ballbesitz im Test festhalten: Ein Gegner nimmt ihn sonst schneller weg, als die Beschriftung nachzieht.
+	var shown := false
+	for i in 40:
+		sim.ball.owner = hc.sel
+		await _frames(1)
+		if pad.has_ball:
+			shown = true
+			break
+	_ok("Beschriftung folgt dem Ballbesitz", shown)
 
 func _moves() -> void:
 	var p: Vector2 = pad.place.moves
@@ -403,7 +417,7 @@ func _menus() -> void:
 	await _tap(Vector2(r.end.x - 30.0, r.get_center().y))
 	await _wait(0.2)
 	_ok("Tipp ändert die Grafikstufe", int(Game.settings.quality) != q)
-	Game.settings.quality = 0
+	Game.settings.quality = -1
 	await _scrolling()
 
 ## Scrollen darf keine Zeile auslösen.

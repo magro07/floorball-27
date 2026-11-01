@@ -404,7 +404,7 @@ func player_cfg(side: int) -> Dictionary:
 func match_cfg() -> Dictionary:
 	var g: Array = Game.season_next_game()
 	var side := 0 if int(g[0]) == int(d.team) else 1
-	var cfg := Game.make_match_cfg(g[0], g[1], [side == 0, side == 1], {"season": true, "career": true, "career_player": player_cfg(side)})
+	var cfg := Game.make_match_cfg(g[0], g[1], [side == 0, side == 1], {"season": true, "career": true, "final": Game.is_final_game(), "career_player": player_cfg(side)})
 	return cfg
 
 ## Figur in die Teamkopie einsetzen: gewählte Reihe, gewählte Position.

@@ -13,7 +13,7 @@ var orbit := 0.0
 var match_node: Match
 var screen: Screen
 var stack: Array[Callable] = []
-var select := {"home": 0, "away": 1, "mode": "quick", "humans": [true, false], "league": 2447}
+var select := {"home": 0, "away": 1, "mode": "quick", "humans": [true, false], "league": 2447, "hall": "", "control": ""}
 var stage_wait := false
 var boot_ms := 0
 
@@ -203,6 +203,8 @@ func kickoff() -> void:
 			extra = {"shootout_only": true}
 		"training":
 			extra = {"free_play": true}
+	if String(select.get("hall", "")) != "":
+		extra["hall"] = select.hall
 	if select.mode == "season":
 		play_season_game([select.home, select.away])
 		return
@@ -217,7 +219,7 @@ func start_tutorial() -> void:
 
 func play_season_game(g: Array) -> void:
 	var user := int(Game.season.team)
-	start_match(Game.make_match_cfg(g[0], g[1], [g[0] == user, g[1] == user], _control_extra({"season": true}, g)))
+	start_match(Game.make_match_cfg(g[0], g[1], [g[0] == user, g[1] == user], _control_extra({"season": true, "final": Game.is_final_game()}, g)))
 
 ## Vor dem Saisonspiel: dieselbe Vorbereitung wie im Schnellspiel.
 func prepare_season_game(g: Array) -> void:

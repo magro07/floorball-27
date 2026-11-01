@@ -1,5 +1,5 @@
 extends Node
-## Autoload für alles Plattformabhängige: Mobilstufe unter Grafikstufe 0, Touch, Safe Area,
+## Autoload für alles Plattformabhängige: Mobilstufe als Grafikstufe -1, Touch, Safe Area,
 ## Bildrate und Verhalten im Hintergrund. Auf dem Desktop ohne --touch und --mobil bleibt alles aus.
 ## Die Stufen in arena_stage.gd reichen nur bis 0: Diese Datei setzt von außen nach, sobald Halle,
 ## Partie oder Menü fertig sind. Details in docs/MOBIL.md.
@@ -37,6 +37,7 @@ func _ready() -> void:
 			if v.size() == 4:
 				_safe_override = Vector4(v[0], v[1], v[2], v[3])
 	if not mobile:
+		Game.settings.quality = maxi(int(Game.settings.quality), 0)  # -1 gibt es nur auf Mobilgeräten
 		set_process(false)
 		return
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -47,6 +48,7 @@ func _ready() -> void:
 		Engine.max_fps = TIER.fps
 	if not touch:
 		return
+	UI.SIZE_TINY = 26  # Auf dem Telefon sonst zu klein
 	get_tree().quit_on_go_back = false
 	get_tree().auto_accept_quit = false
 	_fit_window()
@@ -64,12 +66,12 @@ func _first_start() -> void:
 	if Game.settings.has("mobil_start"):
 		return
 	Game.settings["mobil_start"] = true
-	Game.settings.quality = 0
+	Game.settings.quality = -1
 	Game.settings["touch"] = {}
 
-## Die Mobilstufe gilt auf Grafikstufe 0, höhere Stufen lassen sich im Menü weiter wählen.
+## Die Mobilstufe ist Grafikstufe -1, höhere Stufen lassen sich im Menü weiter wählen.
 func tier_active() -> bool:
-	return mobile and int(Game.settings.get("quality", 0)) == 0
+	return mobile and int(Game.settings.get("quality", -1)) < 0
 
 ## Version aus einer Stelle: application/config/version in project.godot.
 func version() -> String:

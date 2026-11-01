@@ -23,7 +23,8 @@ func _init(match_running := false, tab := 0) -> void:
 
 func build() -> void:
 	set_head("EINSTELLUNGEN", "Änderungen wirken sofort")
-	tabs = TabStrip.new(TABS, start_tab)
+	# Touch: Belegung und Moves gibt es dort nicht, die Tasten stehen unter „Steuerung“.
+	tabs = TabStrip.new(TABS.slice(0, 4) if Platform.touch else TABS, start_tab)
 	tabs.changed.connect(_tab)
 	body.add_child(tabs)
 	body.add_child(UI.spacer(16))
@@ -113,8 +114,10 @@ func _game() -> void:
 
 func _video() -> void:
 	var s: Dictionary = Game.settings
-	_add(OptionRow.choice("Grafikstufe", Game.QUALITIES, int(s.quality), func(i: int):
-		Game.set_setting("quality", i)
+	var mob := 1 if Platform.mobile else 0  # Mobilgeräte haben unter Niedrig noch die Mobilstufe -1.
+	var levels: Array = (["Mobil"] if Platform.mobile else []) + Array(Game.QUALITIES)
+	_add(OptionRow.choice("Grafikstufe", levels, int(s.quality) + mob, func(i: int):
+		Game.set_setting("quality", i - mob)
 		Game.apply_video(),
 		"Hoch: alle Effekte und volles Publikum. Niedrig läuft auch auf der Intel-Grafik. Die ganze Stufe wirkt ab der nächsten Partie."))
 	_add(OptionRow.toggle("Vollbild", bool(s.fullscreen), func(b: bool):
@@ -168,7 +171,7 @@ func _keys(group: String) -> void:
 		Toast.say(self, "Standardbelegung wiederhergestellt"))
 	t.focus_entered.connect(show_info.bind("Zurücksetzen", "Stellt die Standardbelegung für Tastatur und Gamepad wieder her."))
 	list.add_child(t)
-	show_info("Belegung", "Links und Rechts wählen Tastatur oder Gamepad. Bestätigen und neue Taste drücken. Ist die Taste schon belegt, tauschen beide Aktionen. Laufen per Stick und Steuerkreuz, Pause auf Esc und Start bleiben fest.")
+	show_info("Belegung", "Links und Rechts wählen Tastatur oder Gamepad. Bestätigen und neue Taste drücken. Ist die Taste schon belegt, tauschen beide Aktionen. Laufen per Stick, Pause auf Esc und Start bleiben fest.")
 
 func _capture(row: BindRow, col: int) -> void:
 	capture = _Capture.new(row, col, self)

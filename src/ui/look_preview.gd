@@ -131,3 +131,5 @@ func _gui_input(e: InputEvent) -> void:
 	elif e is InputEventScreenDrag:
 		yaw += e.relative.x * DRAG_SPEED
 		accept_event()
+	elif e is InputEventScreenTouch:  # Tipps kommen auf dem Telefon als Touch, nicht als Klick
+		accept_event()

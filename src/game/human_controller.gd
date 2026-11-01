@@ -1,9 +1,9 @@
 class_name HumanController
 extends RefCounted
 ## Übersetzt Tastatur und Gamepad in Befehle an den aktiven Spieler.
-## Belegung: Game.BIND_ACTIONS über Game.key_down und Game.pad_down. Aktionen ohne Eintrag dort
-## (bank, line_change, pull_keeper, bauer) nutzen die Tabellen hier, ebenso Tests ohne Game.
-## cfg.career_player: Der Mensch steuert nur diese Figur, den Rest spielt die KI.
+## Belegung: Game.BIND_ACTIONS über Game.key_for und Game.pad_for, die Tabellen hier gelten für Tests ohne Game.
+## cfg.career_player mit control "figur": Der Mensch steuert nur diese Figur, den Rest spielt die KI.
+## Mit control "team" gibt es keine Sperre. moves begrenzt die Moves der eigenen Figur, echte Spieler haben keine Grenze.
 
 const CHARGE_TIME := 0.85
 const BUFFER := 0.28  ## So lange bleibt ein Tastendruck gültig, wenn er nicht sofort ausführbar ist
@@ -23,6 +23,7 @@ const DEFAULT_PAD := {
 	"bank": [JOY_BUTTON_DPAD_LEFT], "bauer": [JOY_BUTTON_DPAD_RIGHT],
 	"line_change": [JOY_BUTTON_DPAD_DOWN], "pull_keeper": [JOY_BUTTON_DPAD_UP],
 }
+const MOVE_ACTIONS := ["drag", "backhand", "shot_fake", "tunnel", "spin", "zorro", "bauer"]
 const TAP_ACTIONS := ["pass", "shot", "lob", "through", "switch", "bank", "line_change", "pull_keeper",
 	"shot_fake", "zorro", "drag", "spin", "tunnel", "bauer", "backhand"]
 ## Rechter Stick für Moves: oben Zorro, unten Tunnel, zur Seite Drag.
@@ -42,7 +43,10 @@ var pads: Dictionary = DEFAULT_PAD.duplicate(true)
 var assist_pass := 0.7
 var assist_shot := 0.7
 
+var open_moves: Variant = null  ## Karriere: Freigeschaltete Moves, null ohne Grenze
+var move_owner := ""
 var _game: Node = null
+var _updated := 0  ## Zeitpunkt des letzten update(): Ohne laufendes Spiel zählen Tasten nicht
 var _prev := {}
 var _buffer := {}
 var _flick := ""
@@ -54,7 +58,12 @@ func _init(s: MatchSim, t: int, keyboard: bool, pad_id: int) -> void:
 	use_keyboard = keyboard
 	pad = pad_id
 	_load_settings()
-	career = _career_player(s.cfg.get("career_player", null))
+	_updated = Time.get_ticks_msec()
+	var cp: Variant = s.cfg.get("career_player", null)
+	career = _career_player(cp)
+	if cp is Dictionary and not cp.get("real", true) and cp.has("moves") and int(cp.get("team", team)) == team:
+		open_moves = cp.moves
+		move_owner = str(cp.get("name", ""))
 	if career != null:
 		s.ai[t].cpu_controlled = true  # Der Rest des Teams spielt selbst
 	_select(career if career != null else s.roster[t][SimPlayer.Role.C])
@@ -80,7 +89,7 @@ func _career_player(v: Variant) -> SimPlayer:
 	var num := -1
 	var who := ""
 	if v is Dictionary:
-		if v.is_empty() or int(v.get("team", team)) != team:
+		if v.is_empty() or int(v.get("team", team)) != team or v.get("control", "figur") == "team":
 			return null
 		num = int(v.get("num", -1))
 		who = str(v.get("name", ""))
@@ -97,21 +106,23 @@ func _keys_of(n: String) -> Array:
 	var out: Array = keys.get(n, [])
 	if _game != null:
 		var k: int = _game.key_for(n)
-		if k != 0:
-			out = [k]
+		out = [k] if k != 0 else []
 	if ARROWS.has(n):
 		out = out + [ARROWS[n]]
 	return out
 
 ## Gamepad: Knopf aus der Belegung, -1 ohne Knopf, Achsen laufen über _btn.
 func _pads_of(n: String) -> Array:
-	if _game != null and _game.pad_for(n) >= 0:
+	if _game != null:
 		var b: int = _game.pad_for(n)
-		return [b] if b < int(_game.get("PAD_AXIS")) else []
+		return [b] if b >= 0 and b < int(_game.get("PAD_AXIS")) else []
 	return pads.get(n, [])
 
 ## Sehr kurze Tastendrücke zwischen zwei Takten: Das Ereignis kommt auch dann an.
+## Im Pausenmenü oder einer Szene läuft update() nicht: E, R und das Steuerkreuz gehören dann den Menüs.
 func _on_window_input(e: InputEvent) -> void:
+	if Time.get_ticks_msec() - _updated > 500:
+		return
 	if e is InputEventKey and e.pressed and not e.echo and use_keyboard:
 		for n: String in TAP_ACTIONS:
 			if int(e.physical_keycode) in _keys_of(n):
@@ -155,7 +166,7 @@ func _btn(name_: String) -> bool:
 		return true
 	if pad < 0:
 		return false
-	if _game != null and _game.pad_for(name_) >= 0:
+	if _game != null:
 		return _game.pad_down(pad, name_)
 	for b: int in pads.get(name_, []):
 		if Input.is_joy_button_pressed(pad, b as JoyButton):
@@ -191,8 +202,14 @@ func _poll_flick() -> void:
 func _take(n: String) -> bool:
 	if _buffer.has(n):
 		_buffer.erase(n)
-		return true
+		return _move_open(n)
 	return false
+
+## Karriere: Nicht freigeschaltete Moves verpuffen, gilt nur für die eigene Figur.
+func _move_open(n: String) -> bool:
+	if open_moves == null or sel == null or sel.name_ != move_owner or not MOVE_ACTIONS.has(n):
+		return true
+	return (open_moves as Array).has(n)
 
 func _peek(n: String) -> bool:
 	return _buffer.has(n)
@@ -204,6 +221,7 @@ func _released(name_: String, now: bool) -> bool:
 	return was and not now
 
 func update(dt: float) -> void:
+	_updated = Time.get_ticks_msec()
 	switch_lock = maxf(0.0, switch_lock - dt)
 	_poll_buffer(dt)
 	var pass_h := _btn("pass")
@@ -368,7 +386,7 @@ func _with_ball(dt: float, mv: Vector2, pass_h: bool, shot_h: bool, pass_rel: bo
 	if charge_kind != "":
 		charge = minf(charge + dt / CHARGE_TIME, 1.15)
 	# Pass während der Schussaufladung: Schussfinte.
-	if charge_kind == "shot" and (_take("pass") or _take("shot_fake")):
+	if charge_kind == "shot" and _move_open("shot_fake") and (_take("pass") or _take("shot_fake")):
 		sim.moves.shot_fake(sel, _shot_target(mv))
 		_clear()
 		return

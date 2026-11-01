@@ -14,7 +14,7 @@ func _init(p: Dictionary, r: int, s: int, is_keeper := false) -> void:
 	role = r
 	slot = s
 	keeper = is_keeper
-	custom_minimum_size = Vector2(226, 122)
+	custom_minimum_size = Vector2(226, 100 if Platform.touch else 122)  # Fünf Zeilen müssen auf ein Telefon passen
 	slant = 10.0
 	zoom = 1.05
 

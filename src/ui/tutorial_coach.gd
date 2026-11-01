@@ -32,6 +32,16 @@ func _ready() -> void:
 		{"t": "STOCHEINSATZ", "x": "Ohne Ball: %s spitzelt dem Gegner den Ball weg. Von hinten droht ein Foul." % Game.input_label("shot")},
 		{"t": "SPIELER WECHSELN", "x": "Ohne Ball: %s nimmt den Spieler, der dem Ball am nächsten ist." % Game.input_label("switch")},
 	]
+	if Platform.touch:
+		steps = [
+			{"t": "LAUFEN", "x": "Zieh den Stick links unter dem Daumen. Der Ring am Boden zeigt deinen Spieler."},
+			{"t": "SPRINTEN", "x": "Halte die Sprint-Taste beim Laufen. Der Balken unter dem Namen zeigt die Ausdauer."},
+			{"t": "PASSEN", "x": "Hol dir den Ball und tippe auf Pass. Die Marke zeigt, wer den Pass bekommt."},
+			{"t": "SCHIESSEN", "x": "Halte Schuss, lass los und zieh ab. Oder wische rechts: Die Länge gibt die Härte."},
+			{"t": "SCHLAGSCHUSS", "x": "Halte Schuss bis kurz vor die weiße Marke der Leiste. Darüber fliegt der Ball zu hoch."},
+			{"t": "STOCHEINSATZ", "x": "Ohne Ball spitzelt die Schuss-Taste dem Gegner den Ball weg. Von hinten droht ein Foul."},
+			{"t": "SPIELER WECHSELN", "x": "Ohne Ball nimmt die Wechsel-Taste links den Spieler, der dem Ball am nächsten ist."},
+		]
 	plate = _Plate.new()
 	plate.anchor_left = 0.5
 	plate.anchor_right = 0.5
@@ -114,7 +124,7 @@ func _process(dt: float) -> void:
 		return
 	match step:
 		0:
-			if s.vel.length() > 2.5:
+			if s.vel.length() > 2.5 and hc.stick().length() > 0.2:  # Einlaufen zur Grundstellung zählt nicht
 				progress += dt / 1.4
 		1:
 			if s.cmd_sprint and s.vel.length() > 5.0:

@@ -305,7 +305,9 @@ func _tour() -> void:
 	await _tour_break()
 	await _tour_two_players()
 	await _tour_season_match()
+	await _no_stray_match()
 	await _tour_tutorial()
+	await _no_stray_match()
 	await _tour_career()
 	await _tour_real_player()
 	await _tour_lineup_extra()
@@ -409,16 +411,20 @@ func _tour_career() -> void:
 	_ok(m != null and m.sim.cfg.get("career", false), "Karrierespiel läuft")
 	var who: Dictionary = m.sim.cfg.career_player
 	_ok(who.name == Game.career.d.player.name and not who.real, "cfg.career_player zeigt die eigene Figur")
+	var hc: HumanController = m.humans[0]
+	_ok(hc.career != null and hc.career.name_ == who.name, "Steuerung liegt auf der eigenen Figur")
+	_ok(not hc._move_open("zorro") and hc._move_open("drag"), "Nicht freigeschaltete Moves gesperrt")
 	var sim: MatchSim = m.sim
 	var side: int = who.side
 	sim.period = MatchSim.PERIODS
 	sim.score[side] = 3
 	sim.score[1 - side] = 1
 	sim.goal_log.append({"team": side, "name": who.name, "num": who.num, "clock": 300.0, "period": 3, "assist": "", "own": false})
-	sim.clock = 0.2
-	await _wait(5.0)
+	await _end_game(m)
+	_ok(m.hud.board != null, "Endbild im Karrierespiel")
 	await _pad(JOY_BUTTON_A)
-	await _wait(1.2)
+	await _until(func(): return host.match_node == null)
+	await _wait(0.4)
 	_ok(host.screen is ScreenCareer, "Nach dem Spiel zurück in der Zentrale")
 	_ok(int(Game.career.d.ss.gp) == 1 and int(Game.career.d.ss.g) == 1, "Spiel und Tor der Figur gebucht")
 	var year: int = Game.career.d.year
@@ -435,6 +441,34 @@ func _tour_career() -> void:
 	Career.delete_saved()
 	host.replace_all(ScreenHome.new)
 	await _wait(0.4)
+
+## Wartet auf eine Bedingung. Regie und Einlauf sind unterschiedlich lang, unter Last noch länger.
+func _until(cond: Callable, limit := 45.0) -> void:
+	var left := limit
+	while left > 0.0 and not cond.call():
+		await _wait(0.2)
+		left -= 0.2
+
+## Letztes Drittel kurz vor Schluss, bis das Endbild steht. Pfiffe halten die Uhr an, darum im Takt nachsetzen.
+func _end_game(m: Match) -> void:
+	var t0 := Time.get_ticks_msec()
+	var left := 60.0
+	while left > 0.0 and is_instance_valid(m) and m.hud.board == null:
+		if m.sim.phase != MatchSim.Phase.FULL_TIME:
+			m.sim.clock = minf(m.sim.clock, 0.2)
+		await _wait(0.2)
+		left -= 0.2
+	print("Endbild nach ", (Time.get_ticks_msec() - t0) / 1000.0, " s")
+
+## Ein Fehlschlag darf keine Partie stehen lassen, sonst scheitert alles Folgende mit.
+func _no_stray_match() -> void:
+	if host.match_node != null:
+		_ok(false, "Partie blieb offen")
+		host._on_match_quit()
+		await _wait(0.6)
+	Game.delete_season()
+	host.replace_all(ScreenHome.new)
+	await _wait(0.3)
 
 ## Zentrale weiterklicken, bis die Spielvorbereitung offen ist.
 func _until_screen_matchup() -> void:
@@ -457,9 +491,12 @@ func _tour_real_player() -> void:
 	await _wait(0.4)
 	var t := Game.team_for_match(2)
 	host.select.control = t.bench[0].name
+	host.select.hall = "alt"
 	host.kickoff()
 	await _wait(1.0)
 	var cfg: Dictionary = host.match_node.sim.cfg
+	_ok(cfg.get("hall", "") == "alt" and Game.is_final_game() == false, "Hallenwahl steht in cfg.hall")
+	host.select.hall = ""
 	_ok(cfg.has("career_player") and cfg.career_player.real and cfg.career_player.name == t.bench[0].name, "Echter Spieler steht in cfg.career_player")
 	_ok(not cfg.get("career", false), "Keine Karrierefolgen für echte Spieler")
 	host.select.control = ""
@@ -772,6 +809,17 @@ func _tour_break() -> void:
 	await _pad(JOY_BUTTON_A)
 	await _wait(0.3)
 	_ok(int(Game.match_cfg.get("lineup_rev", 0)) > 0, "Tausch steht in Game.match_cfg")
+	var coach: LineCoach = host.match_node.sim.coach
+	var field: Array = []
+	for line: Array in coach.lines[0]:
+		for p: Variant in line:
+			if p != null:
+				field.append((p as SimPlayer).name_)
+	var want: Array = (Game.match_cfg.teams[0].players as Array).slice(1, 6).map(func(p): return String(p.name))
+	var first_line := field.slice(0, 5)
+	first_line.sort()
+	want.sort()
+	_ok(first_line == want, "Simulation übernimmt die Aufstellung aus der Pause")
 	await _pad(JOY_BUTTON_B)
 	await _wait(0.4)
 	_ok(_title() == "WEITER", "Zurück auf dem Pausenbild")
@@ -874,11 +922,11 @@ func _tour_season_match() -> void:
 	sim.goal_log.append({"team": 0, "name": sim.roster[0][3].name_, "num": 1, "clock": 300.0, "period": 3, "assist": sim.roster[0][4].name_, "own": false})
 	sim.goal_log.append({"team": 0, "name": sim.roster[0][4].name_, "num": 1, "clock": 200.0, "period": 3, "assist": "", "own": false})
 	sim.score[1] = 1
-	sim.clock = 0.2
-	await _wait(5.0)
+	await _end_game(m)
 	_ok(m.hud.board != null, "Endbild steht")
 	await _pad(JOY_BUTTON_A)
-	await _wait(1.2)
+	await _until(func(): return host.match_node == null)
+	await _wait(0.4)
 	_ok(host.match_node == null and host.screen is ScreenSeason, "Weiter führt zur Saison")
 	_ok(int(Game.season.round) == 1, "Spieltag gewertet")
 	var same := false
@@ -910,13 +958,21 @@ func _tour_tutorial() -> void:
 		await _wait(0.05)
 	_ok(c.step == 1, "Laufen erkannt")
 	_key(KEY_SHIFT, true)
+	var way := KEY_D
 	for i in 160:
 		if c.step >= 2:
 			break
+		# Die Halle ist nach gut 2 s Sprint zu Ende: wenden wie ein Mensch, sonst steht er an der Bande.
+		var x: float = m.humans[0].sel.pos.x
+		var turn := KEY_A if x > 12.0 else (KEY_D if x < -12.0 else way)
+		if turn != way:
+			_key(way, false)
+			_key(turn, true)
+			way = turn
 		await _wait(0.05)
 	_ok(c.step == 2, "Sprint erkannt")
 	_key(KEY_SHIFT, false)
-	_key(KEY_D, false)
+	_key(way, false)
 	# Der Testspieler kann den Ball an die KI verlieren, dann versucht er es wie ein Mensch erneut.
 	for versuch in 4:
 		m.sim.take_ball(m.humans[0].sel)

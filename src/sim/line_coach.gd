@@ -77,12 +77,25 @@ func _team_stamina(t: int) -> float:
 		n += 1
 	return s / maxf(n, 1.0)
 
+## Längste Schicht der laufenden Reihe. Karriere: Steht die eigene Figur auf dem Feld, zählt ihr
+## cfg.career_player.ice_share, ein Drittel ist der Normalfall.
+func shift_limit(t: int) -> float:
+	var base: float = SHIFT[sim.ai[t].idx]
+	var cp: Variant = sim.cfg.get("career_player", null)
+	if not cp is Dictionary or cp.get("real", true) or int(cp.get("team", -1)) != t or float(cp.get("ice_share", 0.0)) <= 0.0:
+		return base
+	for p: Variant in lines[t][cur[t]]:
+		if p != null and (p as SimPlayer).name_ == str(cp.get("name", "")):
+			return base * clampf(float(cp.ice_share) * 3.0, 0.5, 1.3)
+	return base
+
 func _consider(t: int) -> void:
 	var ai: TeamAI = sim.ai[t]
-	if shift_t[t] < MIN_SHIFT:
+	if shift_t[t] < minf(MIN_SHIFT, shift_limit(t)):
 		return
 	var i: int = ai.idx
-	var tired: bool = _team_stamina(t) < TIRED[i] or shift_t[t] > SHIFT[i]
+	var limit: float = shift_limit(t)
+	var tired: bool = _team_stamina(t) < TIRED[i] or shift_t[t] > limit
 	if not tired:
 		return
 	if sim.phase == MatchSim.Phase.SETUP and sim.phase_t < 0.3:

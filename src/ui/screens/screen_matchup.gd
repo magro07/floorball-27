@@ -24,9 +24,18 @@ func build() -> void:
 	var row := UI.grow(UI.hbox(30), true, true)
 	body.add_child(row)
 	row.add_child(_side(int(s.home), "HEIM"))
-	var mid := UI.grow(UI.vbox(10))
-	mid.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_child(mid)
+	var outer := UI.grow(UI.vbox(10))
+	outer.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_child(outer)
+	# Touch hat höhere Zeilen: Die Optionen stehen dort zweispaltig, sonst läuft die Seite über.
+	var mid: Container = outer
+	if Platform.touch:
+		var grid := GridContainer.new()
+		grid.columns = 2
+		grid.add_theme_constant_override("h_separation", 10)
+		grid.add_theme_constant_override("v_separation", 8)
+		outer.add_child(grid)
+		mid = grid
 	if s.mode != "season" and s.mode != "career":
 		mid.add_child(OptionRow.choice("Teams", SIDES, _human_mode(), _set_human_mode))
 	if s.mode == "career":
@@ -34,6 +43,8 @@ func build() -> void:
 		mid.add_child(OptionRow.choice("Du steuerst", ["Nur deine Figur", "Das ganze Team"], 0 if c.d.mode == "figur" else 1, func(i: int): c.d.mode = "figur" if i == 0 else "team"))
 	elif s.mode != "shootout":
 		_control_row(mid)
+	if s.mode != "season" and s.mode != "career":
+		_hall_row(mid)
 	mid.add_child(OptionRow.choice("Schwierigkeit", Game.LEVELS, int(Game.settings.difficulty), func(i: int): Game.set_setting("difficulty", i)))
 	if s.mode == "quick":
 		var lens: Array = Game.LENGTHS.map(func(x): return "%d Minuten" % roundi(x / 60.0))
@@ -41,7 +52,7 @@ func build() -> void:
 	if s.mode != "shootout":
 		var cams: Array = Game.CAMERAS.map(func(c): return Game.CAMERA_NAMES[c])
 		mid.add_child(OptionRow.choice("Kamera", cams, Game.CAMERAS.find(Game.settings.camera), func(i: int): Game.set_setting("camera", Game.CAMERAS[i])))
-	mid.add_child(UI.spacer(10))
+	outer.add_child(UI.spacer(10))
 	var lu := UI.hbox(10)
 	var a := MenuTile.new("AUFSTELLUNG HEIM", "", "", Vector2(0, 74), 30)
 	a.pressed.connect(_lineup.bind(int(s.home)))
@@ -49,17 +60,17 @@ func build() -> void:
 	var b := MenuTile.new("AUFSTELLUNG GAST", "", "", Vector2(0, 74), 30)
 	b.pressed.connect(_lineup.bind(int(s.away)))
 	lu.add_child(UI.grow(b))
-	mid.add_child(lu)
-	mid.add_child(UI.spacer(10))
+	outer.add_child(lu)
+	outer.add_child(UI.spacer(10))
 	go = PrimaryTile.new("ANPFIFF", Vector2(0, 124), 76)
 	go.pressed.connect(func(): host.kickoff())
-	mid.add_child(go)
+	outer.add_child(go)
 	if s.mode == "career":
 		var q := MenuTile.new("SPIEL NUR BERECHNEN", "", "", Vector2(0, 60), 26)
 		q.pressed.connect(func():
 			Game.career.sim_match()
 			host.back())
-		mid.add_child(q)
+		outer.add_child(q)
 	row.add_child(_side(int(s.away), "GAST"))
 
 ## Ganzes Team oder ein bestimmter echter Spieler. Über cfg.career_player, ohne Karrierefolgen.
@@ -76,6 +87,14 @@ func _control_row(parent: Control) -> void:
 		ids.append(String(p.name))
 	var at := maxi(0, ids.find(String(host.select.get("control", ""))))
 	parent.add_child(OptionRow.choice("Du steuerst", names, at, func(i: int): host.select.control = ids[i]))
+
+## Halle für dieses Spiel. Ohne Wahl gilt die Halle des Heimteams.
+func _hall_row(parent: Control) -> void:
+	var types: Dictionary = ArenaStage.data().types
+	var ids: Array = [""] + types.keys()
+	var names: Array = ids.map(func(k): return "Halle des Heimteams" if k == "" else String(types[k].name))
+	var at := maxi(0, ids.find(String(host.select.get("hall", ""))))
+	parent.add_child(OptionRow.choice("Halle", names, at, func(i: int): host.select.hall = ids[i]))
 
 func _side(i: int, tag: String) -> Control:
 	var t: Dictionary = Game.teams[i]

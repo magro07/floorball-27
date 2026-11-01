@@ -81,7 +81,7 @@ func build() -> void:
 	body.add_child(UI.spacer(6))
 	var row := UI.grow(UI.hbox(26), true, true)
 	body.add_child(row)
-	rows = UI.grow(UI.vbox(10), true, true)
+	rows = UI.grow(UI.vbox(4 if Platform.touch else 10), true, true)
 	rows.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_child(rows)
 	row.add_child(_detail_panel())

@@ -29,7 +29,7 @@ xvfb-run -a -s "-screen 0 2400x1080x24" godot --path . --rendering-driver vulkan
 
 `project.godot` setzt für das Merkmal `mobile` den Mobile-Renderer (Vulkan), bei fehlendem Vulkan greift `rendering_device/fallback_to_opengl3` auf GL Compatibility zurück.
 
-Die Mobilstufe gilt, solange auf dem Gerät Grafikstufe 0 („Niedrig“) gewählt ist, und ist beim ersten Start gesetzt. `Platform.TIER` legt sie fest: 30 Bilder pro Sekunde, 3D mit höchstens 600 Zeilen, Publikum 30 %, LOD-Schwelle 4 Pixel, FXAA, kein MSAA. Der Boden verzichtet auf die Normal Map und nutzt eine Lampenprobe, das Publikum verzichtet auf Klatschen und Einzelstile. Hält ein Gerät 26 Bilder pro Sekunde über 6 Sekunden nicht, sinkt die 3D-Auflösung in Stufen bis auf 62 %, das fängt auch Drosselung durch Wärme ab.
+Die Mobilstufe ist Grafikstufe -1 („Mobil“, nur auf Mobilgeräten wählbar) und ist beim ersten Start gesetzt. `Platform.TIER` legt sie fest: 30 Bilder pro Sekunde, 3D mit höchstens 600 Zeilen, Publikum 30 %, LOD-Schwelle 4 Pixel, FXAA, kein MSAA. Der Boden verzichtet auf die Normal Map und nutzt eine Lampenprobe, das Publikum verzichtet auf Klatschen und Einzelstile. Hält ein Gerät 26 Bilder pro Sekunde über 6 Sekunden nicht, sinkt die 3D-Auflösung in Stufen bis auf 62 %, das fängt auch Drosselung durch Wärme ab.
 
 ![Vergleich](mobil/vergleich_desktop_mobil.jpg)
 

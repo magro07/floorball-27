@@ -38,11 +38,17 @@ const BIND_ACTIONS := [
 	{"id": "spin", "name": "Drehung", "pad": true, "group": "move"},
 	{"id": "drag", "name": "Ball vorbeiziehen", "pad": true, "group": "move"},
 	{"id": "backhand", "name": "Rückhand", "pad": true, "group": "move"},
+	{"id": "bauer", "name": "Bauerntrick", "pad": true, "group": "move"},
+	{"id": "bank", "name": "Bandenpass", "pad": true},
+	{"id": "line_change", "name": "Reihenwechsel", "pad": true},
+	{"id": "pull_keeper", "name": "Torwart raus", "pad": true},
 ]
+const NEW_BINDINGS := ["bauer", "bank", "line_change", "pull_keeper"]  ## Später dazugekommen
 const DEFAULT_KEYS := {
 	"up": KEY_W, "down": KEY_S, "left": KEY_A, "right": KEY_D, "sprint": KEY_SHIFT,
 	"pass": KEY_J, "shot": KEY_K, "lob": KEY_L, "through": KEY_U, "switch": KEY_Q,
 	"shot_fake": KEY_I, "zorro": KEY_O, "tunnel": KEY_P, "spin": KEY_N, "drag": KEY_M, "backhand": KEY_H,
+	"bauer": KEY_B, "bank": KEY_E, "line_change": KEY_R, "pull_keeper": KEY_T,
 }
 ## Gamepad: Werte unter PAD_AXIS sind JoyButton, ab PAD_AXIS Achsen (PAD_AXIS + JoyAxis).
 const PAD_AXIS := 200
@@ -53,6 +59,7 @@ const DEFAULT_PADS := {
 	"shot_fake": PAD_AXIS + JOY_AXIS_TRIGGER_LEFT, "spin": JOY_BUTTON_RIGHT_SHOULDER,
 	"tunnel": JOY_BUTTON_LEFT_STICK, "drag": JOY_BUTTON_RIGHT_STICK,
 	"zorro": -1, "backhand": -1,
+	"bauer": JOY_BUTTON_DPAD_RIGHT, "bank": JOY_BUTTON_DPAD_LEFT, "line_change": JOY_BUTTON_DPAD_DOWN, "pull_keeper": JOY_BUTTON_DPAD_UP,
 }
 
 const TEAMS_PATH := "res://assets/data/teams.json"
@@ -417,6 +424,11 @@ func _simulate_round(user_result: Array, goals: Array) -> void:
 
 ## Ergebnis einer CPU-Partie. Hängt nur vom Samen ab: Die Zwischenstände in der Drittelpause
 ## und das spätere Ergebnis stimmen dadurch überein. periods: Drittel jedes Tores je Team.
+## Letztes Spiel eines Wettbewerbs mit Finale. Ligen entscheidet die Tabelle: Bisher setzt keiner
+## season.has_final, ein Pokal oder Playoffs bekämen damit die Finalhalle.
+func is_final_game() -> bool:
+	return bool(season.get("has_final", false)) and int(season.round) >= (season.rounds as Array).size() - 1
+
 ## Stärke eines Vereins, in der Karriere mit den Transfers aus dem Spielstand.
 func rating_of(idx: int) -> float:
 	var r: float = teams[idx].rating
@@ -784,7 +796,8 @@ func _load_settings() -> void:
 	var d := default_settings()
 	settings.difficulty = clampi(int(settings.difficulty), 0, LEVELS.size() - 1)
 	settings.length_idx = clampi(int(settings.length_idx), 0, LENGTHS.size() - 1)
-	settings.quality = clampi(int(settings.quality), 0, 2)
+	settings.quality = clampi(int(settings.quality), -1, 2)  # -1 Mobilstufe, siehe platform.gd
+	_free_new_bindings()
 	for k: String in ["music", "sound", "sfx", "crowd", "assist_shot", "assist_pass"]:
 		settings[k] = clampf(float(settings[k]), 0.0, 1.0)
 	if not settings.camera in CAMERAS:
@@ -819,7 +832,7 @@ func apply_video() -> void:
 		return
 	var vp := get_viewport()
 	var q := int(settings.quality)
-	vp.msaa_3d = Viewport.MSAA_DISABLED if q == 0 else Viewport.MSAA_2X
+	vp.msaa_3d = Viewport.MSAA_DISABLED if q <= 0 else Viewport.MSAA_2X
 	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if q > 0 else Viewport.SCREEN_SPACE_AA_DISABLED
 	var parts: PackedStringArray = String(settings.resolution).split("x")
 	var want := Vector2i(int(parts[0]), int(parts[1]))
@@ -858,6 +871,17 @@ func pad_down(pad: int, action: String) -> bool:
 		return Input.get_joy_axis(pad, (b - PAD_AXIS) as JoyAxis) > AXIS_THRESHOLD
 	return Input.is_joy_button_pressed(pad, b as JoyButton)
 
+## Alte Einstellungen: Hat jemand die Standardtaste einer neuen Aktion schon vergeben, bleibt sie dort,
+## die neue Aktion ist dann frei und lässt sich unter „Tasten“ belegen.
+func _free_new_bindings() -> void:
+	var keys: Dictionary = settings.bindings.key
+	var pads: Dictionary = settings.bindings.pad
+	for n: String in NEW_BINDINGS:
+		if not keys.has(n) and BIND_ACTIONS.any(func(a): return a.id != n and not NEW_BINDINGS.has(a.id) and key_for(a.id) == DEFAULT_KEYS[n]):
+			keys[n] = 0
+		if not pads.has(n) and BIND_ACTIONS.any(func(a): return a.pad and a.id != n and not NEW_BINDINGS.has(a.id) and pad_for(a.id) == DEFAULT_PADS[n]):
+			pads[n] = -1
+
 ## Belegt eine Taste. Liegt sie schon auf einer anderen Aktion, tauschen beide; gibt diese Aktion zurück.
 func bind_key(action: String, code: int) -> String:
 	var other := ""
@@ -893,6 +917,7 @@ func action_name(action: String) -> String:
 
 func key_label(code: int) -> String:
 	match code:
+		0: return "frei"
 		KEY_SHIFT: return "Umschalt"
 		KEY_CTRL: return "Strg"
 		KEY_ALT: return "Alt"
@@ -915,7 +940,8 @@ func pad_label(code: int) -> String:
 		return {JOY_AXIS_TRIGGER_LEFT: "LT", JOY_AXIS_TRIGGER_RIGHT: "RT"}.get(code - PAD_AXIS, "Achse")
 	return {JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY_BUTTON_Y: "Y",
 		JOY_BUTTON_LEFT_SHOULDER: "LB", JOY_BUTTON_RIGHT_SHOULDER: "RB",
-		JOY_BUTTON_LEFT_STICK: "L3", JOY_BUTTON_RIGHT_STICK: "R3"}.get(code, "Taste %d" % code)
+		JOY_BUTTON_LEFT_STICK: "L3", JOY_BUTTON_RIGHT_STICK: "R3", JOY_BUTTON_DPAD_UP: "Kreuz hoch", JOY_BUTTON_DPAD_DOWN: "Kreuz runter",
+		JOY_BUTTON_DPAD_LEFT: "Kreuz links", JOY_BUTTON_DPAD_RIGHT: "Kreuz rechts"}.get(code, "Taste %d" % code)
 
 ## Kurzform für Einblendungen, passend zum zuletzt benutzten Gerät.
 func input_label(action: String) -> String:
