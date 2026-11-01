@@ -230,15 +230,24 @@ func _shot_swipes() -> void:
 	sim.event.disconnect(_on_event)
 
 func _pass_button() -> void:
-	await _give_ball()
 	var n := [0]
 	var fn := func(k: String, _d: Dictionary) -> void:
 		if k == "pass":
 			n[0] += 1
 	sim.event.connect(fn)
-	_touch(1, pad.place.pass, true)
-	await _wait(0.3)
-	_ok("Halten lädt auf", hc.charge > 0.1, "%.2f" % hc.charge)
+	var loaded := -1.0
+	for attempt in 4:
+		await _give_ball()
+		_touch(1, pad.place.pass, true)
+		await _wait(0.3)
+		loaded = hc.charge
+		print("     Pass Versuch %d: Ladung %.2f, Phase %d, am Ball %s" % [attempt + 1, loaded, sim.phase, str(sim.ball.owner == hc.sel)])
+		if loaded > 0.1:
+			break
+		_touch(1, pad.place.pass, false)  # Abpfiff oder Ballverlust während des Haltens
+		await _frames(4)
+		n[0] = 0
+	_ok("Halten lädt auf", loaded > 0.1, "%.2f" % loaded)
 	await _save("laden")
 	_touch(1, pad.place.pass, false)
 	await _frames(8)
