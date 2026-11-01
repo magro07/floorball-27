@@ -100,6 +100,10 @@ func _run() -> void:
 		await _perf(root3)
 		quit()
 		return
+	if "--perf2" in OS.get_cmdline_user_args():
+		await _perf2(root3)
+		quit()
+		return
 	if "--lod" in OS.get_cmdline_user_args():
 		await _lod(root3)
 		quit()
@@ -146,6 +150,48 @@ func _perf(root3: Node3D) -> void:
 				v.advance(dt)
 		var ms := float(Time.get_ticks_usec() - t0) / 1000.0 / 300.0
 		print("%s: %.2f ms je Bild für 12 Figuren" % [label, ms])
+
+## Wie _perf, aber mit echten Bildern: enthält die Skelett-Aktualisierung der Engine.
+func _perf2(root3: Node3D) -> void:
+	var figs: Array[PlayerVisual] = []
+	var count := 12
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--count="):
+			count = int(a.get_slice("=", 1))
+	for i in count:
+		figs.append(_make(root3))
+	var cam := Camera3D.new()
+	root3.add_child(cam)
+	cam.look_at_from_position(Vector3(10, 20, 30), Vector3(10, 0, 0), Vector3.UP)
+	var host := _Driver.new()
+	host.figs = figs
+	if "--hide" in OS.get_cmdline_user_args():
+		cam.look_at_from_position(Vector3(10, 20, -300), Vector3(10, 20, -600), Vector3.UP)
+	root3.add_child(host)
+	await create_timer(1.0).timeout
+	var sum := 0.0
+	var n := 0
+	for f in 180:
+		await process_frame
+		sum += Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
+		n += 1
+	print("process_ms im Mittel: %.2f, Mixer im Mittel %.2f ms" % [sum / n, host.ms / maxf(host.n, 1)])
+
+class _Driver extends Node:
+	var figs: Array[PlayerVisual]
+	var ms := 0.0
+	var n := 0
+	var t := 0.0
+	func _process(dt: float) -> void:
+		t += dt
+		var t0 := Time.get_ticks_usec()
+		for i in figs.size():
+			var v := figs[i]
+			v.pose_at(Vector2(i * 2 + sin(t) * 3, cos(t + i) * 3), t + i)
+			v.play("dribble", 1.0)
+			v.advance(dt)
+		ms += float(Time.get_ticks_usec() - t0) / 1000.0
+		n += 1
 
 ## Dreiecke je Entfernung im echten Renderer.
 func _lod(root3: Node3D) -> void:
