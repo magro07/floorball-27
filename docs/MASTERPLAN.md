@@ -3,6 +3,16 @@
 Ziel: Aus dem Prototyp wird ein richtig gutes, spielbares Spiel auf dem Niveau eines kleinen EA-FC-/NHL-Ablegers.
 Die Master-Session plant, prüft jeden Zweig selbst und führt die Ergebnisse auf `main` zusammen. Sub-Sessions liefern nur auf ihrem eigenen Zweig.
 
+## Festlegungen von Max
+
+- Engine bleibt Godot, Open Source ist ausdrücklich gewollt. Kein Wechsel zu Unity oder Unreal.
+- Blender ist das Werkzeug für alles Sichtbare in 3D: Modelle, Rigging, Animationen, Halle, Ball. Nichts Sichtbares wird als grobe Godot-Grundform gelöst, wenn es als Blender-Asset besser wird.
+- Oberste Priorität haben Animationen, Aussehen und Verhalten der Spieler. Das reicht im Prototyp noch nicht. Maßstab ist, wie Floorball in echt aussieht und wie EA FC oder NHL sich anfühlen.
+
+## Arbeitsordner
+
+Jede Session arbeitet ausschließlich in `/home/max/Floorballspiel-wt/<session>` auf dem gleichnamigen Zweig. Der Ordner `/home/max/Floorballspiel` gehört der Master-Session und wird von Sub-Sessions nie verändert. Alle Pfade im Auftrag gelten relativ zum eigenen Arbeitsordner, und jeder Godot-Aufruf nutzt `--path` auf diesen Ordner. Der Shell-Ordner wird zwischen Befehlen zurückgesetzt, also absolute Pfade verwenden.
+
 ## Bereiche und Dateihoheit
 
 Jede Datei gehört genau einer Session. Fremde Dateien werden nicht angefasst. Wer dort etwas braucht, schreibt es in den Abschlussbericht unter „Bedarf an andere Bereiche“ oder fragt die Master-Session.
@@ -29,7 +39,7 @@ Jede Datei gehört genau einer Session. Fremde Dateien werden nicht angefasst. W
 ## Regeln für alle Sessions
 
 - Max nicht fragen. Entscheidungen selbst treffen und begründen. Bei echten Sperren der Master-Session schreiben.
-- Ressourcengrenze: Der Laptop wird nie über 50 % belastet. Godot-Importe, Blender und Tests über eine Minute nur mit `~/.cache/brise-test/build.sh <befehl>` (nacheinander per Sperre). Kurze Tests mit `~/.cache/brise-test/run.sh <befehl>`. Nichts Schweres, solange Roblox Studio läuft. Keine Dauerläufe, keine Bilderfarmen.
+- Ressourcengrenze: Der Laptop wird nie über 75 % belastet (9 Kerne, 11 GB über den Slice). Godot-Importe und Blender-Builds nur mit `~/.cache/brise-test/build.sh <befehl>` (nacheinander per Sperre). Tests und Standbilder mit `~/.cache/brise-test/run.sh <befehl>`. Nichts Schweres, solange Roblox Studio läuft. Keine Dauerläufe, keine Bilderfarmen.
 - Max arbeitet eventuell am Rechner: Keine sichtbaren Fenster öffnen. Standbilder nur über `xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --rendering-driver vulkan --resolution 1280x720 -- --demo --shot=<pfad> --at=<sekunden>`. Unter Xvfb sind die FPS-Werte falsch.
 - Ein neuer Worktree hat keinen `.godot`-Ordner: Zuerst `godot --headless --path . --import` über `build.sh`.
 - Fremde Assets nur mit eindeutiger CC0-Lizenz und Quellenangabe in `docs/QUELLEN.md`-Abschnitt des Berichts. Kein Rippen aus kommerziellen Spielen.
