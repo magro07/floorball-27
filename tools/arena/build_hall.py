@@ -955,7 +955,7 @@ class Hall:
             vc.beam((x, Y_T + 0.2, z), (x * 0.4, 19.2, z * 0.4), 0.025, "truss_steel", 4)
         self.done(vc, merge=False)
 
-    # ---- Bank, Strafbank, Zeitnehmer. Gebaut auf z+, bei Bankseite fern gespiegelt.
+    # ---- Bank, Strafbank, Zeitnehmer. Gebaut auf z+, bei Bankseite fern um 180 Grad gedreht.
     def school_bench(self, bn, cx, z, yaw, L=3.0):
         c, s = math.cos(yaw), math.sin(yaw)
         def Q(lx, y, lz):
@@ -1010,8 +1010,9 @@ class Hall:
             tk.box((x - 0.03, 0, 11.68), (x + 0.03, 0.44, 11.74), "bench_frame", 1.0, faces="xXzZ")
             tk.box((x - 0.2, TH, 10.9), (x + 0.2, TH + 0.02, 11.15), "chair_black", 1.0)
         if self.H["bench"] < 0:
+            # Gedreht, nicht gespiegelt: Die Schrift am Tisch bleibt lesbar.
             for m in (bn, cloth, tk):
-                m.mirror_z()
+                m.verts = [(-p[0], p[1], -p[2]) for p in m.verts]
         self.done(bn)
         self.done(cloth, smooth=70)
         self.done(tk)

@@ -96,6 +96,11 @@ func _enter_tree() -> void:
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	DirAccess.make_dir_recursive_absolute(dir)
 
+func _box_info(q: SimPlayer) -> void:
+	await get_tree().process_frame
+	if m.stage.box_figures.has(q):
+		print("dev: Strafbank ", q.name_, " bei ", m.stage.box_figures[q].position)
+
 ## Zählt Bilder, in denen die Kamera außerhalb des Raums steht: Dann sähe sie durch eine Wand.
 func _room_check() -> void:
 	var h: Dictionary = m.stage.hall
@@ -126,6 +131,7 @@ func _process(dt: float) -> void:
 				q.penalty_left = 90.0
 				q.active = false
 				print("dev: Strafe ", q.name_, " Team ", q.team)
+				call_deferred("_box_info", q)
 	if end_at >= 0.0 and t > end_at:
 		end_at = -1.0
 		m.sim.clock = 0.2

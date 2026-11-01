@@ -162,7 +162,7 @@ func _intro() -> void:
 	overlay.letterbox(true, 0.01)
 	var t0: Dictionary = sim.teams[0]
 	var t1: Dictionary = sim.teams[1]
-	overlay.title("%s  –  %s" % [t0.name, t1.name], "%s, %s" % [t0.get("arena", ""), t0.city], 2.8)
+	overlay.title("%s  –  %s" % [t0.name, t1.name], "%s, %s" % [m.stage.venue(), t0.city], 2.8)
 	scene = "intro"
 	_run([
 		{"name": "halle", "len": 4.2, "cam": _shot_hall},

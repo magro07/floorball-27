@@ -40,6 +40,13 @@ var cheer_hold := [0.0, 0.0]
 var gasp := 0.0
 var board: ArenaBoard
 
+## Name der Spielstätte: das Heimteam zu Hause, sonst der Name des Hallentyps.
+func venue() -> String:
+	var arena := String(home.get("arena", ""))
+	if arena != "" and data().teams.get(str(int(home.get("id", 0))), "") == hall_id:
+		return arena
+	return String(hall.name)
+
 ## Alle Hallen samt Teamzuordnung.
 static func data() -> Dictionary:
 	if _data.is_empty():
@@ -187,6 +194,9 @@ func _build_hall() -> void:
 	board = ArenaBoard.new()
 	add_child(board)
 	board.setup(home, away)
+	# Spielt das Heimteam nicht zu Hause, nennt die Tafel die gewählte Halle.
+	if not home.is_empty() and venue() != String(home.get("arena", "")):
+		board.title.text = venue()
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.albedo_texture = board.texture()

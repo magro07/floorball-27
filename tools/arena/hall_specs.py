@@ -218,7 +218,7 @@ HALLS = {
                  + [[-24 + i * 8, s * 33.0, 1.8, 1.2] for i in range(7) for s in (-1, 1)],
         "lamp_half": 64.0, "lamp_y": 14.0,
         "light": {"ambient": "#cfd8e8", "energy": 0.42, "key": "#fff6ea", "key_energy": 0.92, "key_rot": [-79, 24], "shadow": 0.72, "tone": "filmic",
-                  "saturation": 0.98, "contrast": 1.05, "background": "#05070c", "floods": True, "fog": 0.0028, "lamp_gain": 1.0},
+                  "saturation": 0.98, "contrast": 1.05, "background": "#05070c", "lamp_gain": 0.65},
         "sound": {"rt60": 3.2, "size": 1.0, "bright": 0.4, "note": "große Halle mit vielen Menschen, PA-Stimme"},
     },
 }
