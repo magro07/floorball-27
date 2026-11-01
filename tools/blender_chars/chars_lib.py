@@ -889,8 +889,9 @@ class Rig:
                 wrist = G - Y * GRIP_Y - pn * GRIP_PN
                 b, c, n, y1, y2, over = limb(sh, wrist, pole, l1, l2)
                 t = y2 - d * y2.dot(d)
-                # etwas Ueberstreckung ist natuerlich; Y folgt dem Unterarm
-                Y = (Y * 0.35 + t.normalized() * 0.65).normalized()
+                # etwas Ueberstreckung ist natuerlich; Y folgt dem Unterarm. t nicht normieren:
+                # liegt der Schaft fast in Unterarmrichtung, waere t reines Rauschen und die Hand wuerde kreiseln
+                Y = (Y * 0.35 + t * 0.65).normalized()
             X = Y.cross(d).normalized()
             pn = X * sg
             wrist = G - Y * GRIP_Y - pn * GRIP_PN
@@ -954,6 +955,8 @@ class Rig:
                 Mh_rot.translation = c
             rel = (Mfo.to_3x3().inverted() @ Mh_rot.to_3x3()).to_quaternion()
             tw = (_twist_y(rel) + math.pi) % (2 * math.pi) - math.pi
+            # Weich begrenzt und periodisch: Bei +-180 Grad gaebe es sonst einen Sprung im Unterarm
+            tw = 1.15 * math.sin(tw)
             lo = l2 * 0.5
             Mtw = Mfo @ Matrix.Rotation(tw * 0.8, 4, "Y")
             Mtw.translation = b + y2 * lo

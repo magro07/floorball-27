@@ -88,7 +88,7 @@ func _dress(root: Node, mats: Dictionary, look: Dictionary, woman: bool, bare :=
 	_collect_meshes(root, meshes)
 	for mi in meshes:
 		var n := String(mi.name)
-		var keep := n == want_body or n == "head" or n == want_hair or n == "mask" or (n == "stick" and not bare)
+		var keep := n == want_body or n == "head" or n == want_hair or n == "mask" or (n == "schlaeger" and not bare)
 		if not keep:
 			mi.get_parent().remove_child(mi)
 			mi.free()

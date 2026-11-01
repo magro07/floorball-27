@@ -593,7 +593,8 @@ def add_referee(rig):
     clip_keys(rig, "r_freehit", [(0, B), (8, fr), (34, fr), (44, B)], 44)
     # Strafe: Arm senkrecht hoch, zwei Finger stehen fuer zwei Minuten
     pn = merge(B, wL=(0.22, -0.06, 1.98), eL=(1, 0.3, 0), head=(-4, 0, 8))
-    clip_keys(rig, "r_penalty", [(0, B), (9, pn), (46, pn), (58, B)], 58)
+    pm = merge(B, wL=(0.66, -0.14, 1.28), eL=(0.8, 0.3, -0.6))
+    clip_keys(rig, "r_penalty", [(0, B), (5, pm), (10, pn), (46, pn), (52, pm), (60, B)], 60)
     # Bully: gebueckt, Ball legen
     fo = merge(B, T(0, 44), hip=(0, 0.10, 0.80), wR=(-0.10, -0.62, 0.42), wL=(0.28, -0.20, 0.90), kL=(0.5, -1, 0), kR=(-0.5, -1, 0))
     clip_keys(rig, "r_faceoff", [(0, B), (10, fo), (24, fo), (34, B)], 34)

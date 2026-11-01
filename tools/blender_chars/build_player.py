@@ -32,7 +32,7 @@ def build_mesh():
     obs = [body(arm, "m", mats, ao=not QUICK)]
     # Schlaeger als eigenes Objekt: Schiedsrichter und Bankfiguren lassen ihn weg
     ob_s, ob_b = stick_mesh(arm.data.bones["stick"].matrix_local)
-    stick = assemble("stick", [ob_s, ob_b], arm, mats, ao=False)
+    stick = assemble("schlaeger", [ob_s, ob_b], arm, mats, ao=False)
     print("TOTAL TRIS stick", tri_count(stick))
     obs.append(stick)
     if not QUICK:

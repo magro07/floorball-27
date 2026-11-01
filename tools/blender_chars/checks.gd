@@ -100,6 +100,10 @@ func _run() -> void:
 		await _perf(root3)
 		quit()
 		return
+	if "--jumps" in OS.get_cmdline_user_args():
+		await _jumps(root3)
+		quit()
+		return
 	if "--perf2" in OS.get_cmdline_user_args():
 		await _perf2(root3)
 		quit()
@@ -150,6 +154,43 @@ func _perf(root3: Node3D) -> void:
 				v.advance(dt)
 		var ms := float(Time.get_ticks_usec() - t0) / 1000.0 / 300.0
 		print("%s: %.2f ms je Bild für 12 Figuren" % [label, ms])
+
+## Knicke und Sprünge: größter Winkelsprung je Frame und je Knochen, Naht der Schleifen.
+func _jumps(root3: Node3D) -> void:
+	for keeper in [false, true]:
+		var v := _make(root3, keeper)
+		await process_frame
+		var sk: Skeleton3D = v.get("_skel")
+		var clips: Dictionary = v.get("_clips")
+		var bad := 0
+		for nm: String in clips:
+			var c = clips[nm]
+			var a: Animation = c.anim
+			var worst := 0.0
+			var who := ""
+			var seam := 0.0
+			for b in sk.get_bone_count():
+				var tr: int = c.rot[b]
+				if tr < 0:
+					continue
+				var last := a.rotation_track_interpolate(tr, 0.0)
+				var first := last
+				var t := 1.0 / 30.0
+				while t <= a.length + 0.001:
+					var q := a.rotation_track_interpolate(tr, minf(t, a.length - 0.0005))
+					var ang := rad_to_deg(q.angle_to(last))
+					if ang > worst:
+						worst = ang
+						who = sk.get_bone_name(b)
+					last = q
+					t += 1.0 / 30.0
+				if c.looped:
+					seam = maxf(seam, rad_to_deg(first.angle_to(last)))
+			var flag := worst > 50.0 or seam > 8.0
+			if flag:
+				bad += 1
+				print("%-18s Sprung %5.1f° an %-14s Naht %4.1f°" % [nm, worst, who, seam])
+		print("Clips: ", clips.size(), " auffällig: ", bad)
 
 ## Wie _perf, aber mit echten Bildern: enthält die Skelett-Aktualisierung der Engine.
 func _perf2(root3: Node3D) -> void:

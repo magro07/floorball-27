@@ -70,8 +70,8 @@ def add_clips(rig):
                fR=tuck(-0.14, y=0.38), kR=(-0.4, -1, -0.9),
                wL=(0.86, -0.26, 0.12), wR=(0.02, -0.42, 0.62), eL=(0.6, 0.8, 0.9), eR=(-0.9, 0.3, -0.5))
     lo_m = merge(G, hip=(0.16, 0.01, 0.42), hipR=(5, 14, 4), chest=(7, 8, 4), wL=(0.62, -0.36, 0.34), wR=(-0.12, -0.42, 0.66), fL=(0.62, 0.10, 0.07, 80, 20, 40))
-    clip_keys(rig, "g_save_low_L", [(0, G), (3, lo_m), (6, lo), (18, lo), (24, lo_m), (34, G)], 34)
-    clip_keys(rig, "g_save_low_R", [(0, G), (3, mirror(lo_m)), (6, mirror(lo)), (18, mirror(lo)), (24, mirror(lo_m)), (34, G)], 34)
+    clip_keys(rig, "g_save_low_L", [(0, G), (4, lo_m), (8, lo), (18, lo), (24, lo_m), (34, G)], 34)
+    clip_keys(rig, "g_save_low_R", [(0, G), (4, mirror(lo_m)), (8, mirror(lo)), (18, mirror(lo)), (24, mirror(lo_m)), (34, G)], 34)
 
     # Hoch links: aufrichten auf die Knie, Arm streckt sich nach oben-aussen
     hi = merge(G, hip=(0.16, -0.02, 0.60), hipR=(-4, 20, 4), spine=(-2, 12, 4), chest=(-2, 14, 8), neck=(0, -8, 10), head=(-6, -10, 16),
