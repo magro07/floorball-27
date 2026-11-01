@@ -30,6 +30,8 @@ class MB:
     def __init__(self, name):
         self.name = name
         self.verts, self.faces, self.uvs, self.mats, self.matnames = [], [], [], [], []
+        self.uv2s = []          # Zweite UV-Ebene: Gewichte für Laufzeit-Shader
+        self.w = (0.0, 0.0)     # Gewicht neuer Flächen: Paar oder Funktion(Punkt)
 
     def _mi(self, m):
         if m not in self.matnames:
@@ -49,6 +51,7 @@ class MB:
         self.verts += pts
         self.faces.append(tuple(range(i, i + len(pts))))
         self.uvs.append(uvs)
+        self.uv2s.append([self.w(p) if callable(self.w) else self.w for p in pts])
         self.mats.append(self._mi(mat))
 
     def quad(self, a, b, c, d, mat, hint=None, uv=((0, 1), (1, 1), (1, 0), (0, 0))):
@@ -86,6 +89,17 @@ class MB:
             self.quad(v_add(p, o1), v_add(p, o2), v_add(q, o2), v_add(q, o1), mat, n,
                       ((i / sides, 0), ((i + 1) / sides, 0), ((i + 1) / sides, l / uvs), (i / sides, l / uvs)))
 
+    def w_used(self):
+        return (w != (0.0, 0.0) for f in self.uv2s for w in f)
+
+    def mirror_z(self):
+        """Spiegelt alles an z = 0, Flächenumlauf bleibt nach außen gerichtet."""
+        self.verts = [(p[0], p[1], -p[2]) for p in self.verts]
+        for i, f in enumerate(self.faces):
+            self.faces[i] = tuple(reversed(f))
+            self.uvs[i] = list(reversed(self.uvs[i]))
+            self.uv2s[i] = list(reversed(self.uv2s[i]))
+
     def tris(self):
         return sum(len(f) - 2 for f in self.faces)
 
@@ -102,6 +116,12 @@ class MB:
             for k in range(poly.loop_total):
                 u, v = self.uvs[fi][k]
                 uv.data[poly.loop_start + k].uv = (u, 1.0 - v)
+        if any(self.w_used()):
+            uv2 = me.uv_layers.new(name="UV2")
+            li = 0
+            for fi, poly in enumerate(me.polygons):
+                for k in range(poly.loop_total):
+                    uv2.data[poly.loop_start + k].uv = self.uv2s[fi][k]
         for m in self.matnames:
             me.materials.append(materials[m])
         if merge:
@@ -170,6 +190,7 @@ def material(name, tex=None, rough=0.7, metal=0.0, color=(0.8, 0.8, 0.8), emis=N
 
 
 def export(path, jpeg=True, tangents=True):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
     bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_image_format="JPEG" if jpeg else "AUTO",
                               export_jpeg_quality=90, export_yup=True, export_tangents=tangents,
                               export_cameras=False, export_lights=False, export_animations=False)

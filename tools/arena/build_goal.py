@@ -1,5 +1,6 @@
 """assets/models/goal.glb: Ursprung Mitte Torlinie auf dem Boden, Öffnung +X, Tiefe nach -X.
-Innenmaß 1,60 x 1,15 m, Bodentiefe 0,65 m, obere Tiefe 0,42 m. Nodes: "frame", "net"."""
+Innenmaß 1,60 x 1,15 m, Bodentiefe 0,65 m, obere Tiefe 0,42 m. Nodes: "frame", "net".
+UV2.x des Netzes = Bewegungsfreiheit (0 am Rahmen, 1 in der Feldmitte) für net.gdshader."""
 import math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
@@ -82,18 +83,20 @@ def panel(c00, c10, c11, c01, bulge, nx=7, ny=7):
     for i in range(nx):
         for j in range(ny):
             u0, u1, v0, v1 = i / nx, (i + 1) / nx, j / ny, (j + 1) / ny
+            pts = {P(u, v): math.sin(u * math.pi) * math.sin(v * math.pi) for u, v in ((u0, v0), (u1, v0), (u1, v1), (u0, v1))}
+            net.w = lambda p: (pts[p], 0.0)
             net.quad(P(u0, v0), P(u1, v0), P(u1, v1), P(u0, v1), "goal_net", None,
                      ((u0 * lu / T, v0 * lv / T), (u1 * lu / T, v0 * lv / T), (u1 * lu / T, v1 * lv / T), (u0 * lu / T, v1 * lv / T)))
 
 
 Wn = W - 0.004
 # Rückwand (schräg), Dach, Seiten
-panel((-D, Y, -Wn), (-D, Y, Wn), (-DT, H, Wn), (-DT, H, -Wn), (-0.05, -0.012, 0), 8, 7)
-panel((0, H, -Wn), (0, H, Wn), (-DT, H, Wn), (-DT, H, -Wn), (0, -0.035, 0), 8, 3)
+panel((-D, Y, -Wn), (-D, Y, Wn), (-DT, H, Wn), (-DT, H, -Wn), (-0.05, -0.012, 0), 18, 14)
+panel((0, H, -Wn), (0, H, Wn), (-DT, H, Wn), (-DT, H, -Wn), (0, -0.035, 0), 18, 6)
 for s in (-1, 1):
     panel((0, Y, s * Wn), (-D, Y, s * Wn), (-D, Y, s * Wn), (0, Y, s * Wn), (0, 0, 0), 1, 1) if False else None
     # Seite als Viereck: vorn unten, hinten unten, oben hinten, oben vorn
-    panel((0, Y, s * Wn), (-D, Y, s * Wn), (-DT, H, s * Wn), (0, H, s * Wn), (0, -0.01, s * 0.03), 4, 7)
+    panel((0, Y, s * Wn), (-D, Y, s * Wn), (-DT, H, s * Wn), (0, H, s * Wn), (0, -0.01, s * 0.03), 8, 14)
 # Bodennetz nicht vorhanden: Ball rollt frei bis zur Rückwand
 net.build(MATS, smooth=60, merge=True)
 print("TRIS frame", fr.tris(), "net", net.tris())

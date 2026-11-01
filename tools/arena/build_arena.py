@@ -475,7 +475,8 @@ for x, z in ((-2.6, -2.6), (2.6, -2.6), (2.6, 2.6), (-2.6, 2.6)):
     vc.beam((x, Y_T + 0.2, z), (x * 0.4, 19.2, z * 0.4), 0.025, "truss_steel", 4)
 vc.build(MATS, merge=False)
 
-# ------------------------------------------------------------------ Bänke und Nebenflächen (z+)
+# ------------------------------------------------------------------ Bänke und Nebenflächen
+# Gebaut auf z+, danach gespiegelt: Sie liegen wie im Fernsehen gegenüber der Hauptkamera.
 bn = MB("benches")
 for sx in (-1, 1):
     x0, x1 = sorted((sx * 3.7, sx * 14.3))
@@ -497,16 +498,13 @@ for sx in (-1, 1):
     for k in range(9):
         x = rx + 0.1 + k * 0.18
         bn.beam((x, 0.05, 13.12), (x + 0.02, 1.0, 13.26), 0.012, "chair_black", 3)
+bn.mirror_z()
 bn.build(MATS)
 
-# ------------------------------------------------------------------ Zeitnehmer-Tisch (z+, Mitte)
+# ------------------------------------------------------------------ Zeitnehmer-Tisch (Mitte)
 tk = MB("timekeeper")
 TX, Z0, Z1, TH = 2.6, 10.55, 11.35, 0.78
 tk.box((-TX, TH - 0.04, Z0), (TX, TH, Z1), "table_wood", 1.0)
-# Front zum Feld: Liga-Tafel aus dem Bandenatlas (Text von innen lesbar)
-u0, u1, v0, v1 = panel_uv(10)
-tk.quad((TX, 0.04, Z0 - 0.01), (-TX, 0.04, Z0 - 0.01), (-TX, TH, Z0 - 0.01), (TX, TH, Z0 - 0.01), "table_front", (0, 0, -1),
-        ((u0 + (u1 - u0) * 0.08, v1), (u1 - (u1 - u0) * 0.08, v1), (u1 - (u1 - u0) * 0.08, v0), (u0 + (u1 - u0) * 0.08, v0)))
 for x in (-TX + 0.1, TX - 0.14):
     tk.box((x, 0, Z0 + 0.1), (x + 0.04, TH - 0.04, Z1 - 0.1), "bench_frame", 1.0, faces="xXzZ")
 for x in (-1.5, 0.0, 1.5):
@@ -522,6 +520,11 @@ for x in (-1.5, 0.0, 1.5):
 for sx in (-1, 1):
     x0, x1 = sorted((sx * 2.75, sx * 3.55))
     tk.box((x0, 0.0, 10.55), (x1, 0.45, 11.0), "chair_black", 1.0, faces="xXYzZ")
+tk.mirror_z()
+# Front zum Feld: Liga-Tafel aus dem Bandenatlas, nach dem Spiegeln gesetzt, damit die Schrift lesbar bleibt.
+u0, u1, v0, v1 = panel_uv(10)
+tk.quad((-TX, 0.04, -Z0 + 0.01), (TX, 0.04, -Z0 + 0.01), (TX, TH, -Z0 + 0.01), (-TX, TH, -Z0 + 0.01), "table_front", (0, 0, 1),
+        ((u0 + (u1 - u0) * 0.08, v1), (u1 - (u1 - u0) * 0.08, v1), (u1 - (u1 - u0) * 0.08, v0), (u0 + (u1 - u0) * 0.08, v0)))
 tk.build(MATS)
 
 # ------------------------------------------------------------------ Banner an beiden Längswänden

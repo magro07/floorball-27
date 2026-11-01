@@ -117,7 +117,7 @@ def floor_logo():
 
 
 def make_floor():
-    base = np.array([0.098, 0.300, 0.590], np.float32)   # sRGB-Blau
+    base = np.array([0.088, 0.235, 0.455], np.float32)   # sRGB-Blau eines Sportbodens
     lf = noise(FH, FW, 2.2, lo=1, hi=30, seed=1)
     mf = noise(FH, FW, 1.2, lo=30, hi=400, seed=2)
     hf = noise(FH, FW, 0.2, lo=400, seed=3)
@@ -126,7 +126,7 @@ def make_floor():
     strip = np.floor(y / 2.0).astype(int)
     strip_val = np.random.default_rng(5).normal(0, 1, 12)[strip][:, None]
     seam = (np.abs((y / 2.0) % 1 - 0.0) < 0.0035)[:, None] * 0.018
-    bright = 1 + 0.014 * lf + 0.009 * mf + 0.010 * hf + 0.005 * strip_val
+    bright = 1 + 0.006 * lf + 0.004 * mf + 0.008 * hf + 0.004 * strip_val
     # Abrieb: Laufwege heller und stumpfer in der Spielfeldmitte und vor den Toren
     uu, vv = np.meshgrid((np.arange(FW, dtype=np.float32) + .5) / FW * 40 - 20,
                          (np.arange(FH, dtype=np.float32) + .5) / FH * 20 - 10)
@@ -134,7 +134,7 @@ def make_floor():
     for sx in (-1, 1):
         wear += np.exp(-(((uu - sx * 14) ** 2) / 22 + vv ** 2 / 12))
     wn = np.clip(noise(FH, FW, 1.6, lo=20, hi=500, seed=7) * 0.5 + 0.5, 0, 1)
-    wear = wear * wn * 0.7
+    wear = wear * wn * 0.42
     rgb = base[None, None, :] * bright[..., None]
     rgb = rgb + wear[..., None] * np.array([0.022, 0.03, 0.04], np.float32)
     rgb = rgb - seam[..., None] * np.array([0.6, 0.8, 1.0], np.float32)
@@ -160,7 +160,7 @@ def make_floor():
     save(rgb, "floor_albedo.png")
 
     # Rauheit (halbe Auflösung): lackierter Boden, Linien etwas glatter, Abrieb stumpfer
-    r_ = 0.34 + 0.018 * lf + 0.02 * mf + 0.012 * hf + 0.11 * wear - 0.05 * lines + 0.06 * st
+    r_ = 0.25 + 0.016 * lf + 0.018 * mf + 0.010 * hf + 0.13 * wear - 0.05 * lines + 0.06 * st
     im = Image.fromarray(np.clip(r_ * 255, 0, 255).astype(np.uint8)).resize((2048, 1024), Image.LANCZOS)
     im.save(os.path.join(OUT, "floor_roughness.png"), optimize=True)
 
@@ -316,29 +316,34 @@ def make_boards():
 
 
 # ------------------------------------------------------------------- Banner, LED, Würfel
-TEAMS = [("stu", "HAMBURG", "#0b2345", "#ffffff"), ("kom", "BERLIN", "#3c1a78", "#ffd21f"),
-         ("foe", "MÜNCHEN", "#58b7ee", "#ffffff"), ("dom", "KÖLN", "#cf1020", "#111114"),
-         ("dra", "DRESDEN", "#121212", "#e0ad2c"), ("kes", "STUTTGART", "#f47a14", "#151515"),
-         ("see", "BREMEN", "#0d7a45", "#ffffff"), ("fun", "CHEMNITZ", "#ffd400", "#0f3d9c")]
+# Neutrale Liga-Motive; die Halle ersetzt jedes zweite Banner zur Laufzeit durch das Heimteam.
+BANNERS = [("FLOORBALL", "27", "#0b2345", "#ffffff", "#d6112c"), ("FAIR", "PLAY", "#f4f6fa", "#0b2345", "#0b2345"),
+           ("SPIEL", "TAG", "#d6112c", "#ffffff", "#0b2345"), ("TEAM", "GEIST", "#10151f", "#ffc22e", "#ffc22e"),
+           ("FLOORBALL", "27", "#f4f6fa", "#0b2345", "#d6112c"), ("VOLLE", "HALLE", "#0b2345", "#ffc22e", "#ffc22e"),
+           ("FAIR", "PLAY", "#10151f", "#ffffff", "#d6112c"), ("SPIEL", "TAG", "#1d5fa8", "#ffffff", "#f4f6fa")]
 
 
 def make_banners():
     W, H = 256, 704
     atlas = Image.new("RGB", (W * 8, H), (20, 20, 24))
-    for i, (tid, city, col, acc) in enumerate(TEAMS):
+    for i, (top, low, col, fg, acc) in enumerate(BANNERS):
         b = Image.new("RGBA", (W * 2, H * 2), col)
         d = ImageDraw.Draw(b)
         d.polygon([(0, H * 2), (W * 2, H * 2 - 300), (W * 2, H * 2)], fill=acc)
         d.rectangle((0, 0, W * 2, 26), fill=acc)
-        crest = Image.open(os.path.join(OUT, f"crest_{tid}.png")).resize((440, 440), Image.LANCZOS)
-        b.alpha_composite(crest, (36, 90))
-        f = font("Black", 62)
-        tw = d.textlength(city, font=f)
-        if tw > W * 2 - 40:
-            f = font("Black", 62 * (W * 2 - 40) / tw)
-        fg = "#ffffff" if tid not in ("fun", "foe") else "#0b2345"
-        d.text((W, 640), city, font=f, fill=fg, anchor="ms")
-        # Stofffalten
+        # Schläger und Lochball als Liga-Motiv
+        cx, cy = W, 400
+        d.line((cx - 170, cy - 210, cx + 90, cy + 170), fill=fg, width=26)
+        d.polygon([(cx + 76, cy + 150), (cx + 196, cy + 170), (cx + 210, cy + 236), (cx + 96, cy + 214)], fill=fg)
+        d.ellipse((cx - 170, cy + 80, cx - 40, cy + 210), fill=fg)
+        for dx, dy in ((-122, 118), (-82, 112), (-138, 158), (-96, 160), (-58, 148), (-110, 190), (-72, 186)):
+            d.ellipse((cx + dx - 9, cy + dy - 9, cx + dx + 9, cy + dy + 9), fill=col)
+        for k, (t, y, size) in enumerate(((top, 860, 150), (low, 1030, 170))):
+            f = font("BlackItalic", size)
+            tw = d.textlength(t, font=f)
+            if tw > W * 2 - 44:
+                f = font("BlackItalic", size * (W * 2 - 44) / tw)
+            d.text((W, y), t, font=f, fill=fg, anchor="ms")
         a = np.asarray(b.convert("RGB"), np.float32) / 255
         x = np.linspace(0, 1, W * 2, dtype=np.float32)[None, :, None]
         fold = 1 + 0.05 * np.sin(x * 19 + i) + 0.03 * np.sin(x * 47 + 2 * i)
@@ -473,12 +478,9 @@ def make_fan():
 
 
 if __name__ == "__main__":
+    import sys
     os.makedirs(OUT, exist_ok=True)
-    make_floor()
-    make_boards()
-    make_banners()
-    make_ribbon()
-    make_screen()
-    make_generic()
-    make_net()
-    make_fan()
+    parts = {"floor": make_floor, "boards": make_boards, "banners": make_banners, "ribbon": make_ribbon,
+             "screen": make_screen, "generic": make_generic, "net": make_net, "fan": make_fan}
+    for k in (sys.argv[1:] or parts):
+        parts[k]()

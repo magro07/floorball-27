@@ -1,6 +1,7 @@
 """assets/models/fan.glb: sitzende Fanfigur (eine Mesh, Node "fan").
 Ursprung = Sitzfläche, Blickrichtung +Z, Y oben. Rotation um Y mit yaw aus seats.json:
-Blick = (sin yaw, 0, cos yaw). UV: U < 0,5 = Trikot (per Instanzfarbe einfärbbar)."""
+Blick = (sin yaw, 0, cos yaw). UV: U < 0,5 = Trikot (per Instanzfarbe einfärbbar).
+UV2.x = Armgewicht (0 Rumpf bis 1 Hand), UV2.y = 1 an Beinen; crowd.gdshader hebt damit die Arme."""
 import math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
@@ -58,6 +59,11 @@ for k in range(8):
 bot = (0, HC[1] - HR * 1.05, HC[2])
 
 
+def arm_w(side):
+    # Gewicht wächst von der Schulter zur Hand, Vorzeichen in x bleibt über VERTEX.x im Shader erhalten.
+    return lambda p: (min(1.0, math.dist(p, (side * .2, .50, -.04)) / .46), 0.0)
+
+
 def limb(pts, rs, cols, sides=4, cap=None):
     n = len(pts)
     rings = []
@@ -74,12 +80,15 @@ def limb(pts, rs, cols, sides=4, cap=None):
 
 for s in (-1, 1):
     # Arm: Ärmel, Unterarm, Hand auf dem Oberschenkel
+    mb.w = arm_w(s)
     limb([(s * .2, .50, -.04), (s * .25, .30, -.03), (s * .225, .17, .09), (s * .15, .16, .27)], [.058, .05, .042, .036],
          [SHIRT, SKIN, SKIN], 4)
+    mb.w = (0.0, 1.0)
     # Bein
     limb([(s * .09, .045, -.02), (s * .11, .075, .22), (s * .115, .07, .42), (s * .115, -.14, .42), (s * .115, -.34, .37)], [.095, .08, .062, .055, .042],
          [PANTS, PANTS, PANTS, PANTS], 4)
     limb([(s * .115, -.36, .34), (s * .115, -.385, .50)], [.05, .042], [SHOE], 4)
+    mb.w = (0.0, 0.0)
 
 mb.build(MATS, smooth=55, merge=True)
 print("TRIS fan", mb.tris())
