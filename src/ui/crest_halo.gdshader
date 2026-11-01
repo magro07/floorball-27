@@ -3,7 +3,16 @@ shader_type canvas_item;
 
 uniform float radius = 0.024;
 uniform float zoom = 1.08;
+// Kleine Größen: helle Scheibe hinter dem Wappen, ein Rand reicht bei feinen Linien nicht.
+uniform float chip = 0.0;
 uniform vec3 halo = vec3(0.93, 0.94, 0.91);
+
+// COLOR enthält im Fragment schon die Textur, nur die Modulation darf den Rand abblenden.
+varying float fade;
+
+void vertex() {
+	fade = COLOR.a;
+}
 
 float alpha_at(sampler2D tex, vec2 p) {
 	if (p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0) {
@@ -21,5 +30,6 @@ void fragment() {
 		float t = float(i) * 0.3927;
 		ring = max(ring, alpha_at(TEXTURE, uv + vec2(cos(t), sin(t)) * radius));
 	}
-	COLOR = vec4(mix(halo, rgb, a), max(a, ring)) * COLOR.a;
+	float disc = chip > 0.0 ? 1.0 - smoothstep(chip - 0.015, chip, distance(UV, vec2(0.5))) : 0.0;
+	COLOR = vec4(mix(halo, rgb, a), max(max(a, ring), disc) * fade);
 }

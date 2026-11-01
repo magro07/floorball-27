@@ -168,9 +168,11 @@ static func crest_rect(t: Dictionary, size_px: float) -> TextureRect:
 		if _halo == null:
 			_halo = ShaderMaterial.new()
 			_halo.shader = load("res://src/ui/crest_halo.gdshader")
-			_halo_small = _halo.duplicate()
-			_halo_small.set_shader_parameter("radius", 0.05)
-			_halo_small.set_shader_parameter("zoom", 1.14)
+			_halo_small = ShaderMaterial.new()
+			_halo_small.shader = _halo.shader
+			_halo_small.set_shader_parameter("radius", 0.02)
+			_halo_small.set_shader_parameter("zoom", 1.3)
+			_halo_small.set_shader_parameter("chip", 0.5)
 		r.material = _halo_small if size_px <= 80.0 else _halo
 	return r
 

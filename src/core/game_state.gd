@@ -752,13 +752,16 @@ func _bus(bus: String, value: float, base_db: float) -> void:
 		AudioServer.set_bus_mute(i, value <= 0.001)
 
 func apply_audio() -> void:
+	# Der neue Ton baut eigene Busse und liest dieselben Regler. Doppelt darf nichts wirken.
+	var sfx := get_node_or_null("/root/Sfx")
+	if AudioServer.get_bus_index("Gesamt") >= 0:
+		if sfx != null and sfx.has_method("_uebernimm_regler"):
+			sfx._uebernimm_regler()
+		return
 	_bus("Master", float(settings.sound), 0.0)
 	_bus("Music", float(settings.music), -6.0)
 	_bus("Game", float(settings.sfx), 0.0)
 	_bus("Crowd", float(settings.crowd), -2.0)
-	var sfx := get_node_or_null("/root/Sfx")
-	if sfx != null and sfx.has_method("apply_settings"):
-		sfx.apply_settings()
 
 ## Vollbild, Fenstergröße, Kantenglättung und Renderauflösung. Licht, Publikum und
 ## Effekte der Stufen liegen in der Halle (arena_stage.gd).

@@ -15,7 +15,7 @@ func build() -> void:
 	body.add_child(row)
 	var move := "%s %s %s %s" % [Game.key_label(Game.key_for("up")), Game.key_label(Game.key_for("left")), Game.key_label(Game.key_for("down")), Game.key_label(Game.key_for("right"))]
 	row.add_child(_block("MIT BALL", [
-		["Laufen", move, "Linker Stick"],
+		["Laufen", move, "L-Stick"],
 		["Sprint", _k("sprint"), _p("sprint")],
 		["Pass (halten = härter)", _k("pass"), _p("pass")],
 		["Schuss (halten = härter)", _k("shot"), _p("shot")],

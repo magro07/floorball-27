@@ -106,7 +106,7 @@ func _shot(n: String) -> void:
 ## Wartet auf laufendes Spiel: kein Tor, keine Wiederholung.
 func _playing(m: Match) -> void:
 	for i in 400:
-		if m.sim.phase == MatchSim.Phase.PLAY and m.replay_i < 0.0:
+		if m.sim.phase == MatchSim.Phase.PLAY and not MatchHud.replay_running(m):
 			return
 		await get_tree().process_frame
 
