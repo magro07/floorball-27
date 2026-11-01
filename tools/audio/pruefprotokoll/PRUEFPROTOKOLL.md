@@ -91,7 +91,7 @@ Mitschnitt von 119 s aus `--demo`, direkt am Master, Lautheit nach BS.1770 mit e
 | Treffer über Teppich, Median | 12,1 dB |
 | Tiefton-Teppich nach lauten Treffern gegen davor | +0,05 dB, also kein Pumpen |
 | Stimmen, Demo | höchstens 9, im Mittel 2,3 von 28 |
-| Stimmen, Belastung `ton_test` | höchstens 27 von 28, mit neuer Spiellogik 28 von 28 |
+| Stimmen, Belastung `ton_test` | je nach Lauf 27 oder 28 von 28, die Grenze greift |
 
 Der Limiter auf dem Master liegt bei −0,5 dBFS und greift im Mitschnitt nicht ein.
 
