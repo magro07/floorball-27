@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://djcxf0bj3f5qe"
 path.bptc="res://.godot/imported/player_head_mask.png-f2a004c3eb3640b6d75532b5a23f9560.bptc.ctex"
+path.astc="res://.godot/imported/player_head_mask.png-f2a004c3eb3640b6d75532b5a23f9560.astc.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/models/player_head_mask.png"
-dest_files=["res://.godot/imported/player_head_mask.png-f2a004c3eb3640b6d75532b5a23f9560.bptc.ctex"]
+dest_files=["res://.godot/imported/player_head_mask.png-f2a004c3eb3640b6d75532b5a23f9560.bptc.ctex", "res://.godot/imported/player_head_mask.png-f2a004c3eb3640b6d75532b5a23f9560.astc.ctex"]
 
 [params]
 

@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d1pl6kso65u"
-path="res://.godot/imported/arena_banners_atlas.jpg-43e13f1559b35b70f14a9233cd5da37e.ctex"
+path.s3tc="res://.godot/imported/arena_banners_atlas.jpg-43e13f1559b35b70f14a9233cd5da37e.s3tc.ctex"
+path.etc2="res://.godot/imported/arena_banners_atlas.jpg-43e13f1559b35b70f14a9233cd5da37e.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "d6761f8847bd64355da2b02db20f66fc"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/arena_banners_atlas.jpg"
-dest_files=["res://.godot/imported/arena_banners_atlas.jpg-43e13f1559b35b70f14a9233cd5da37e.ctex"]
+dest_files=["res://.godot/imported/arena_banners_atlas.jpg-43e13f1559b35b70f14a9233cd5da37e.s3tc.ctex", "res://.godot/imported/arena_banners_atlas.jpg-43e13f1559b35b70f14a9233cd5da37e.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

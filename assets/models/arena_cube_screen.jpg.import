@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dykmvltfkolcs"
-path="res://.godot/imported/arena_cube_screen.jpg-3ccaf30bf499e6b15c41a852e3243de6.ctex"
+path.s3tc="res://.godot/imported/arena_cube_screen.jpg-3ccaf30bf499e6b15c41a852e3243de6.s3tc.ctex"
+path.etc2="res://.godot/imported/arena_cube_screen.jpg-3ccaf30bf499e6b15c41a852e3243de6.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "9dc2a6ea2d68f85d4003aaa5807ae38b"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/arena_cube_screen.jpg"
-dest_files=["res://.godot/imported/arena_cube_screen.jpg-3ccaf30bf499e6b15c41a852e3243de6.ctex"]
+dest_files=["res://.godot/imported/arena_cube_screen.jpg-3ccaf30bf499e6b15c41a852e3243de6.s3tc.ctex", "res://.godot/imported/arena_cube_screen.jpg-3ccaf30bf499e6b15c41a852e3243de6.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

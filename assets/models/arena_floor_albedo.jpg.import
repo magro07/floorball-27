@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://chy7hy6j8mms4"
-path="res://.godot/imported/arena_floor_albedo.jpg-227d1ffe30bd3baba86e1bad784b4af0.ctex"
+path.s3tc="res://.godot/imported/arena_floor_albedo.jpg-227d1ffe30bd3baba86e1bad784b4af0.s3tc.ctex"
+path.etc2="res://.godot/imported/arena_floor_albedo.jpg-227d1ffe30bd3baba86e1bad784b4af0.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "38ba52993fae39e7842b41275ccc12bf"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/arena_floor_albedo.jpg"
-dest_files=["res://.godot/imported/arena_floor_albedo.jpg-227d1ffe30bd3baba86e1bad784b4af0.ctex"]
+dest_files=["res://.godot/imported/arena_floor_albedo.jpg-227d1ffe30bd3baba86e1bad784b4af0.s3tc.ctex", "res://.godot/imported/arena_floor_albedo.jpg-227d1ffe30bd3baba86e1bad784b4af0.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

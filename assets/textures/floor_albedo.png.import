@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cb5x1rxh25qbe"
-path="res://.godot/imported/floor_albedo.png-5528a7d711acdd895d004d2f69b38573.ctex"
+path.bptc="res://.godot/imported/floor_albedo.png-5528a7d711acdd895d004d2f69b38573.bptc.ctex"
+path.astc="res://.godot/imported/floor_albedo.png-5528a7d711acdd895d004d2f69b38573.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/floor_albedo.png"
-dest_files=["res://.godot/imported/floor_albedo.png-5528a7d711acdd895d004d2f69b38573.ctex"]
+dest_files=["res://.godot/imported/floor_albedo.png-5528a7d711acdd895d004d2f69b38573.bptc.ctex", "res://.godot/imported/floor_albedo.png-5528a7d711acdd895d004d2f69b38573.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
