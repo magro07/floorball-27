@@ -1,13 +1,12 @@
 class_name Match
 extends Node3D
-## Eine Partie: verbindet Simulation, Figuren, Kamera, Ton und Wiederholung.
+## Eine Partie: verbindet Simulation, Figuren, Ball, Halle, Kamera, Ton und Regie.
+## Abläufe rund ums Spiel stehen in MatchDirector, die Wiederholung in MatchReplay.
 
 signal finished(result: Dictionary)
 signal quit_requested
 
 const FIXED_DT := 1.0 / 60.0
-const REPLAY_SEC := 5.0
-const REPLAY_RATE := 0.5
 const REC_EVERY := 2
 
 var cfg: Dictionary
@@ -16,9 +15,13 @@ var stage: ArenaStage
 var hud: MatchHud
 var cam: MatchCamera
 var audio: MatchAudio
+var overlay: MatchOverlay
+var director: MatchDirector
+var replay: MatchReplay
+var ball: BallVisual
+var shadows: ContactShadows
+var refs: MatchRefs
 var visuals: Array[PlayerVisual] = []
-var ball_mesh: MeshInstance3D
-var ball_shadow: MeshInstance3D
 var marker: Array[MeshInstance3D] = []
 var meter: Array[Label3D] = []
 var humans: Array[HumanController] = []
@@ -28,37 +31,53 @@ var paused := false
 var pause_box: Control
 var pause_btns: Array[Button] = []
 var tick_n := 0
-var rec: Array = []
-var replay_i := -1.0
-var replay_cam := 0
 var waiting_input := false
-var goal_pending := false
 var so_wait := 0.0
 var end_shown := false
+var blade_w := 0.0
 
 func _init(config: Dictionary, is_demo := false) -> void:
 	cfg = config
 	demo = is_demo
 
 func _ready() -> void:
+	_dev_tools()
 	sim = MatchSim.new(cfg)
 	stage = ArenaStage.new()
+	stage.home = sim.teams[0]
+	stage.away = sim.teams[1]
 	add_child(stage)
 	_players()
-	_ball()
+	shadows = ContactShadows.new()
+	add_child(shadows)
+	shadows.setup(visuals.size())
+	refs = MatchRefs.new()
+	add_child(refs)
+	refs.setup(sim)
 	cam = MatchCamera.new(sim)
 	add_child(cam)
+	ball = BallVisual.new()
+	add_child(ball)
 	_markers()
 	hud = MatchHud.new()
 	add_child(hud)
 	hud.setup(sim)
+	overlay = MatchOverlay.new()
+	add_child(overlay)
+	overlay.set_colors(Color(sim.teams[0].c1), Color(sim.teams[0].c2))
 	sim.event.connect(_on_event)
 	_humans()
+	cam.human_team = humans[0].team if humans.size() == 1 else -1
 	audio = MatchAudio.new(sim, stage)
-	hud.show_banner("%s  –  %s" % [sim.teams[0].name, sim.teams[1].name], "%s, %s" % [sim.teams[0].get("arena", ""), sim.teams[0].city], 3.5)
-	if not humans.is_empty():
-		hud.set_hint("J Pass · K Schuss · L Lupfer · U Steilpass · Shift Sprint · Q Wechsel · Esc Pause")
-		get_tree().create_timer(9.0).timeout.connect(func(): if is_instance_valid(hud): hud.set_hint(""))
+	replay = MatchReplay.new(self)
+	director = MatchDirector.new(self)
+	director.begin()
+
+func _dev_tools() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--dev="):
+			var d: Node = load("res://tools/arena/dev_shots.gd").new()
+			add_child(d)
 
 func _kit_clash() -> bool:
 	var a := Color(sim.teams[0].c1)
@@ -73,33 +92,8 @@ func _players() -> void:
 		v.setup(p, sim.teams[p.team], alt and p.team == 1)
 		visuals.append(v)
 
-func _ball() -> void:
-	ball_mesh = MeshInstance3D.new()
-	var s := SphereMesh.new()
-	s.radius = SimBall.R * 1.7
-	s.height = SimBall.R * 3.4
-	s.radial_segments = 16
-	s.rings = 10
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color("#e6ff3c")
-	m.roughness = 0.4
-	m.emission_enabled = true
-	m.emission = Color("#d8ff20")
-	m.emission_energy_multiplier = 0.7
-	s.material = m
-	ball_mesh.mesh = s
-	add_child(ball_mesh)
-	ball_shadow = MeshInstance3D.new()
-	var q := QuadMesh.new()
-	q.size = Vector2(0.2, 0.2)
-	q.orientation = PlaneMesh.FACE_Y
-	var sm := StandardMaterial3D.new()
-	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	sm.albedo_color = Color(0, 0, 0, 0.4)
-	q.material = sm
-	ball_shadow.mesh = q
-	add_child(ball_shadow)
+func index_of(p: SimPlayer) -> int:
+	return sim.players.find(p)
 
 func _markers() -> void:
 	for i in 2:
@@ -128,6 +122,11 @@ func _markers() -> void:
 		add_child(l)
 		meter.append(l)
 
+func hide_markers() -> void:
+	for i in 2:
+		marker[i].visible = false
+		meter[i].visible = false
+
 func _humans() -> void:
 	var pads := Input.get_connected_joypads()
 	var want: Array = cfg.humans
@@ -150,28 +149,56 @@ func _humans() -> void:
 		humans.append(c)
 		sim.controllers.append(c)
 
+## Hinweise zum Spielbeginn, nach dem Einlauf.
+func kickoff_notes() -> void:
+	if not humans.is_empty():
+		hud.set_hint("J Pass · K Schuss · L Lupfer · U Steilpass · Shift Sprint · Q Wechsel · Esc Pause")
+		get_tree().create_timer(9.0).timeout.connect(func(): if is_instance_valid(hud): hud.set_hint(""))
+
+## Überbrückt unter einer Blende den Weg zur Aufstellung, die Regie zeigt danach sofort den Bully.
+func fast_setup() -> void:
+	if sim.phase == MatchSim.Phase.GOAL:
+		sim.phase_t = 3.0
+	var n := 0
+	while sim.phase in [MatchSim.Phase.GOAL, MatchSim.Phase.SETUP] and n < 400:
+		sim.tick(FIXED_DT)
+		n += 1
+	_sync_figures(0.0)
+
 # ---------------------------------------------------------------- Rahmen
 
 func _process(dt: float) -> void:
 	if paused:
 		return
-	if replay_i >= 0.0:
-		_tick_replay(dt)
-	else:
-		acc = minf(acc + dt, 0.1)
-		while acc >= FIXED_DT:
-			acc -= FIXED_DT
-			sim.tick(FIXED_DT)
-			tick_n += 1
-			if tick_n % REC_EVERY == 0:
-				_record()
-		_sync_visuals(dt)
-		cam.follow(dt)
-		_flow(dt)
+	if director.sim_running():
+		_step_sim(dt)
+	if director.live_figures():
+		_sync_figures(dt)
+	if not replay.running:
+		ball.show_at(_ball_anchor(dt), dt, cam)
+	director.update(dt)
+	shadows.update(visuals)
+	refs.visible = not replay.running
+	if director.sim_running():
+		refs.update(dt)
+	_flow(dt)
 	audio.update(dt)
-	stage.set_screen("%s %d : %d %s" % [sim.teams[0].abbr, sim.score[0], sim.score[1], sim.teams[1].abbr])
+	_show_board()
 
-func _sync_visuals(dt: float) -> void:
+func _step_sim(dt: float) -> void:
+	acc = minf(acc + dt, 0.1)
+	while acc >= FIXED_DT:
+		acc -= FIXED_DT
+		sim.tick(FIXED_DT)
+		tick_n += 1
+		if tick_n % REC_EVERY == 0:
+			replay.record()
+
+func _show_board() -> void:
+	var c := maxf(sim.clock, 0.0)
+	stage.board.show_state(sim.teams[0].abbr, sim.teams[1].abbr, sim.score[0], sim.score[1], "%02d:%02d" % [int(c) / 60, int(c) % 60], str(sim.period))
+
+func _sync_figures(dt: float) -> void:
 	for v in visuals:
 		var p := v.sim_player
 		v.visible = p.active
@@ -181,7 +208,6 @@ func _sync_visuals(dt: float) -> void:
 		var want := v.desired_anim(sim.ball.owner == p)
 		v.play(want[0], want[1])
 		v.advance(dt)
-	_ball_visual(sim.ball.pos)
 	for i in 2:
 		var on := i < humans.size() and humans[i].sel != null and humans[i].sel.active
 		marker[i].visible = on
@@ -197,16 +223,23 @@ func _sync_visuals(dt: float) -> void:
 				meter[i].text = "▮".repeat(bars) + "▯".repeat(12 - bars)
 				meter[i].modulate = Color("#ff5a4a") if c > 1.0 else Color("#ffc22e")
 
-func _ball_visual(p: Vector3) -> void:
-	ball_mesh.position = p
-	ball_shadow.position = Vector3(p.x, 0.012, p.z)
-	var s := clampf(1.0 + p.y * 0.8, 1.0, 3.0)
-	ball_shadow.scale = Vector3(s, 1, s)
+## Ballbezug an der Schaufel: Hält ein Feldspieler den Ball, liefert seine Figur den Punkt am Schläger
+## (PlayerVisual.blade_anchor(sim_pos) -> Vector3, Figuren-Session). Fehlt die Funktion, gilt die Simulation.
+func _ball_anchor(dt: float) -> Vector3:
+	var b := sim.ball
+	var o := b.owner
+	var p := b.pos
+	var want := 0.0
+	var a := p
+	if o != null and not o.is_keeper():
+		var v := visuals[index_of(o)]
+		if v.has_method("blade_anchor"):
+			a = v.call("blade_anchor", p)
+			want = 1.0
+	blade_w = move_toward(blade_w, want, dt * 12.0)
+	return p.lerp(a, blade_w)
 
 func _flow(dt: float) -> void:
-	if sim.phase == MatchSim.Phase.GOAL and goal_pending and sim.phase_t > 2.4:
-		goal_pending = false
-		_start_replay()
 	if sim.so_pending:
 		so_wait += dt
 		if so_wait > 2.4:
@@ -245,6 +278,7 @@ func _leave() -> void:
 # ---------------------------------------------------------------- Ereignisse
 
 func _on_event(kind: String, d: Dictionary) -> void:
+	director.on_event(kind, d)
 	match kind:
 		"goal":
 			var tm: Dictionary = sim.teams[d.team]
@@ -255,8 +289,6 @@ func _on_event(kind: String, d: Dictionary) -> void:
 			elif d.assist != null:
 				sub += "   Vorlage: %s" % d.assist.name_
 			hud.show_banner("TOR! %s" % String(tm.name).to_upper(), sub, 4.5)
-			cam.kick()
-			goal_pending = true
 		"foul":
 			var tm2: Dictionary = sim.teams[d.player.team]
 			hud.show_banner("2 MINUTEN" if d.two_min else "FOUL", "#%d %s, %s" % [d.player.number, d.player.name_, tm2.name], 2.6)
@@ -277,56 +309,6 @@ func _on_event(kind: String, d: Dictionary) -> void:
 			hud.show_banner("TOR!" if d.scored else "VERGEBEN", "Stand %d : %d" % sim.so_score, 2.0)
 		"penalty_over":
 			hud.show_banner("WIEDER VOLLZÄHLIG", d.player.name_, 1.6)
-
-# ---------------------------------------------------------------- Wiederholung
-
-func _record() -> void:
-	var f := {"b": sim.ball.pos, "p": PackedVector3Array(), "a": []}
-	for v in visuals:
-		var p := v.sim_player
-		f.p.append(Vector3(p.pos.x, p.pos.y, p.facing))
-		var want := v.desired_anim(sim.ball.owner == p)
-		f.a.append([want[0], want[1], p.active])
-	rec.append(f)
-	var maxn := int(REPLAY_SEC * 60.0 / REC_EVERY) + 40
-	if rec.size() > maxn:
-		rec.pop_front()
-
-func _start_replay() -> void:
-	if rec.size() < 30:
-		return
-	sim.hold = true
-	if demo:
-		print("Wiederholung startet, Frames: ", rec.size())
-	replay_i = float(maxi(0, rec.size() - int(4.2 * 30.0)))
-	replay_cam = (replay_cam + 1) % 2
-	hud.show_banner("WIEDERHOLUNG", "", 2.0)
-	hud.set_hint("Enter / A: Überspringen")
-
-func _tick_replay(dt: float) -> void:
-	replay_i += dt * 30.0 * REPLAY_RATE
-	if replay_i >= rec.size() - 1 or Input.is_action_just_pressed("ui_accept") or demo and replay_i >= rec.size() - 1:
-		replay_i = -1.0
-		sim.hold = false
-		sim.phase_t = 2.3
-		hud.set_hint("")
-		rec.clear()
-		return
-	var f: Dictionary = rec[int(replay_i)]
-	var g: Dictionary = rec[mini(int(replay_i) + 1, rec.size() - 1)]
-	var t := replay_i - floorf(replay_i)
-	for i in visuals.size():
-		var v := visuals[i]
-		var a: Vector3 = f.p[i]
-		var b: Vector3 = g.p[i]
-		var info: Array = f.a[i]
-		v.visible = info[2]
-		v.pose_at(Vector2(lerpf(a.x, b.x, t), lerpf(a.y, b.y, t)), lerp_angle(a.z, b.z, t))
-		v.play(info[0], info[1])
-		v.advance(dt * REPLAY_RATE)
-	var bp: Vector3 = (f.b as Vector3).lerp(g.b, t)
-	_ball_visual(bp)
-	cam.replay(bp, signf(sim.ball.pos.x), replay_cam)
 
 # ---------------------------------------------------------------- Pause
 

@@ -1,6 +1,6 @@
-"""Baut assets/models/arena.glb und assets/data/seats.json.
+"""Baut die Schulsporthalle nach docs/REFERENZ.md: assets/models/arena.glb, assets/data/seats.json, bench_seats.json.
 Aufruf: ~/.cache/brise-test/run.sh blender -b --factory-startup -t 5 -P tools/arena/build_arena.py"""
-import json, math, os, sys
+import json, math, os, random, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
 from blib import *
@@ -9,35 +9,40 @@ clear_scene()
 
 # ------------------------------------------------------------------ Materialien
 MATS = {m.name: m for m in [
-    material("floor_sport", "floor_albedo.png", rough_tex="floor_roughness.png", normal_tex="floor_normal.png", normal_strength=0.6),
-    material("board_plastic", "boards_atlas.png", rough=0.32),
+    material("floor_sport", "floor_albedo.png", rough_tex="floor_roughness.png", normal_tex="floor_normal.png", normal_strength=0.4),
+    material("board_plastic", "boards_atlas.png", rough=0.4),
     material("board_foot", "mat_steel.png", rough=0.55, metal=0.7),
-    material("surround_rubber", "mat_rubber.png", rough=0.82),
     material("stand_concrete", "mat_concrete.png", rough=0.88),
-    material("stand_front_paint", "mat_rubber.png", rough=0.5),
-    material("aisle_step", color=(0.30, 0.31, 0.34), rough=0.8),
-    material("seat_navy", "mat_seat_navy.png", rough=0.6),
-    material("seat_red", "mat_seat_red.png", rough=0.6),
     material("rail_steel", "mat_steel.png", rough=0.35, metal=0.9),
-    material("ribbon_led", "ribbon_led.png", rough=0.4, emis_tex="ribbon_led.png", emis_strength=1.5),
-    material("wall_acoustic", "mat_wall.png", rough=0.85),
-    material("hall_strip", color=(0.02, 0.05, 0.1), rough=0.5, emis=(0.25, 0.55, 1.0), emis_strength=4.0),
-    material("roof_sheet", "mat_roof.png", rough=0.7, metal=0.3),
-    material("truss_steel", "mat_steel.png", rough=0.5, metal=0.85),
-    material("lamp_housing", color=(0.03, 0.03, 0.035), rough=0.5, metal=0.5),
-    material("lamp_emission", color=(1, 1, 1), emis=(1.0, 0.97, 0.9), emis_strength=14.0),
-    material("cube_housing", color=(0.02, 0.022, 0.028), rough=0.45, metal=0.6),
+    material("wall_cream", "mat_wall.png", rough=0.8),
+    material("wall_panel", "mat_panel.png", rough=0.55),
+    material("wall_trim", "mat_wood.png", rough=0.5),
+    material("wall_niche", color=(0.86, 0.84, 0.76), rough=0.6),
+    material("door_frame", color=(0.42, 0.40, 0.36), rough=0.5),
+    material("door_leaf", color=(0.70, 0.68, 0.62), rough=0.45),
+    material("roof_sheet", color=(0.78, 0.78, 0.76), rough=0.7),
+    material("truss_steel", "mat_steel.png", rough=0.5, metal=0.5),
+    material("lamp_emission", color=(1, 1, 1), emis=(1.0, 0.98, 0.94), emis_strength=6.0),
+    material("hoop_board", color=(0.92, 0.92, 0.92), rough=0.3),
+    material("hoop_mark", color=(0.72, 0.09, 0.07), rough=0.4),
+    material("hoop_ring", color=(0.85, 0.30, 0.05), rough=0.4),
+    material("hall_signs", "hall_signs.png", rough=0.6, double=True),
+    material("cube_housing", color=(0.02, 0.022, 0.028), rough=0.45, metal=0.3),
     material("cube_screen", "cube_screen.png", rough=0.25, emis_tex="cube_screen.png", emis_strength=1.8),
-    material("cube_led", color=(0.05, 0.05, 0.05), emis=(0.95, 0.12, 0.08), emis_strength=2.0),
-    material("bench_mat", "mat_bench_mat.png", rough=0.9),
     material("bench_wood", "mat_wood.png", rough=0.5),
     material("bench_frame", "mat_steel.png", rough=0.4, metal=0.85),
-    material("crate_plastic", color=(0.6, 0.06, 0.05), rough=0.5),
+    material("chair_black", color=(0.015, 0.015, 0.018), rough=0.55),
     material("table_wood", "mat_wood.png", rough=0.45),
     material("table_front", "boards_atlas.png", rough=0.4),
-    material("chair_black", color=(0.015, 0.015, 0.018), rough=0.55),
-    material("monitor_screen", color=(0.02, 0.02, 0.03), rough=0.2, emis=(0.25, 0.5, 0.95), emis_strength=2.5),
     material("banner_cloth", "banners_atlas.png", rough=0.8, double=True),
+    material("bottle_red", color=(0.75, 0.08, 0.1), rough=0.3),
+    material("bottle_blue", color=(0.08, 0.2, 0.7), rough=0.3),
+    material("bottle_clear", color=(0.8, 0.85, 0.88), rough=0.2),
+    material("towel", color=(0.88, 0.88, 0.86), rough=0.9, double=True),
+    material("bag_dark", color=(0.05, 0.06, 0.09), rough=0.75),
+    material("stick_shaft", color=(0.03, 0.03, 0.035), rough=0.4),
+    material("stick_pink", color=(0.9, 0.12, 0.5), rough=0.4),
+    material("stick_red", color=(0.8, 0.08, 0.1), rough=0.4),
 ]}
 
 CS = 12          # Segmente je Ecke
@@ -91,17 +96,12 @@ def planar_strip(mb, A, B, mat, hint, scale):
 
 
 # ------------------------------------------------------------------ Boden
+# Eine Fläche über die ganze Halle: Die Fremdlinien laufen unter der Bande hindurch.
 floor = MB("floor")
-outline = rr(20, 10, 3, 16)
-pts = [(p[0], 0.0, p[1]) for p in outline]
-cen = (0.0, 0.0, 0.0)
-fuv = lambda p: ((p[0] + 20) / 40, (p[2] + 10) / 20)
-for i in range(len(pts)):
-    a, b = pts[i], pts[(i + 1) % len(pts)]
-    floor.face((cen, a, b), (fuv(cen), fuv(a), fuv(b)), "floor_sport", (0, 1, 0))
-floor.build(MATS, merge=True)
+floor.quad((-24, 0, -13.5), (24, 0, -13.5), (24, 0, 13.5), (-24, 0, 13.5), "floor_sport", (0, 1, 0), ((0, 0), (1, 0), (1, 1), (0, 1)))
+floor.build(MATS, merge=False)
 
-# ------------------------------------------------------------------ Bande
+# ------------------------------------------------------------------ Bande: schmal und schwarz
 AW, AH, PW, PH = 4096, 2048, 2048, 300
 boards = MB("boards")
 PANEL_SEQ = [0, 10, 1, 2, 3, 4, 5, 11, 6, 7, 8, 9]
@@ -113,7 +113,7 @@ def panel_uv(idx, inset=2):
 
 
 PLAIN = (8 / AW, 1.0 - 8 / AW, 1810 / AH, 2040 / AH)
-PROF = [(0.0, 0.0), (0.0, 0.47), (0.016, 0.5), (0.044, 0.5), (0.06, 0.47), (0.06, 0.0)]   # (nach außen, y)
+PROF = [(0.0, 0.0), (0.0, 0.48), (0.008, 0.5), (0.024, 0.5), (0.032, 0.48), (0.032, 0.0)]   # (nach außen, y)
 
 
 def seg_board(p, q, np_, nq, uvr, s0, s1, mirror=False):
@@ -144,7 +144,7 @@ def brace(o, n):
     """Standfuß auf der Außenseite."""
     t = (-n[1], n[0])
     w = 0.02
-    b = (o[0] - n[0] * 0.06, o[1] - n[1] * 0.06)
+    b = (o[0] - n[0] * 0.032, o[1] - n[1] * 0.032)
     pts = [(b[0] + t[0] * sw, y, b[1] + t[1] * sw) for sw, y in ((-w, 0.0), (-w, 0.3), (w, 0.3), (w, 0.0))]
     f1, f2 = [(pts[0][0] - n[0] * 0.28, 0.0, pts[0][2] - n[1] * 0.28), (pts[3][0] - n[0] * 0.28, 0.0, pts[3][2] - n[1] * 0.28)]
     boards.quad(pts[0], pts[1], pts[2], pts[3], "board_foot", (-n[0], 0, -n[1]))
@@ -174,378 +174,281 @@ for (a, b, cnt, n), (cc, a0) in zip(sides, corners):
             brace(p, (-math.cos(t0), -math.sin(t0)))
 boards.build(MATS, smooth=30)
 
-# ------------------------------------------------------------------ Hallenboden
-HX0, HZ0, R0 = 23.5, 13.5, 5.0          # Vorderkante Tribüne
-ROWS = 15
-TREAD, RISE, Y0 = 0.85, 0.42, 1.15
-
-surround = MB("surround")
-inner = loop3(rr(20.05, 10.05, 3.05), -0.005)
-outer = loop3(rr(HX0, HZ0, R0), -0.005)
-planar_strip(surround, inner, outer, "surround_rubber", (0, 1, 0), 3.0)
-surround.build(MATS)
-
-# ------------------------------------------------------------------ Tribünen + Sitze
-stands = MB("stands")
-seats = []
-loops = lambda d: rr(HX0 + d, HZ0 + d, R0 + d)
-
-# Stirnwand
-A = loop3(loops(0), 0.0)
-B = loop3(loops(0), Y0)
-strip(stands, A, B, "stand_front_paint", lambda i: (-(rr(1, 1, .5)[i][2]), 0, -(rr(1, 1, .5)[i][3])))
-
-N0 = rr(1, 1, .5)
-def inward(i):
-    return (-N0[i][2], 0, -N0[i][3])
-
-for i in range(ROWS):
-    d0, d1 = i * TREAD, (i + 1) * TREAD
-    y = Y0 + i * RISE
-    planar_strip(stands, loop3(loops(d0), y), loop3(loops(d1), y), "stand_concrete", (0, 1, 0), 4.0)
-    if i < ROWS - 1:
-        strip(stands, loop3(loops(d1), y), loop3(loops(d1), y + RISE), "stand_concrete", inward)
-
-# Umlauf oben
-YTOP = Y0 + (ROWS - 1) * RISE + RISE
-DL = ROWS * TREAD
-strip(stands, loop3(loops(DL), YTOP - RISE), loop3(loops(DL), YTOP), "stand_concrete", inward)
-D_WALL = DL + 2.4
-planar_strip(stands, loop3(loops(DL), YTOP), loop3(loops(D_WALL), YTOP), "stand_concrete", (0, 1, 0), 4.0)
-
-SEAT_W, SEAT_PITCH = 0.45, 0.52
-AISLE = 0.56
-
-
-def seat(px, pz, nx, nz, y, mat):
-    """Sitz an (px,pz), n zeigt nach außen (vom Feld weg)."""
-    fx, fz = -nx, -nz
-    tx, tz = -fz, fx
-    w = SEAT_W / 2
-    def p(s, up, fw):
-        return (px + tx * s + fx * fw, y + up, pz + tz * s + fz * fw)
-    H, D = 0.44, 0.19
-    # Sitzfläche, Vorderkante, Lehne (vorn, oben)
-    stands.quad(p(-w, H, -D), p(w, H, -D), p(w, H, D), p(-w, H, D), mat, (0, 1, 0))
-    stands.quad(p(-w, H - 0.05, D), p(w, H - 0.05, D), p(w, H, D), p(-w, H, D), mat, (fx, 0, fz))
-    stands.quad(p(-w, H, -D), p(w, H, -D), p(w, H + 0.40, -D - 0.06), p(-w, H + 0.40, -D - 0.06), mat, (fx, 0.1, fz))
-    stands.quad(p(-w, H + 0.40, -D - 0.06), p(w, H + 0.40, -D - 0.06), p(w, H + 0.40, -D - 0.1), p(-w, H + 0.40, -D - 0.1), mat, (0, 1, 0))
-    stands.quad(p(-w, H, -D - 0.04), p(w, H, -D - 0.04), p(w, H + 0.40, -D - 0.1), p(-w, H + 0.40, -D - 0.1), mat, (-fx, 0, -fz))
-    yaw = math.atan2(-px, -pz)     # Blick von +Z auf den Ursprung drehen
-    seats.append([round(px, 3), round(y + H, 3), round(pz, 3), round(yaw, 4)])
-
-
-def seat_positions(L, m0, m1):
-    """Mittelpunkte in einem Block der Länge L mit Randabständen."""
-    use = L - m0 - m1
-    n = int((use + 1e-6) // SEAT_PITCH)
-    x0 = m0 + (use - n * SEAT_PITCH) / 2 + SEAT_PITCH / 2
-    return [x0 + k * SEAT_PITCH for k in range(n)]
-
-
-LONG_B = [(-18.5, -9.25), (-9.25, 0.0), (0.0, 9.25), (9.25, 18.5)]
-SHORT_B = [(-8.5, 0.0), (0.0, 8.5)]
-AISLES = []    # (Basis x, z, n x, z)
-for x in (-9.25, 0, 9.25):
-    AISLES += [(x, -HZ0, 0, -1), (x, HZ0, 0, 1)]
-for sx in (-1, 1):
-    AISLES.append((sx * HX0, 0, sx, 0))
-for sx in (-1, 1):
-    for sz in (-1, 1):
-        c = math.sqrt(0.5)
-        AISLES.append((sx * (HX0 - R0 + R0 * c), sz * (HZ0 - R0 + R0 * c), sx * c, sz * c))
-
-for i in range(ROWS):
-    d = (i + 0.5) * TREAD + 0.06           # Sitzmitte in der Reihe, nach hinten versetzt
-    y = Y0 + i * RISE
-    mat = "seat_red" if i < 3 else "seat_navy"
-    for sz in (-1, 1):
-        for a, b in LONG_B:
-            for s in seat_positions(b - a, AISLE if a in (-9.25, 0.0, 9.25) else 0.1, AISLE if b in (-9.25, 0.0, 9.25) else 0.1):
-                seat(a + s, sz * (HZ0 + d), 0, sz, y, mat)
-    for sx in (-1, 1):
-        for a, b in SHORT_B:
-            for s in seat_positions(b - a, AISLE if a == 0 else 0.1, AISLE if b == 0 else 0.1):
-                seat(sx * (HX0 + d), a + s, sx, 0, y, mat)
-    R = R0 + d
-    L = R * math.pi / 4
-    for cx, cz, a0 in ((HX0 - R0, -(HZ0 - R0), -90), (HX0 - R0, HZ0 - R0, 0), (-(HX0 - R0), HZ0 - R0, 90), (-(HX0 - R0), -(HZ0 - R0), 180)):
-        for b in range(2):
-            for s in seat_positions(L, 0.1 if b == 0 else AISLE, AISLE if b == 0 else 0.1):
-                a = math.radians(a0 + b * 45) + s / R
-                seat(cx + R * math.cos(a), cz + R * math.sin(a), math.cos(a), math.sin(a), y, mat)
-
-# Treppen in den Gängen
-for bx, bz, nx, nz in AISLES:
-    tx, tz = -nz, nx
-    w = 0.52
-    def P(d, s, y):
-        return (bx + nx * d + tx * s, y, bz + nz * d + tz * s)
-    for i in range(ROWS):
-        d = i * TREAD
-        y = Y0 + i * RISE
-        dm = d + TREAD * 0.5
-        stands.quad(P(dm, -w, y), P(dm, w, y), P(dm, w, y + RISE / 2), P(dm, -w, y + RISE / 2), "aisle_step", (-nx, 0, -nz))
-        stands.quad(P(dm, -w, y + RISE / 2), P(dm, w, y + RISE / 2), P(d + TREAD, w, y + RISE / 2), P(d + TREAD, -w, y + RISE / 2), "aisle_step", (0, 1, 0))
-        stands.quad(P(d, -w, y + 0.004), P(d, w, y + 0.004), P(dm, w, y + 0.004), P(dm, -w, y + 0.004), "aisle_step", (0, 1, 0))
-
-# Geländer: vorn und am Umlauf
-def rail(hx, hz, r, y0, y1, step):
-    l = rr(hx, hz, r)
-    for k in range(len(l)):
-        a, b = l[k], l[(k + 1) % len(l)]
-        stands.beam((a[0], y1, a[1]), (b[0], y1, b[1]), 0.022, "rail_steel", 4)
-    S = lengths(l)
-    for k in range(len(l)):
-        a, b = l[k], l[(k + 1) % len(l)]
-        L = S[k + 1] - S[k]
-        for j in range(int(L // step)):
-            t = (j + 0.5) * step / L if L > step else 0.5
-            x, z = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
-            stands.beam((x, y0, z), (x, y1, z), 0.016, "rail_steel", 4)
-        if L < step and k % 4 == 0:
-            stands.beam((a[0], y0, a[1]), (a[0], y1, a[1]), 0.016, "rail_steel", 4)
-
-rail(HX0 + 0.06, HZ0 + 0.06, R0 + 0.06, Y0, Y0 + 0.62, 2.6)
-rail(HX0 + DL + 0.05, HZ0 + DL + 0.05, R0 + DL + 0.05, YTOP, YTOP + 0.95, 3.0)
-stands.build(MATS)
-
-# LED-Band an der Stirnwand
-ribbon = MB("ribbon")
-l = rr(HX0 - 0.03, HZ0 - 0.03, R0 - 0.03)
-A, B = loop3(l, 0.28), loop3(l, 1.08)
-S = lengths(l)
-TILE = S[-1] / round(S[-1] / 25.6)
-for k in range(len(l)):
-    j = (k + 1) % len(l)
-    ribbon.quad(A[k], A[j], B[j], B[k], "ribbon_led", (-l[k][2], 0, -l[k][3]),
-                ((S[k] / TILE, 1), (S[k + 1] / TILE, 1), (S[k + 1] / TILE, 0), (S[k] / TILE, 0)))
-ribbon.build(MATS, merge=False)
-
-# ------------------------------------------------------------------ Wände und Dach
-HW, ZW, RW = HX0 + D_WALL, HZ0 + D_WALL, R0 + D_WALL
-Y_WALL = 16.5
+# ------------------------------------------------------------------ Schulsporthalle
+# Hallenmaße: Boden x +-24, z +-13,5, Decke 9,5 m. Galerie an der Längsseite z+ über den Bänken.
+HX, HZ, YC = 24.0, 13.5, 9.5
+GAL_Y, GAL_Z = 3.3, 17.5
 walls = MB("walls")
-lw = rr(HW, ZW, RW)
-A, B = loop3(lw, YTOP), loop3(lw, Y_WALL)
-Sw = lengths(lw)
-scale = (Y_WALL - YTOP) / 2
-for k in range(len(lw)):
-    j = (k + 1) % len(lw)
-    u0, u1 = Sw[k] / (Y_WALL - YTOP) * 2, Sw[k + 1] / (Y_WALL - YTOP) * 2
-    walls.quad(A[k], A[j], B[j], B[k], "wall_acoustic", (-lw[k][2], 0, -lw[k][3]), ((u0, 2), (u1, 2), (u1, 0), (u0, 0)))
-# Lichtband über dem Umlauf
-lb = rr(HW - 0.03, ZW - 0.03, RW - 0.03)
-A, B = loop3(lb, YTOP + 2.3), loop3(lb, YTOP + 2.42)
-strip(walls, A, B, "hall_strip", lambda i: (-lb[i][2], 0, -lb[i][3]))
+
+
+def wall(a, b, n, y0, y1, mat, tile):
+    """Wandstück von a nach b (x, z) zwischen y0 und y1, n zeigt in die Halle."""
+    L = math.dist(a, b)
+    p = [(a[0], y0, a[1]), (b[0], y0, b[1]), (b[0], y1, b[1]), (a[0], y1, a[1])]
+    walls.quad(*p, mat, (n[0], 0, n[1]), ((0, y1 / tile), (L / tile, y1 / tile), (L / tile, y0 / tile), (0, y0 / tile)))
+
+
+LOW, BAND = 3.0, 3.25
+# Far: Längswand, Stirnwände, Nah: unten Wand unter der Galerie, oben Rückwand der Galerie
+sides = [((-HX, -HZ), (HX, -HZ), (0, 1)), ((-HX, HZ), (-HX, -HZ), (1, 0)), ((HX, -HZ), (HX, HZ), (-1, 0))]
+for a, b, n in sides:
+    wall(a, b, n, 0, LOW, "wall_panel", 5.0)
+    wall(a, b, n, LOW, BAND, "wall_trim", 1.0)
+    wall(a, b, n, BAND, YC, "wall_cream", 6.0)
+wall((HX, HZ), (-HX, HZ), (0, -1), 0, GAL_Y, "wall_panel", 5.0)
+wall((HX, GAL_Z), (-HX, GAL_Z), (0, -1), GAL_Y, YC, "wall_cream", 6.0)
+for sx in (-1, 1):
+    wall((sx * HX, HZ), (sx * HX, GAL_Z), (-sx, 0), GAL_Y, YC, "wall_cream", 6.0)
+
+
+def door(mb, x, n_side="far", w=1.1):
+    """Doppeltür in der unteren Wand."""
+    z = -HZ + 0.02
+    mb.quad((x - w - 0.08, 0, z), (x + w + 0.08, 0, z), (x + w + 0.08, 2.32, z), (x - w - 0.08, 2.32, z), "door_frame", (0, 0, 1))
+    z += 0.02
+    for a, b in ((x - w, x - 0.02), (x + 0.02, x + w)):
+        mb.quad((a, 0, z), (b, 0, z), (b, 2.24, z), (a, 2.24, z), "door_leaf", (0, 0, 1))
+    mb.box((x - 0.2, 1.02, z), (x - 0.06, 1.06, z + 0.05), "rail_steel", 1.0)
+    mb.box((x + 0.06, 1.02, z), (x + 0.2, 1.06, z + 0.05), "rail_steel", 1.0)
+
+
+for x in (-9.5, 11.0):
+    door(walls, x)
+for x in (-16.5, 16.0):
+    z = HZ - 0.02
+    walls.quad((x + 1.18, 0, z), (x - 1.18, 0, z), (x - 1.18, 2.32, z), (x + 1.18, 2.32, z), "door_frame", (0, 0, -1))
+    z -= 0.02
+    walls.quad((x + 1.1, 0, z), (x + 0.02, 0, z), (x + 0.02, 2.24, z), (x + 1.1, 2.24, z), "door_leaf", (0, 0, -1))
+    walls.quad((x - 0.02, 0, z), (x - 1.1, 0, z), (x - 1.1, 2.24, z), (x - 0.02, 2.24, z), "door_leaf", (0, 0, -1))
+# Helle Nischen über dem Prallschutz, wie die Lüftungsfelder im Vorbild
+for i in range(13):
+    x = -22.0 + i * 3.667
+    walls.quad((x - 1.2, 3.42, -HZ + 0.01), (x + 1.2, 3.42, -HZ + 0.01), (x + 1.2, 3.78, -HZ + 0.01), (x - 1.2, 3.78, -HZ + 0.01), "wall_niche", (0, 0, 1))
 walls.build(MATS, merge=False)
 
-roof = MB("roof")
-RINGS = [(1.0, Y_WALL), (0.85, 18.0), (0.68, 19.2), (0.5, 20.0), (0.28, 20.5), (0.08, 20.7)]
-for k in range(len(RINGS) - 1):
-    s0, y0 = RINGS[k]
-    s1, y1 = RINGS[k + 1]
-    A = loop3(rr(HW * s0, ZW * s0, RW * s0), y0)
-    B = loop3(rr(HW * s1, ZW * s1, RW * s1), y1)
-    planar_strip(roof, A, B, "roof_sheet", (0, -1, 0), 7.0)
-last = loop3(rr(HW * 0.08, ZW * 0.08, RW * 0.08), 20.7)
-for k in range(len(last)):
-    a, b = last[k], last[(k + 1) % len(last)]
-    c = (0.0, 20.75, 0.0)
-    roof.face((a, b, c), ((a[0] / 7, a[2] / 7), (b[0] / 7, b[2] / 7), (0, 0)), "roof_sheet", (0, -1, 0))
-roof.build(MATS, merge=False)
-
-
-# ------------------------------------------------------------------ Traversen
-def truss(mb, a, b, w, h, bay, r=0.045, mat="truss_steel"):
-    """Dreiecks-Fachwerk von a nach b, Obergurt oben."""
-    d = v_sub(b, a)
-    L = math.sqrt(v_dot(d, d))
-    u = v_norm(d)
-    s = v_norm(v_cross(u, (0, 1, 0)))
-    n = max(1, int(round(L / bay)))
-    def c1(t): return v_add(v_add(a, v_mul(d, t)), v_mul(s, -w / 2))
-    def c2(t): return v_add(v_add(a, v_mul(d, t)), v_mul(s, w / 2))
-    def c3(t): return v_add(v_add(a, v_mul(d, t)), (0, h, 0))
-    mb.beam(c1(0), c1(1), r, mat)
-    mb.beam(c2(0), c2(1), r, mat)
-    mb.beam(c3(0), c3(1), r, mat)
-    for i in range(n):
-        t0, t1, tm = i / n, (i + 1) / n, (i + 0.5) / n
-        mb.beam(c1(t0), c3(tm), r * 0.6, mat)
-        mb.beam(c3(tm), c1(t1), r * 0.6, mat)
-        mb.beam(c2(t0), c3(tm), r * 0.6, mat)
-        mb.beam(c3(tm), c2(t1), r * 0.6, mat)
-        mb.beam(c1(t0), c2(t0), r * 0.6, mat)
-
-
-trusses = MB("trusses")
-lamps = MB("lamps")
-
-
-def lamp(p, target):
-    d = v_norm(v_sub(target, p))
-    a = v_norm(v_cross(d, (0.3, 0.1, 0.9)))
-    b = v_cross(d, a)
-    n = 8
-    r = 0.28
-    L = 0.42
-    back = v_sub(p, v_mul(d, L))
-    ring = [v_add(v_mul(a, r * math.cos(i / n * 2 * math.pi)), v_mul(b, r * math.sin(i / n * 2 * math.pi))) for i in range(n)]
-    for i in range(n):
-        o1, o2 = ring[i], ring[(i + 1) % n]
-        lamps.quad(v_add(p, o1), v_add(p, o2), v_add(back, v_mul(o2, 0.75)), v_add(back, v_mul(o1, 0.75)), "lamp_housing", v_add(o1, o2))
-        lamps.face((p, v_add(p, o1), v_add(p, o2)), ((.5, .5), (0, 0), (1, 0)), "lamp_emission", d)
-        lamps.face((back, v_add(back, v_mul(o1, .75)), v_add(back, v_mul(o2, .75))), ((.5, .5), (0, 0), (1, 0)), "lamp_housing", v_mul(d, -1))
-
-
-YT = 14.3
-hang_y = lambda x, z: 19.0
-# Hauptrahmen über dem Feld und zwei Tribünen-Traversen
-frame = [((-24, YT, -7.5), (24, YT, -7.5)), ((-24, YT, 7.5), (24, YT, 7.5)),
-         ((-24, YT, -7.5), (-24, YT, 7.5)), ((24, YT, -7.5), (24, YT, 7.5)),
-         ((-30, YT + 0.6, -19), (30, YT + 0.6, -19)), ((-30, YT + 0.6, 19), (30, YT + 0.6, 19)),
-         ((-33, YT + 0.6, -14), (-33, YT + 0.6, 14)), ((33, YT + 0.6, -14), (33, YT + 0.6, 14))]
-for a, b in frame:
-    truss(trusses, a, b, 0.7, 0.7, 2.0)
-    L = math.dist(a, b)
-    for k in range(int(L // 10) + 1):
-        t = (k + 0.5) / (int(L // 10) + 1)
-        p = v_add(a, v_mul(v_sub(b, a), t))
-        trusses.beam((p[0], p[1] + 0.7, p[2]), (p[0], 19.0, p[2]), 0.02, "truss_steel", 3)
-
-for i in range(11):
-    x = -20 + i * 4
-    for sz in (-1, 1):
-        lamp((x, YT - 0.15, sz * 7.5), (x * 0.75, 0, sz * 3.2))
-for i in range(4):
-    z = -6 + i * 4
-    for sx in (-1, 1):
-        lamp((sx * 24, YT - 0.15, z), (sx * 17, 0, z * 0.7))
+ceil_ = MB("roof")
+ceil_.quad((-HX, YC, -HZ), (HX, YC, -HZ), (HX, YC, GAL_Z), (-HX, YC, GAL_Z), "roof_sheet", (0, -1, 0),
+           ((0, 0), (48 / 6, 0), (48 / 6, 31 / 6), (0, 31 / 6)))
+# LED-Bänder: gleichmäßiges Hallenlicht, keine Flutlichtfelder
+for i in range(5):
+    x = -18 + i * 9
+    for k in range(5):
+        z = -10 + k * 5
+        ceil_.quad((x - 2.4, YC - 0.03, z - 0.14), (x + 2.4, YC - 0.03, z - 0.14), (x + 2.4, YC - 0.03, z + 0.14), (x - 2.4, YC - 0.03, z + 0.14), "lamp_emission", (0, -1, 0))
 for i in range(7):
-    x = -24 + i * 8
-    for sz in (-1, 1):
-        lamp((x, YT + 0.45, sz * 19), (x * 0.9, 3, sz * 19.5))
-for i in range(3):
-    z = -8 + i * 8
-    for sx in (-1, 1):
-        lamp((sx * 33, YT + 0.45, z), (sx * 31, 3, z))
-# Dachbinder quer über die Halle
-for i in range(9):
-    x = -32 + i * 8
-    span = (ZW - abs(x) * 0.0) * 0.95
-    truss(trusses, (x, 17.2, -span), (x, 17.2, span), 0.5, 1.0, 3.0, r=0.05)
-lamps.build(MATS, merge=False)
-trusses.build(MATS, merge=False)
+    x = -21 + i * 7
+    ceil_.box((x - 0.12, YC - 0.45, -HZ), (x + 0.12, YC, GAL_Z), "truss_steel", 2.0, faces="xXy")
+ceil_.build(MATS, merge=False)
 
-# ------------------------------------------------------------------ Videowürfel
+# ------------------------------------------------------------------ Galerie
+gal = MB("stands")
+gal.box((-HX, GAL_Y - 0.28, HZ), (HX, GAL_Y, GAL_Z), "stand_concrete", 3.0, faces="zyY")
+seats = []
+ROWS = 3
+ROW_D, ROW_H = 1.05, 0.34
+for r in range(ROWS):
+    z0 = HZ + 0.9 + r * ROW_D
+    y = GAL_Y + r * ROW_H
+    gal.box((-HX, y, z0), (HX, y + ROW_H, GAL_Z), "stand_concrete", 3.0, faces="zY")
+    # Sitzbank aus Holz über die ganze Reihe, mit Lücke an der Kamera
+    for a, b in ((-20.0, -1.4), (1.4, 20.0)):
+        gal.box((a, y + 0.42, z0 + 0.2), (b, y + 0.47, z0 + 0.58), "bench_wood", 1.0)
+        for x in range(int(a), int(b), 3):
+            gal.box((x, y, z0 + 0.3), (x + 0.05, y + 0.42, z0 + 0.5), "rail_steel", 1.0, faces="xXzZ")
+gal.build(MATS)
+
+rail_ = MB("rails")
+RZ = HZ + 0.05
+rail_.beam((-HX, GAL_Y + 1.0, RZ), (HX, GAL_Y + 1.0, RZ), 0.025, "rail_steel", 6)
+rail_.beam((-HX, GAL_Y + 0.5, RZ), (HX, GAL_Y + 0.5, RZ), 0.012, "rail_steel", 4)
+for i in range(33):
+    x = -24 + i * 1.5
+    rail_.beam((x, GAL_Y, RZ), (x, GAL_Y + 1.0, RZ), 0.016, "rail_steel", 4)
+rail_.build(MATS, merge=False)
+
+# Zuschauer in kleiner Zahl, in lockeren Grüppchen auf der Galerie
+rnd = random.Random(27)
+for k in range(13):
+    cx = rnd.uniform(-19, 19)
+    if abs(cx) < 2.5:
+        continue
+    r = rnd.randrange(ROWS)
+    for j in range(rnd.randint(3, 9)):
+        x = cx + rnd.uniform(-2.4, 2.4)
+        if abs(x) < 1.8 or abs(x) > 19.8:
+            continue
+        z0 = HZ + 0.9 + r * ROW_D + 0.39
+        y = GAL_Y + r * ROW_H + 0.47
+        seats.append([round(x, 3), round(y, 3), round(z0, 3), round(math.atan2(-x * 0.25, -z0), 4)])
+
+# ------------------------------------------------------------------ Körbe, Fahnen, Schilder, Anzeigetafel
+hoops = MB("hoops")
+
+
+def hoop(x, z, nx, nz, y0=3.0):
+    """Basketballkorb mit weißem Brett, Blick n in die Halle."""
+    tx, tz = -nz, nx
+    W2, H_ = 0.9, 1.05
+    off = 0.5
+    px, pz = x + nx * off, z + nz * off
+    P = lambda s, y, d=0.0: (px + tx * s + nx * d, y, pz + tz * s + nz * d)
+    hoops.quad(P(-W2, y0), P(W2, y0), P(W2, y0 + H_), P(-W2, y0 + H_), "hoop_board", (nx, 0, nz))
+    hoops.quad(P(-W2, y0), P(W2, y0), P(W2, y0 + H_), P(-W2, y0 + H_), "hoop_board", (-nx, 0, -nz))
+    # Rahmen und Zielfeld
+    for a, b, c, d in ((-W2, W2, y0, y0 + 0.05), (-W2, W2, y0 + H_ - 0.05, y0 + H_), (-W2, -W2 + 0.05, y0, y0 + H_), (W2 - 0.05, W2, y0, y0 + H_),
+                       (-0.3, 0.3, y0 + 0.15, y0 + 0.18), (-0.3, 0.3, y0 + 0.6, y0 + 0.63), (-0.3, -0.27, y0 + 0.15, y0 + 0.63), (0.27, 0.3, y0 + 0.15, y0 + 0.63)):
+        hoops.quad(P(a, c, 0.01), P(b, c, 0.01), P(b, d, 0.01), P(a, d, 0.01), "hoop_mark", (nx, 0, nz))
+    n = 16
+    rc = 0.32
+    cx, cz = px + nx * (rc + 0.08), pz + nz * (rc + 0.08)
+    pts = [(cx + rc * math.cos(i / n * 6.283), y0 + 0.25, cz + rc * math.sin(i / n * 6.283)) for i in range(n)]
+    for i in range(n):
+        hoops.beam(pts[i], pts[(i + 1) % n], 0.012, "hoop_ring", 5)
+    # Netz als helle Schnüre
+    for i in range(0, n, 2):
+        hoops.beam(pts[i], (cx + 0.6 * (pts[i][0] - cx), y0 - 0.15, cz + 0.6 * (pts[i][2] - cz)), 0.004, "hoop_board", 3)
+    for s in (-0.5, 0.5):
+        hoops.beam((x + tx * s, y0 + 0.5, z + tz * s), P(s, y0 + 0.5), 0.03, "truss_steel", 5)
+
+
+for x in (-15.0, 0.0, 15.0):
+    hoop(x, -HZ, 0, 1)
+for sx in (-1, 1):
+    hoop(sx * HX, 0.0, -sx, 0)
+hoops.build(MATS, merge=False)
+
+signs = MB("signs")
+
+
+def sign(x0, x1, y0, y1, z, row, mat="hall_signs", wall_x=None):
+    v0, v1 = row / 6, (row + 1) / 6
+    if wall_x is None:
+        signs.quad((x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z), mat, (0, 0, 1), ((0, v1), (1, v1), (1, v0), (0, v0)))
+    else:
+        s = 1 if wall_x < 0 else -1
+        a, b = (x0, x1) if s > 0 else (x1, x0)
+        signs.quad((wall_x, y0, b), (wall_x, y0, a), (wall_x, y1, a), (wall_x, y1, b), mat, (s, 0, 0), ((0, v1), (1, v1), (1, v0), (0, v0)))
+
+
+Z_S = -HZ + 0.03
+sign(-12.6, -8.6, 3.4, 4.5, Z_S, 0)
+sign(5.6, 9.6, 3.4, 4.5, Z_S, 1)
+sign(-21.8, -17.8, 3.4, 4.5, Z_S, 1)
+sign(17.8, 21.8, 3.4, 4.5, Z_S, 0)
+sign(-7.0, -4.2, 7.0, 8.2, Z_S, 2)
+sign(3.0, 5.8, 7.0, 8.2, Z_S, 4)
+sign(11.0, 14.6, 7.0, 8.2, Z_S, 3)
+sign(-16.0, -12.4, 7.0, 8.2, Z_S, 5)
+sign(-5.0, 5.0, 3.6, 6.1, 0, 3, wall_x=-HX + 0.03)
+sign(-8.0, -3.0, 5.0, 6.2, 0, 5, wall_x=HX - 0.03)
+# Tücher am Geländer und Türen unter der Galerie
+for x0, x1, row in ((-14.5, -11.5, 3), (-4.5, -1.5, 0), (6.5, 9.5, 1), (15.0, 18.0, 5)):
+    v0, v1 = row / 6, (row + 1) / 6
+    Z_R = HZ + 0.02
+    signs.quad((x1, GAL_Y + 0.12, Z_R), (x0, GAL_Y + 0.12, Z_R), (x0, GAL_Y + 0.87, Z_R), (x1, GAL_Y + 0.87, Z_R), "hall_signs", (0, 0, -1), ((0, v1), (1, v1), (1, v0), (0, v0)))
+signs.build(MATS, merge=False)
+
+# Vereinsfahnen: Motiv aus dem Banner-Atlas, die Halle setzt zur Laufzeit das Heimteam ein.
+bnr = MB("banners")
+for i, (x, y0, y1, w) in enumerate(((-2.8, 3.3, 5.5, 0.4), (2.8, 3.3, 5.5, 0.4), (-16.8, 3.4, 5.6, 0.4), (13.2, 3.4, 5.6, 0.4),
+                                    (19.2, 6.0, 8.3, 0.42), (-20.0, 6.0, 8.3, 0.42), (7.6, 5.0, 6.9, 0.35), (-9.2, 5.0, 6.9, 0.35))):
+    u0, u1 = (i + 0.004) / 8, (i + 0.996) / 8
+    z = -HZ + 0.05
+    bnr.quad((x - w, y0, z), (x + w, y0, z), (x + w, y1, z), (x - w, y1, z), "banner_cloth", (0, 0, 1), ((u0, 1), (u1, 1), (u1, 0), (u0, 0)))
+bnr.build(MATS, merge=False)
+
+# Anzeigetafel an der Stirnseite der Längswand
 vc = MB("videocube")
-Y_B, Y_T = 10.0, 13.6
-W_B, W_T = 2.75, 3.25     # halbe Breiten unten/oben, leicht nach unten geneigt
-SC = 0.12                 # Rahmen um die Bildflächen
-sq = lambda w, y: [(-w, y, -w), (w, y, -w), (w, y, w), (-w, y, w)]
-ring_b, ring_t = sq(W_B, Y_B), sq(W_T, Y_T)
-faces_dir = [(0, 0, -1), (1, 0, 0), (0, 0, 1), (-1, 0, 0)]
-for k in range(4):
-    j = (k + 1) % 4
-    a, b, c, d = ring_b[k], ring_b[j], ring_t[j], ring_t[k]
-    n = faces_dir[k]
-    vc.quad(a, b, c, d, "cube_housing", n)
-    # Bild nach innen versetzt um den Rahmen, 2 cm vor der Hülle
-    def inset(p, su, sv):
-        q0 = v_add(a, v_mul(v_sub(b, a), su))
-        q1 = v_add(d, v_mul(v_sub(c, d), su))
-        q = v_add(q0, v_mul(v_sub(q1, q0), sv))
-        return v_add(q, v_mul(n, 0.02))
-    m = 0.03
-    pts = [inset(None, m, 0.04), inset(None, 1 - m, 0.04), inset(None, 1 - m, 0.96), inset(None, m, 0.96)]
-    # von außen betrachtet: links oben = (u0, v0); Umlauf läuft außen gesehen nach rechts
-    vc.quad(pts[0], pts[1], pts[2], pts[3], "cube_screen", n, ((1, 1), (0, 1), (0, 0), (1, 0)))
-    # LED-Ringe
-    lr0 = (a[0] + n[0] * 0.03, Y_B + 0.02, a[2] + n[2] * 0.03)
-vc.quad(*ring_t, "cube_housing", (0, 1, 0))
-vc.quad(*sq(W_B * 0.86, Y_B - 0.3), "cube_housing", (0, -1, 0))
-for k in range(4):
-    j = (k + 1) % 4
-    vc.quad(ring_b[k], ring_b[j], sq(W_B * 0.86, Y_B - 0.3)[j], sq(W_B * 0.86, Y_B - 0.3)[k], "cube_led", (faces_dir[k][0], -1, faces_dir[k][2]))
-    t0, t1 = sq(W_T + 0.14, Y_T + 0.22), sq(W_T, Y_T)
-    vc.quad(t1[k], t1[j], t0[j], t0[k], "cube_led", (faces_dir[k][0], 1, faces_dir[k][2]))
-vc.quad(*sq(W_T + 0.14, Y_T + 0.22), "cube_housing", (0, 1, 0))
-for x, z in ((-2.6, -2.6), (2.6, -2.6), (2.6, 2.6), (-2.6, 2.6)):
-    vc.beam((x, Y_T + 0.2, z), (x * 0.4, 19.2, z * 0.4), 0.025, "truss_steel", 4)
+vc.box((-1.75, 6.6, -HZ), (1.75, 8.05, -HZ + 0.14), "cube_housing", 1.0, faces="xXyYZ")
+vc.quad((-1.65, 6.68, -HZ + 0.15), (1.65, 6.68, -HZ + 0.15), (1.65, 7.97, -HZ + 0.15), (-1.65, 7.97, -HZ + 0.15), "cube_screen", (0, 0, 1), ((0, 1), (1, 1), (1, 0), (0, 0)))
 vc.build(MATS, merge=False)
 
-# ------------------------------------------------------------------ Bänke und Nebenflächen (z+)
+# ------------------------------------------------------------------ Bänke: Schulsportbänke auf Kameraseite
 bn = MB("benches")
-for sx in (-1, 1):
-    x0, x1 = sorted((sx * 3.7, sx * 14.3))
-    bn.box((x0, 0.0, 10.2), (x1, 0.012, 13.3), "bench_mat", 3.0, faces="Y")
-    # Sitzbank in zwei Teilen
-    for a, b in ((x0 + 0.4, x0 + 5.1), (x0 + 5.5, x1 - 0.4)):
-        z0, z1 = 12.15, 12.55
-        bn.box((a, 0.43, z0), (b, 0.47, z1), "bench_wood", 1.0)
-        bn.box((a, 0.62, z1), (b, 0.95, z1 + 0.04), "bench_wood", 1.0, faces="zZY")
-        for x in (a + 0.2, (a + b) / 2, b - 0.2):
-            bn.box((x - 0.025, 0.012, z0 + 0.05), (x + 0.025, 0.43, z0 + 0.1), "bench_frame", 1.0, faces="xXzZ")
-            bn.box((x - 0.025, 0.012, z1 - 0.05), (x + 0.025, 0.95, z1), "bench_frame", 1.0, faces="xXzZ")
-    # Getränkekisten und Schlägerständer
-    for k, x in enumerate((x0 + 0.6, x1 - 1.0)):
-        bn.box((x, 0.012, 11.1), (x + 0.42, 0.3, 11.42), "crate_plastic", 0.5)
-        bn.box((x, 0.3, 11.1), (x + 0.42, 0.33, 11.42), "bench_frame", 0.5, faces="Y")
-    rx = x0 + 2.0
-    bn.box((rx, 0.012, 13.0), (rx + 1.6, 0.05, 13.25), "bench_frame", 1.0, faces="YzZ")
+BZ = 11.05         # Abstand zur Bande wie im Vorbild, kein Unterstand, keine Schalensitze
+BENCH_L = 3.0
+SIT_H = 0.33
+
+
+def school_bench(cx, z, yaw):
+    """Turnbank aus hellem Holz: Sitzbrett, Holzfüße, Längsstrebe."""
+    c, s = math.cos(yaw), math.sin(yaw)
+    def Q(lx, y, lz):
+        return (cx + lx * c - lz * s, y, z + lx * s + lz * c)
+    def block(x0, x1, y0, y1, z0, z1, mat):
+        a, b, cc, d = Q(x0, y0, z0), Q(x1, y0, z0), Q(x1, y0, z1), Q(x0, y0, z1)
+        e, f, g, h = Q(x0, y1, z0), Q(x1, y1, z0), Q(x1, y1, z1), Q(x0, y1, z1)
+        bn.quad(e, f, g, h, mat, (0, 1, 0), ((x0, z0), (x1, z0), (x1, z1), (x0, z1)))
+        for p, q, r_, t, nrm in ((a, b, f, e, Q(0, 0, -1)), (cc, d, h, g, Q(0, 0, 1)), (b, cc, g, f, Q(1, 0, 0)), (d, a, e, h, Q(-1, 0, 0))):
+            bn.quad(p, q, r_, t, mat, v_sub(nrm, Q(0, 0, 0)), ((0, 0), (1, 0), (1, 0.2), (0, 0.2)))
+    block(-BENCH_L / 2, BENCH_L / 2, SIT_H - 0.035, SIT_H, -0.14, 0.14, "bench_wood")
+    block(-BENCH_L / 2 + 0.3, BENCH_L / 2 - 0.3, 0.13, 0.17, -0.02, 0.02, "bench_wood")
+    for lx in (-BENCH_L / 2 + 0.28, 0.0, BENCH_L / 2 - 0.28):
+        block(lx - 0.02, lx + 0.02, 0.0, SIT_H - 0.035, -0.15, 0.15, "bench_wood")
+
+
+# Sitzplätze für Godot: Lage und Blickrichtung der Bankspieler
+bench_seats = []
+for team, sx in enumerate((-1, 1)):
+    for k, (x, tilt, dz) in enumerate(((4.9, 0.03, 0.0), (8.1, -0.02, 0.06), (11.3, 0.05, -0.04))):
+        bx = sx * x
+        school_bench(bx, BZ + dz, tilt)
+        for lx in (-1.05, -0.35, 0.35, 1.05):
+            bench_seats.append([team, round(bx + lx * math.cos(tilt), 3), SIT_H, round(BZ + dz + lx * math.sin(tilt), 3), round(math.pi - tilt, 4)])
+# Trinkflaschen, Handtücher, Taschen und Ersatzschläger
+props = random.Random(3)
+for team, sx in enumerate((-1, 1)):
     for k in range(9):
-        x = rx + 0.1 + k * 0.18
-        bn.beam((x, 0.05, 13.12), (x + 0.02, 1.0, 13.26), 0.012, "chair_black", 3)
+        x = sx * props.uniform(3.8, 12.6)
+        z = BZ + props.choice((-0.42, -0.5, 0.42))
+        c = props.choice(("bottle_red", "bottle_blue", "bottle_clear"))
+        bn.beam((x, 0.0, z), (x, 0.2, z), 0.036, c, 8)
+        bn.beam((x, 0.2, z), (x, 0.245, z), 0.016, "chair_black", 6)
+    for k in range(6):
+        x, z = sx * props.uniform(4, 12), BZ + props.uniform(0.3, 0.9)
+        a = props.uniform(0, 3.14)
+        c, s_ = math.cos(a) * 0.24, math.sin(a) * 0.24
+        p, q = -s_ * 0.45, c * 0.45
+        bn.quad((x - c - p, 0.008, z - s_ - q), (x + c - p, 0.008, z + s_ - q), (x + c + p, 0.012, z + s_ + q), (x - c + p, 0.012, z - s_ + q), "towel", (0, 1, 0))
+    for k in range(3):
+        x = sx * (5.0 + k * 3.2)
+        bn.box((x - 0.35, 0.0, BZ + 1.15), (x + 0.35, 0.3, BZ + 1.5), "bag_dark", 0.5)
+    # Ersatzschläger lehnen an der Bande, Griff oben auf der Kante, Schaufel auf dem Boden
+    for k in range(4):
+        x = sx * (4.4 + k * 2.6 + props.uniform(-0.3, 0.3))
+        foot = (x + props.uniform(-0.15, 0.15), 0.04, 10.72)
+        top = (x + props.uniform(-0.15, 0.15), 0.96, 10.0 + 0.1)
+        bn.beam(foot, top, 0.012, props.choice(("stick_shaft", "bottle_clear")), 5)
+        bn.box((foot[0] - 0.17, 0.0, 10.68), (foot[0] + 0.05, 0.08, 10.78), props.choice(("stick_pink", "stick_red")), 0.3)
 bn.build(MATS)
 
-# ------------------------------------------------------------------ Zeitnehmer-Tisch (z+, Mitte)
+# ------------------------------------------------------------------ Zeitnehmer-Tisch zwischen den Bänken
 tk = MB("timekeeper")
-TX, Z0, Z1, TH = 2.6, 10.55, 11.35, 0.78
+TX, Z0, Z1, TH = 1.7, 10.5, 11.3, 0.76
 tk.box((-TX, TH - 0.04, Z0), (TX, TH, Z1), "table_wood", 1.0)
-# Front zum Feld: Liga-Tafel aus dem Bandenatlas (Text von innen lesbar)
 u0, u1, v0, v1 = panel_uv(10)
 tk.quad((TX, 0.04, Z0 - 0.01), (-TX, 0.04, Z0 - 0.01), (-TX, TH, Z0 - 0.01), (TX, TH, Z0 - 0.01), "table_front", (0, 0, -1),
         ((u0 + (u1 - u0) * 0.08, v1), (u1 - (u1 - u0) * 0.08, v1), (u1 - (u1 - u0) * 0.08, v0), (u0 + (u1 - u0) * 0.08, v0)))
 for x in (-TX + 0.1, TX - 0.14):
     tk.box((x, 0, Z0 + 0.1), (x + 0.04, TH - 0.04, Z1 - 0.1), "bench_frame", 1.0, faces="xXzZ")
-for x in (-1.5, 0.0, 1.5):
-    # Stuhl hinter dem Tisch
+for x in (-0.8, 0.8):
     tk.box((x - 0.23, 0.44, 11.5), (x + 0.23, 0.5, 11.92), "chair_black", 1.0)
     tk.box((x - 0.23, 0.5, 11.9), (x + 0.23, 0.98, 11.96), "chair_black", 1.0)
     tk.box((x - 0.03, 0, 11.68), (x + 0.03, 0.44, 11.74), "bench_frame", 1.0, faces="xXzZ")
-    # Monitor auf dem Tisch
-    tk.box((x - 0.26, TH + 0.08, 11.0), (x + 0.26, TH + 0.4, 11.03), "chair_black", 1.0)
-    tk.box((x - 0.24, TH + 0.1, 11.031), (x + 0.24, TH + 0.38, 11.033), "monitor_screen", 1.0, faces="Z")
-    tk.box((x - 0.03, TH, 11.0), (x + 0.03, TH + 0.08, 11.04), "bench_frame", 1.0, faces="xXzZ")
-# Strafbänke links und rechts des Tisches
-for sx in (-1, 1):
-    x0, x1 = sorted((sx * 2.75, sx * 3.55))
-    tk.box((x0, 0.0, 10.55), (x1, 0.45, 11.0), "chair_black", 1.0, faces="xXYzZ")
+    tk.box((x - 0.2, TH, 10.9), (x + 0.2, TH + 0.02, 11.15), "chair_black", 1.0)
 tk.build(MATS)
-
-# ------------------------------------------------------------------ Banner an beiden Längswänden
-bnr = MB("banners")
-ORDER = [0, 1, 2, 3, 4, 5, 6, 7]
-for sz in (-1, 1):
-    for i in range(8):
-        x = -15.75 + i * 4.5
-        idx = ORDER[i] if sz > 0 else ORDER[(i + 4) % 8]
-        z = sz * (ZW - 0.12)
-        w, y0, y1 = 1.25, 8.9, 15.8
-        u0, u1 = (idx + 0.004) / 8, (idx + 0.996) / 8
-        xa, xb = (x - w, x + w) if sz < 0 else (x + w, x - w)
-        bnr.quad((xa, y0, z), (xb, y0, z), (xb, y1, z), (xa, y1, z), "banner_cloth", (0, 0, -sz), ((u0, 1), (u1, 1), (u1, 0), (u0, 0)))
-bnr.build(MATS, merge=False)
 
 # ------------------------------------------------------------------ Export
 os.makedirs(MODELS, exist_ok=True)
 os.makedirs(DATA, exist_ok=True)
 with open(os.path.join(DATA, "seats.json"), "w") as f:
     json.dump(seats, f, separators=(",", ":"))
-for mb in (floor, boards, surround, stands, ribbon, walls, roof, trusses, lamps, vc, bn, tk, bnr):
+with open(os.path.join(DATA, "bench_seats.json"), "w") as f:
+    json.dump(bench_seats, f, separators=(",", ":"))
+ALL = (floor, boards, walls, ceil_, gal, rail_, hoops, signs, bnr, vc, bn, tk)
+for mb in ALL:
     print(f"NODE {mb.name}: {mb.tris()} tris")
-print("TOTAL TRIS", sum(mb.tris() for mb in (floor, boards, surround, stands, ribbon, walls, roof, trusses, lamps, vc, bn, tk, bnr)))
-print("SEATS", len(seats), "YTOP", YTOP, "WALL", HW, ZW)
+print("TOTAL TRIS", sum(mb.tris() for mb in ALL))
+print("SEATS", len(seats), "BENCH", len(bench_seats))
 export(os.path.join(MODELS, "arena.glb"))
 bpy.ops.wm.quit_blender()

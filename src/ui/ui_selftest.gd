@@ -464,12 +464,24 @@ func _tour_settings_effect() -> void:
 	_ok(saved is Dictionary and saved.has("bindings") and saved.has("assist_shot"), "Einstellungen liegen in der Datei")
 
 ## Drittelpause: Aufstellung ändern und weiterspielen.
+## Einlauf und Vorstellung der Regie abwarten, dann das erste Bully.
+func _until_live() -> void:
+	await _wait(1.0)
+	var left := 40.0
+	while left > 0.0:
+		var m: Match = host.match_node
+		if m != null and m.director.scene == "live":
+			break
+		await _wait(0.25)
+		left -= 0.25
+	await _wait(3.0)
+
 func _tour_break() -> void:
 	host.select.home = 2
 	host.select.away = 5
 	host.select.humans = [true, false]
 	host.kickoff()
-	await _wait(7.0)
+	await _until_live()
 	var m: Match = host.match_node
 	m.sim.clock = 0.2
 	await _wait(3.0)
@@ -506,7 +518,7 @@ func _tour_two_players() -> void:
 	host.select.away = 5
 	host.select.humans = [true, true]
 	host.kickoff()
-	await _wait(8.0)
+	await _until_live()
 	var m: Match = host.match_node
 	_ok(m.humans.size() == 2, "2 Spieler: zwei Eingaben")
 	await _playing(m)
@@ -516,7 +528,7 @@ func _tour_two_players() -> void:
 	host.select.humans = [true, false]
 	host.select.mode = "shootout"
 	host.kickoff()
-	await _wait(7.0)
+	await _until_live()
 	m = host.match_node
 	_ok(m.sim.so_only, "Penaltyschießen läuft")
 	await _wait(10.0)
@@ -531,7 +543,7 @@ func _tour_match() -> void:
 	host.select.mode = "quick"
 	host.select.humans = [true, false]
 	host.kickoff()
-	await _wait(7.0)
+	await _until_live()
 	var m: Match = host.match_node
 	_ok(m != null and m.hud != null, "Partie läuft")
 	await _tap(KEY_ESCAPE)
@@ -578,7 +590,7 @@ func _tour_match() -> void:
 func _tour_season_match() -> void:
 	Game.new_season(2)
 	host.play_season_game(Game.season_next_game())
-	await _wait(7.0)
+	await _until_live()
 	var m: Match = host.match_node
 	var sim: MatchSim = m.sim
 	_ok(sim.cfg.get("season", false), "Saisonspiel gestartet")
@@ -616,7 +628,7 @@ func _tour_tutorial() -> void:
 	host.select.home = 2
 	host.select.away = 5
 	host.start_tutorial()
-	await _wait(7.0)
+	await _until_live()
 	var m: Match = host.match_node
 	var c: TutorialCoach = m.hud.coach
 	_ok(c != null and c.step == 0, "Einführung startet bei Schritt 1")

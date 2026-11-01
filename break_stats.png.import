@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b5dx3rmgm7ngi"
-path="res://.godot/imported/ribbon_led.png-bdbeab9b43e80577efca449144a32579.ctex"
+uid="uid://deqmbpg8q4bt7"
+path="res://.godot/imported/break_stats.png-9f5db8fb8d99e2cbc4405932d2c2db1a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/textures/ribbon_led.png"
-dest_files=["res://.godot/imported/ribbon_led.png-bdbeab9b43e80577efca449144a32579.ctex"]
+source_file="res://break_stats.png"
+dest_files=["res://.godot/imported/break_stats.png-9f5db8fb8d99e2cbc4405932d2c2db1a.ctex"]
 
 [params]
 

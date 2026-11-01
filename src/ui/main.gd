@@ -128,7 +128,7 @@ func _process(dt: float) -> void:
 		_stage_ready()
 	if menu_cam != null and is_instance_valid(menu_cam) and backdrop != null:
 		orbit += dt * 0.05
-		menu_cam.position = Vector3(cos(orbit) * 22.0, 3.6 + sin(orbit * 0.7) * 1.2, sin(orbit) * 13.0)
+		menu_cam.position = Vector3(cos(orbit) * 20.0, 3.6 + sin(orbit * 0.7) * 1.2, sin(orbit) * 11.0)
 		menu_cam.look_at(Vector3(0, 1.0, 0), Vector3.UP)
 
 func _plate_params(blur: float, dim: float, left: Color, right: Color) -> void:
