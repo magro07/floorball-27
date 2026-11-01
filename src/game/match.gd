@@ -206,8 +206,8 @@ func _show_board() -> void:
 func _sync_figures(dt: float) -> void:
 	for v in visuals:
 		var p := v.sim_player
-		v.visible = p.active
-		if not p.active:
+		v.visible = p.active or p.boxed
+		if not v.visible:
 			continue
 		v.pose_at(p.pos, p.facing)
 		var want := v.desired_anim(sim.ball.owner == p)
@@ -297,9 +297,12 @@ func _on_event(kind: String, d: Dictionary) -> void:
 			elif d.assist != null:
 				sub += "   Vorlage: %s" % d.assist.name_
 			hud.show_banner("TOR! %s" % String(tm.name).to_upper(), sub, 4.5)
+		"penalty":
+			var off: SimPlayer = d.offender
+			hud.show_banner(String(d.art_text).to_upper(), "#%d %s, %s" % [off.number, off.name_, sim.teams[off.team].name], 2.6)
 		"foul":
 			var tm2: Dictionary = sim.teams[d.player.team]
-			hud.show_banner("2 MINUTEN" if d.two_min else "FOUL", "#%d %s, %s" % [d.player.number, d.player.name_, tm2.name], 2.6)
+			hud.show_banner(String(d.get("art_text", "2 MINUTEN")).to_upper() if d.two_min else "FOUL", "#%d %s, %s" % [d.player.number, d.player.name_, tm2.name], 2.6)
 		"period_end":
 			var title := "ENDE %d. DRITTEL" % d.period
 			if sim.overtime and d.period >= MatchSim.PERIODS:
@@ -316,7 +319,8 @@ func _on_event(kind: String, d: Dictionary) -> void:
 		"shootout_result":
 			hud.show_banner("TOR!" if d.scored else "VERGEBEN", "Stand %d : %d" % sim.so_score, 2.0)
 		"penalty_over":
-			hud.show_banner("WIEDER VOLLZÄHLIG", d.player.name_, 1.6)
+			if not d.get("bench", false):
+				hud.show_banner("WIEDER VOLLZÄHLIG", d.player.name_, 1.6)
 
 # ---------------------------------------------------------------- Pause
 

@@ -216,7 +216,7 @@ func _penalty_rules() -> void:
 		s.tick(DT)
 		i += 1
 	check(s.phase == MatchSim.Phase.PENALTY_SHOT, "Strafschuss beginnt nach dem Pfiff")
-	check(absf(s.ball.pos.x) < 0.01, "Start in Rink.PENALTY_START")
+	check(absf(absf(s.ball.pos.x) - Rink.PENALTY_START) < 0.01, "Start in Rink.PENALTY_START")
 	var clock := s.clock
 	var t: SimPlayer = s.ps_taker
 	t.human_control = true

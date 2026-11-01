@@ -70,12 +70,14 @@ func _scenarios() -> void:
 	sim.take_ball(hc.sel)
 	sim.ball.owner = hc.sel
 	hc.sel.move_cd = 0.0
+	hc.sel.cancel_action()  # Ein misslungener Move davor endet im Stolpern
 	_tap(KEY_N)
 	check(kinds.get("move_spin", 0) == 1, "Taste N: spin")
 	_ticks(120)
 	sim.take_ball(hc.sel)
 	sim.ball.owner = hc.sel
 	hc.sel.move_cd = 0.0
+	hc.sel.cancel_action()  # Ein misslungener Move davor endet im Stolpern
 	_tap(KEY_P)
 	check(kinds.get("move_tunnel", 0) == 1, "Taste P: tunnel")
 	_ticks(120)

@@ -33,8 +33,8 @@ const SUB_X1 := 15.0
 const SUB_Z := HZ - 0.55
 ## Strafbank neben der Mittellinie.
 const BOX_X := 2.2
-## Start des Strafschusses: Auftrag sagt Mittelpunkt. IFF 2026, Regel 508.2 sagt 5 m vor der Mittellinie (5.0).
-const PENALTY_START := 0.0
+## Start des Strafschusses: 5 m vor der Mittellinie (IFF 2026, Regel 508.2).
+const PENALTY_START := 5.0
 
 ## Liefert (nx, nz, Eindringtiefe) der Bande; Eindringtiefe <= 0 heißt: kein Kontakt.
 static func wall(p: Vector2, margin: float) -> Vector3:
