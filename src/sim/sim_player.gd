@@ -14,7 +14,7 @@ const HIP := 0.95
 const ACTION_FALLBACK := {
 	"wrist": "shot", "sweep": "shot", "backhand": "shot", "one_timer": "shot", "shot_fake": "shot",
 	"zorro_lift": "pass", "zorro_carry": "dribble", "zorro_shot": "shot", "tunnel": "pass", "spin": "dribble",
-	"drag": "pass", "bauer": "pass", "pass_bh": "pass", "g_slide": "save", "g_seal": "save", "g_roll": "g_throw",
+	"drag": "pass", "bauer": "pass", "pass_bh": "pass", "g_slide": "save", "g_post": "save", "g_roll": "g_throw",
 	"g_getup": "", "receive": "", "slide_block": "block", "fall": "stumble", "hop_out": "",
 }
 const SHOTS := ["wrist", "sweep", "slap", "backhand", "one_timer", "zorro_shot", "bauer"]
@@ -51,7 +51,7 @@ var human_control := false
 ## Schüsse: wrist, sweep, slap, one_timer, backhand, zorro_shot, bauer
 ## Moves: shot_fake, zorro_lift, zorro_carry, zorro_shot, tunnel, spin, drag, bauer
 ## Sonst: "", pass, pass_bh, tackle, block, slide_block, stumble, fall, receive, celebrate, faceoff, hop_out
-## Torwart: save, g_slide, g_seal, g_throw, g_roll, g_getup
+## Torwart: save, g_slide, g_post, g_throw, g_roll, g_getup
 var action := ""
 var action_t := 0.0
 var action_len := 0.0
@@ -340,13 +340,13 @@ func _step_keeper(dt: float) -> void:
 	var q := skill(keeper_stat)
 	var top := lerpf(2.6, 3.4, q)
 	var a := lerpf(13.0, 20.0, q)
-	if action == "save" or action == "g_slide" or action == "g_seal":
+	if action == "save" or action == "g_slide" or action == "g_post":
 		top = lerpf(4.4, 5.8, q)
 		a = 34.0
 	elif pulled:
 		top = 6.0
 		a = 14.0
-	if down_t > 0.0 and action != "save" and action != "g_slide" and action != "g_seal":
+	if down_t > 0.0 and action != "save" and action != "g_slide" and action != "g_post":
 		top *= 0.35
 	var want := cmd_move.limit_length(1.0) * top
 	vel = vel.move_toward(want, a * dt)

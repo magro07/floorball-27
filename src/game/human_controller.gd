@@ -1,25 +1,30 @@
 class_name HumanController
 extends RefCounted
 ## Übersetzt Tastatur und Gamepad in Befehle an den aktiven Spieler.
-## Belegung frei: Game.settings["bind_keys"] und ["bind_pad"] überschreiben einzelne Aktionen.
+## Belegung: Game.BIND_ACTIONS über Game.key_down und Game.pad_down. Aktionen ohne Eintrag dort
+## (bank, line_change, pull_keeper, bauer) nutzen die Tabellen hier, ebenso Tests ohne Game.
+## cfg.career_player: Der Mensch steuert nur diese Figur, den Rest spielt die KI.
 
 const CHARGE_TIME := 0.85
 const BUFFER := 0.28  ## So lange bleibt ein Tastendruck gültig, wenn er nicht sofort ausführbar ist
 const SWITCH_LOCK := 0.12
 
 const DEFAULT_KEYS := {
-	"up": [KEY_W, KEY_UP], "down": [KEY_S, KEY_DOWN], "left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT],
+	"up": [KEY_W], "down": [KEY_S], "left": [KEY_A], "right": [KEY_D],
 	"pass": [KEY_J], "shot": [KEY_K], "lob": [KEY_L], "through": [KEY_U], "switch": [KEY_Q], "sprint": [KEY_SHIFT],
-	"bank": [KEY_E], "line_change": [KEY_R], "pull_keeper": [KEY_T],
-	"zorro": [KEY_I], "drag": [KEY_O], "spin": [KEY_P], "tunnel": [KEY_H], "bauer": [KEY_B], "keeper_dive": [KEY_K],
+	"bank": [KEY_E], "line_change": [KEY_R], "pull_keeper": [KEY_T], "bauer": [KEY_B],
+	"shot_fake": [KEY_I], "zorro": [KEY_O], "tunnel": [KEY_P], "spin": [KEY_N], "drag": [KEY_M], "backhand": [KEY_H],
 }
+const ARROWS := {"up": KEY_UP, "down": KEY_DOWN, "left": KEY_LEFT, "right": KEY_RIGHT}
 const DEFAULT_PAD := {
 	"pass": [JOY_BUTTON_A], "shot": [JOY_BUTTON_X], "lob": [JOY_BUTTON_B], "through": [JOY_BUTTON_Y],
-	"switch": [JOY_BUTTON_LEFT_SHOULDER], "sprint": [JOY_BUTTON_RIGHT_SHOULDER], "bank": [JOY_BUTTON_LEFT_STICK],
-	"line_change": [JOY_BUTTON_BACK], "pull_keeper": [JOY_BUTTON_MISC1], "spin": [JOY_BUTTON_RIGHT_STICK],
-	"keeper_dive": [JOY_BUTTON_X],
+	"switch": [JOY_BUTTON_LEFT_SHOULDER], "spin": [JOY_BUTTON_RIGHT_SHOULDER],
+	"tunnel": [JOY_BUTTON_LEFT_STICK], "drag": [JOY_BUTTON_RIGHT_STICK],
+	"bank": [JOY_BUTTON_DPAD_LEFT], "bauer": [JOY_BUTTON_DPAD_RIGHT],
+	"line_change": [JOY_BUTTON_DPAD_DOWN], "pull_keeper": [JOY_BUTTON_DPAD_UP],
 }
-const TAP_ACTIONS := ["pass", "shot", "lob", "through", "switch", "bank", "line_change", "pull_keeper", "zorro", "drag", "spin", "tunnel", "bauer", "keeper_dive"]
+const TAP_ACTIONS := ["pass", "shot", "lob", "through", "switch", "bank", "line_change", "pull_keeper",
+	"shot_fake", "zorro", "drag", "spin", "tunnel", "bauer", "backhand"]
 ## Rechter Stick für Moves: oben Zorro, unten Tunnel, zur Seite Drag.
 const PAD_FLICK := 0.72
 
@@ -28,6 +33,7 @@ var team: int
 var use_keyboard: bool
 var pad := -1
 var sel: SimPlayer = null
+var career: SimPlayer = null  ## Karriere: Einzige Figur des Menschen
 var charge := -1.0  ## -1 = keine Aufladung; 0..1.15 sonst
 var charge_kind := ""
 var switch_lock := 0.0
@@ -36,6 +42,7 @@ var pads: Dictionary = DEFAULT_PAD.duplicate(true)
 var assist_pass := 0.7
 var assist_shot := 0.7
 
+var _game: Node = null
 var _prev := {}
 var _buffer := {}
 var _flick := ""
@@ -47,7 +54,10 @@ func _init(s: MatchSim, t: int, keyboard: bool, pad_id: int) -> void:
 	use_keyboard = keyboard
 	pad = pad_id
 	_load_settings()
-	_select(s.roster[t][SimPlayer.Role.C])
+	career = _career_player(s.cfg.get("career_player", null))
+	if career != null:
+		s.ai[t].cpu_controlled = true  # Der Rest des Teams spielt selbst
+	_select(career if career != null else s.roster[t][SimPlayer.Role.C])
 	var tree: Variant = Engine.get_main_loop()
 	if tree is SceneTree and (tree as SceneTree).root != null:
 		(tree as SceneTree).root.window_input.connect(_on_window_input)
@@ -56,35 +66,59 @@ func _load_settings() -> void:
 	var root: Variant = Engine.get_main_loop()
 	if not root is SceneTree:
 		return
-	var game: Node = (root as SceneTree).root.get_node_or_null("Game")
-	if game == null:
+	_game = (root as SceneTree).root.get_node_or_null("Game")
+	if _game == null:
 		return
-	var st: Dictionary = game.get("settings")
+	var st: Dictionary = _game.get("settings")
 	assist_pass = float(st.get("assist_pass", 0.7))
 	assist_shot = float(st.get("assist_shot", 0.7))
-	for k: Variant in st.get("bind_keys", {}):
-		keys[str(k)] = _as_list(st.bind_keys[k])
-	for k: Variant in st.get("bind_pad", {}):
-		pads[str(k)] = _as_list(st.bind_pad[k])
 
-func _as_list(v: Variant) -> Array:
-	var out: Array = []
-	if v is Array:
-		for x: Variant in v:
-			out.append(int(x))
+## cfg.career_player: Rückennummer oder Spielerdaten mit num und name, optional team.
+func _career_player(v: Variant) -> SimPlayer:
+	if v == null:
+		return null
+	var num := -1
+	var who := ""
+	if v is Dictionary:
+		if v.is_empty() or int(v.get("team", team)) != team:
+			return null
+		num = int(v.get("num", -1))
+		who = str(v.get("name", ""))
+	elif v is int or v is float:
+		num = int(v)
 	else:
-		out.append(int(v))
+		return null
+	for p: SimPlayer in sim.squad[team]:
+		if (who != "" and p.name_ == who) or (who == "" and p.number == num):
+			return p
+	return null
+
+func _keys_of(n: String) -> Array:
+	var out: Array = keys.get(n, [])
+	if _game != null:
+		var k: int = _game.key_for(n)
+		if k != 0:
+			out = [k]
+	if ARROWS.has(n):
+		out = out + [ARROWS[n]]
 	return out
+
+## Gamepad: Knopf aus der Belegung, -1 ohne Knopf, Achsen laufen über _btn.
+func _pads_of(n: String) -> Array:
+	if _game != null and _game.pad_for(n) >= 0:
+		var b: int = _game.pad_for(n)
+		return [b] if b < int(_game.get("PAD_AXIS")) else []
+	return pads.get(n, [])
 
 ## Sehr kurze Tastendrücke zwischen zwei Takten: Das Ereignis kommt auch dann an.
 func _on_window_input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo and use_keyboard:
 		for n: String in TAP_ACTIONS:
-			if int(e.physical_keycode) in keys.get(n, []):
+			if int(e.physical_keycode) in _keys_of(n):
 				_buffer[n] = BUFFER
 	elif e is InputEventJoypadButton and e.pressed and e.device == pad:
 		for n: String in TAP_ACTIONS:
-			if int(e.button_index) in pads.get(n, []):
+			if int(e.button_index) in _pads_of(n):
 				_buffer[n] = BUFFER
 
 func _select(p: SimPlayer) -> void:
@@ -98,7 +132,7 @@ func _select(p: SimPlayer) -> void:
 		p.human_control = true
 
 func _key(name_: String) -> bool:
-	for k: int in keys.get(name_, []):
+	for k: int in _keys_of(name_):
 		if Input.is_physical_key_pressed(k as Key):
 			return true
 	return false
@@ -114,24 +148,19 @@ func stick() -> Vector2:
 		var j := Vector2(Input.get_joy_axis(pad, JOY_AXIS_LEFT_X), Input.get_joy_axis(pad, JOY_AXIS_LEFT_Y))
 		if j.length() > 0.18:
 			v += j
-		if Input.is_joy_button_pressed(pad, JOY_BUTTON_DPAD_LEFT): v.x -= 1
-		if Input.is_joy_button_pressed(pad, JOY_BUTTON_DPAD_RIGHT): v.x += 1
-		if Input.is_joy_button_pressed(pad, JOY_BUTTON_DPAD_UP): v.y -= 1
-		if Input.is_joy_button_pressed(pad, JOY_BUTTON_DPAD_DOWN): v.y += 1
 	return v.limit_length(1.0)
 
 func _btn(name_: String) -> bool:
 	if use_keyboard and _key(name_):
 		return true
-	if pad >= 0:
-		for b: int in pads.get(name_, []):
-			if Input.is_joy_button_pressed(pad, b as JoyButton):
-				return true
-		if name_ == "sprint" and Input.get_joy_axis(pad, JOY_AXIS_TRIGGER_RIGHT) > 0.4:
+	if pad < 0:
+		return false
+	if _game != null and _game.pad_for(name_) >= 0:
+		return _game.pad_down(pad, name_)
+	for b: int in pads.get(name_, []):
+		if Input.is_joy_button_pressed(pad, b as JoyButton):
 			return true
-		if name_ == "bank" and Input.get_joy_axis(pad, JOY_AXIS_TRIGGER_LEFT) > 0.5:
-			return true
-	return false
+	return name_ == "sprint" and Input.get_joy_axis(pad, JOY_AXIS_TRIGGER_RIGHT) > 0.4
 
 ## Tastendruck merken: Wird er gerade nicht verarbeitet, bleibt er BUFFER Sekunden gültig.
 func _poll_buffer(dt: float) -> void:
@@ -182,13 +211,14 @@ func update(dt: float) -> void:
 	var pass_rel := _released("pass", pass_h)
 	var shot_rel := _released("shot", shot_h)
 	var mv := stick()
-	if _take("line_change"):
-		sim.coach.request_change(team)
-	if _take("pull_keeper"):
-		if sim.coach.keeper_out(team):
-			sim.coach.return_keeper(team)
-		else:
-			sim.coach.pull_keeper(team)
+	if career == null:
+		if _take("line_change"):
+			sim.coach.request_change(team)
+		if _take("pull_keeper"):
+			if sim.coach.keeper_out(team):
+				sim.coach.return_keeper(team)
+			else:
+				sim.coach.pull_keeper(team)
 	match sim.phase:
 		MatchSim.Phase.FACEOFF:
 			if _take("pass") or _take("shot"):
@@ -197,14 +227,15 @@ func update(dt: float) -> void:
 			return
 		MatchSim.Phase.SHOOTOUT, MatchSim.Phase.SHOOTOUT_SETUP, MatchSim.Phase.PENALTY_SHOT, MatchSim.Phase.PENALTY_SETUP:
 			if sim.ps_team != team:
-				_penalty_keeper(mv)
+				if career == null or career.is_keeper():
+					_penalty_keeper(mv)
 				return
-			if sim.ps_taker == null:
+			if sim.ps_taker == null or (career != null and career != sim.ps_taker):
 				return
 			if sel != sim.ps_taker:
 				_select(sim.ps_taker)
 		MatchSim.Phase.SET_PIECE:
-			if sim.set_team == team and sim.set_taker != null and sel != sim.set_taker:
+			if career == null and sim.set_team == team and sim.set_taker != null and sel != sim.set_taker:
 				_select(sim.set_taker)
 		MatchSim.Phase.PLAY:
 			pass
@@ -212,14 +243,20 @@ func update(dt: float) -> void:
 			_clear()
 			return
 	if sim.ball.owner == sim.keeper(team) and sim.keeper(team).active:
-		_throw(mv)
+		if career == null or career.is_keeper():
+			_throw(mv)
 		return
-	if sel == null or not sel.active or sel.is_keeper() or sel.leaving:
+	if career != null:
+		if not _career_ready():
+			return
+	elif sel == null or not sel.active or sel.is_keeper() or sel.leaving:
 		_force_switch()
 		if sel == null:
 			return
 	var owner := sim.ball.owner
-	if owner != null and owner.team == team and owner != sel and not owner.is_keeper():
+	if career != null:
+		pass
+	elif owner != null and owner.team == team and owner != sel and not owner.is_keeper():
 		_select(owner)
 	elif owner == null and sim.ball.pass_to != null and sim.ball.pass_to.team == team and sim.ball.pass_to != sel and not sim.ball.pass_to.is_keeper():
 		_select(sim.ball.pass_to)
@@ -239,6 +276,22 @@ func update(dt: float) -> void:
 			return
 		_no_ball(mv)
 
+## Karriere: Auf der Bank, auf dem Weg dorthin oder als Torwart übernimmt die KI.
+func _career_ready() -> bool:
+	if not career.active or career.leaving or career.is_keeper():
+		career.human_control = false
+		_clear()
+		return false
+	if sel != career or not career.human_control:
+		_select(career)
+	return true
+
+## Karriere: Die Passtaste fordert den Ball vom Mitspieler.
+func _call_for_pass() -> void:
+	var o := sim.ball.owner
+	if o != null and o.team == team and o != sel and not o.is_keeper() and sim.can_act(o):
+		sim.pass_to_point(o, Rink.constrain(sel.pos + sel.vel * 0.4, 0.9), 0.6, false, sel, 0.5)
+
 func _no_ball(mv: Vector2) -> void:
 	var incoming := sim.ball.pass_to == sel
 	if incoming:
@@ -248,7 +301,10 @@ func _no_ball(mv: Vector2) -> void:
 			sim.arm_one_timer(sel, _shot_target(mv), 0.9, _ot_quality())
 		return
 	_ot_pending = false
-	if _take("switch") or _take("pass"):
+	if career != null:
+		if _take("pass"):
+			_call_for_pass()
+	elif _take("switch") or _take("pass"):
 		_switch_smart(mv)
 	if _take("shot"):
 		sim.tackle(sel)
@@ -281,6 +337,13 @@ func _with_ball(dt: float, mv: Vector2, pass_h: bool, shot_h: bool, pass_rel: bo
 		if _take("bauer"):
 			if sim.moves.bauer(sel):
 				return
+		if _take("shot_fake"):
+			if sim.moves.shot_fake(sel, _shot_target(mv)):
+				return
+		if _take("backhand"):
+			var bk := ShotModel.power_for_charge("backhand", 0.7)
+			sim.shoot(sel, _shot_target(mv), bk, "backhand", ShotModel.timing_for_charge(0.7), assist_shot)
+			return
 		if _take("spin"):
 			if sim.moves.spin(sel):
 				return
@@ -300,7 +363,7 @@ func _with_ball(dt: float, mv: Vector2, pass_h: bool, shot_h: bool, pass_rel: bo
 	if charge_kind != "":
 		charge = minf(charge + dt / CHARGE_TIME, 1.15)
 	# Pass während der Schussaufladung: Schussfinte.
-	if charge_kind == "shot" and _take("pass"):
+	if charge_kind == "shot" and (_take("pass") or _take("shot_fake")):
 		sim.moves.shot_fake(sel, _shot_target(mv))
 		_clear()
 		return
@@ -443,12 +506,12 @@ func _penalty_keeper(mv: Vector2) -> void:
 	k.cmd_move = mv
 	k.cmd_face = Vector2(sim.ball.pos.x, sim.ball.pos.z) - k.pos
 	if sim.phase == MatchSim.Phase.PENALTY_SHOT or sim.phase == MatchSim.Phase.SHOOTOUT:
-		if _take("keeper_dive") and absf(mv.y) > 0.2:
+		if _take("shot") and absf(mv.y) > 0.2:
 			sim.keepers.human_dive(k, signf(mv.y))
 
 ## Vorhersehbarer Wechsel: Bei Stickeingabe der Spieler in Stickrichtung, sonst wer zuerst am Ball ist.
 func _switch_smart(mv: Vector2) -> void:
-	if switch_lock > 0.0:
+	if switch_lock > 0.0 or career != null:
 		return
 	switch_lock = SWITCH_LOCK
 	var b := Vector2(sim.ball.pos.x, sim.ball.pos.z)
@@ -469,5 +532,7 @@ func _switch_smart(mv: Vector2) -> void:
 		_select(best)
 
 func _force_switch() -> void:
+	if career != null:
+		return
 	switch_lock = 0.0
 	_switch_smart(Vector2.ZERO)

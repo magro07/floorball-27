@@ -52,8 +52,8 @@ func _stance(k: SimPlayer, t: int, dt: float) -> void:
 		# Pfosten abdichten: Bein an den Pfosten, Schulter ans Gestänge.
 		if sim.time >= k.keeper_seal_at:
 			want = Vector2(gx - side * 0.2, k.keeper_seal * (Rink.GOAL_HW - 0.1))
-			if k.action != "g_seal" and k.action != "save":
-				k.start_action("g_seal", 0.8)
+			if k.action != "g_post" and k.action != "save":
+				k.start_action("g_post", 0.8)
 				sim.event.emit("keeper_seal", {"player": k, "side": k.keeper_seal})
 		if sim.time > k.keeper_seal_at + 1.0:
 			k.keeper_seal = 0.0

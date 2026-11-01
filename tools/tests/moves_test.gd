@@ -43,7 +43,7 @@ func _stage(s: MatchSim, at: Vector2, dri: float, kpr: float, defender := Vector
 	s.ball.last_touch = p
 	s.coach.auto = [false, false]
 	s.period = 1
-	s.clock = 0.0
+	s.clock = 1200.0
 	s.ai[0].cpu_controlled = false
 	s._refresh_ice()
 	return p

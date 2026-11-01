@@ -262,7 +262,7 @@ func consider_keeper(t: int) -> void:
 		return
 	if sim.period < MatchSim.PERIODS or margin >= 0 or margin < -2:
 		return
-	if sim.clock < MatchSim.PERIOD_GAME_SEC * lerpf(0.93, 0.88, ai.skill()):
+	if sim.game_clock() < MatchSim.PERIOD_GAME_SEC * lerpf(0.93, 0.88, ai.skill()):
 		return
 	var o := sim.ball.owner
 	if o != null and o.team == t and o.pos.x * sim.attack_side(t) > 2.0 and sim.phase == MatchSim.Phase.PLAY:
@@ -275,6 +275,66 @@ func finish_changes() -> void:
 		for p: SimPlayer in sim.roster[t].duplicate():
 			if p != null and p.leaving and p.replacement != null and not p.is_keeper():
 				_swap(p, p.replacement, Rink.bench_gate(side, p.pos.x), t)
+
+## Aufstellung aus dem Pausenmenü: players[0..5] nach Role, bench[0..4] Reihe 2, danach Reihe 3.
+## Nur bekannte Spieler des Kaders zählen. Im laufenden Spiel gilt sie ab dem nächsten Wechsel.
+func apply_lineup(t: int, players: Array, bench: Array) -> void:
+	var known := {}
+	for p: SimPlayer in sim.squad[t]:
+		known["%d/%s" % [p.number, p.name_]] = p
+	var pick := func(d: Variant) -> SimPlayer:
+		if d is Dictionary:
+			return known.get("%d/%s" % [int(d.get("num", 0)), str(d.get("name", ""))], null)
+		return null
+	var field: Array = []
+	for r: int in SLOTS:
+		field.append(pick.call(players[r]) if r < players.size() else null)
+	for d: Variant in bench:
+		field.append(pick.call(d))
+	for i in field.size():
+		if field[i] == null or (field[i] as SimPlayer).is_keeper():
+			field[i] = null
+	var made: Array = []
+	for l in 3:
+		var old: Array = lines[t][l]
+		var line: Array = []
+		for i in 5:
+			var n: int = l * 5 + i
+			var q: Variant = field[n] if n < field.size() else null
+			line.append(q if q != null else old[i])
+		made.append(line)
+	lines[t] = made
+	if sim.phase != MatchSim.Phase.PLAY and sim.phase != MatchSim.Phase.SET_PIECE:
+		_seat_first_line(t)
+
+## Unterbrechung: Reihe 1 steht sofort auf dem Feld.
+func _seat_first_line(t: int) -> void:
+	cur[t] = 0
+	shift_t[t] = 0.0
+	var plan: Array = lines[t][0]
+	var spots := {}
+	for r: int in SLOTS:
+		var p: SimPlayer = sim.roster[t][r]
+		spots[r] = p.pos
+		if p.penalty_left <= 0.0:
+			p.active = false
+			p.benched = true
+			p.replacement = null
+			p.leaving = false
+			p.pos = seat(t, p.number)
+	for i in 5:
+		var q: SimPlayer = plan[i]
+		var r: int = SLOTS[i]
+		if q.penalty_left > 0.0 or q.active:
+			q = _freshest(t, {})
+		if q == null:
+			continue
+		q.role = r as SimPlayer.Role
+		q.benched = false
+		q.active = true
+		q.pos = spots[r]
+		sim.roster[t][r] = q
+		q.setup_target = sim.setup_target_for(t, q)
 
 ## Dritte Strafe: Das Team spielt weiter mit voller Zahl, der Platz wird besetzt (Regel 603.3).
 func fill(p: SimPlayer) -> void:

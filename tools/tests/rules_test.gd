@@ -21,18 +21,18 @@ func _to_play(s: MatchSim) -> void:
 
 func _clock() -> void:
 	var s := _sim(1, 120.0)
-	var start := s.clock
+	var start := s.game_clock()
 	_to_play(s)
 	var rising := true
-	var last := s.clock
+	var last := s.game_clock()
 	var top := 0.0
 	var i := 0
 	while s.period == 1 and i < 60 * 200:
 		s.tick(DT)
 		if s.period == 1:
-			rising = rising and s.clock >= last
-			last = s.clock
-			top = maxf(top, s.clock)
+			rising = rising and s.game_clock() >= last
+			last = s.game_clock()
+			top = maxf(top, last)
 		i += 1
 	check(start == 0.0 and rising, "Uhr zählt aufwärts ab 00:00")
 	check(is_equal_approx(top, 1200.0), "Drittel endet bei 20:00 (%.1f)" % top)
@@ -258,7 +258,7 @@ func _keeper_pull() -> void:
 	_to_play(s)
 	s.score = [0, 1]
 	s.period = 3
-	s.clock = 1120.0
+	s.clock = 80.0
 	var k := s.keeper(0)
 	s.coach.pull_keeper(0)
 	var i := 0
@@ -275,6 +275,48 @@ func _keeper_pull() -> void:
 		i += 1
 	check(k.active and not k.pulled, "Torwart kehrt zurück")
 
+## Latte und Pfosten getrennt, Netz von außen, Aufstellung aus der Pause.
+func _interfaces() -> void:
+	var s := _sim(40)
+	var parts := []
+	var net := [0]
+	s.event.connect(func(k, d):
+		if k == "woodwork":
+			parts.append(d.part)
+		elif k == "net_outside":
+			net[0] += 1)
+	var gx: float = Rink.GOAL_X
+	s.ball.owner = null
+	s.ball.pos = Vector3(gx - 0.5, 0.3, Rink.GOAL_HW)
+	s.ball.vel = Vector3(9.0, 0, 0)
+	for i in 12:
+		s.ball.step(DT)
+	check(parts.has("post"), "Pfosten gemeldet")
+	parts.clear()
+	s.ball.pos = Vector3(gx - 0.5, Rink.GOAL_H + 0.01, 0.2)
+	s.ball.vel = Vector3(9.0, 0, 0)
+	for i in 12:
+		s.ball.step(DT)
+	check(parts.has("bar"), "Latte gemeldet")
+	s.ball.in_net = 0
+	s.ball.pos = Vector3(gx + 0.1, 0.3, Rink.GOAL_HW + 0.5)
+	s.ball.vel = Vector3(0, 0, -7.0)
+	for i in 14:
+		s.ball.step(DT)
+	check(net[0] >= 1, "Netz von außen gemeldet")
+	var l := _sim(41)
+	var data: Dictionary = l.teams[0]
+	var new_pl: Array = data.players.duplicate()
+	var b: Array = data.bench.duplicate()
+	var old_c: SimPlayer = l.roster[0][SimPlayer.Role.C]
+	var swap: Dictionary = new_pl[SimPlayer.Role.C]
+	new_pl[SimPlayer.Role.C] = b[0]
+	b[0] = swap
+	l.apply_lineup(0, new_pl, b)
+	var now: SimPlayer = l.roster[0][SimPlayer.Role.C]
+	check(now != old_c and now.active and not old_c.active and now.name_ == new_pl[SimPlayer.Role.C].name, "Aufstellung aus der Pause gilt sofort")
+	check(l.coach.lines[0][1][0] == old_c, "Getauschter sitzt in Reihe 2")
+
 func _init():
 	GS = load("res://src/core/game_state.gd").new()
 	GS._build_teams()
@@ -284,5 +326,6 @@ func _init():
 	_set_pieces()
 	_penalty_rules()
 	_keeper_pull()
+	_interfaces()
 	print("FEHLER ", bad)
 	quit()

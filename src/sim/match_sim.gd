@@ -30,7 +30,7 @@ var phase := Phase.SETUP
 var phase_t := 0.0
 var time := 0.0
 var period := 1
-var clock := 0.0  ## Zählt je Drittel aufwärts bis period_limit()
+var clock := PERIOD_GAME_SEC  ## Restzeit des Drittels; Anzeige aufwärts über game_clock()
 var clock_scale := 10.0
 var score := [0, 0]
 var attack_dir := [1, -1]
@@ -127,6 +127,10 @@ func _init(config: Dictionary) -> void:
 	else:
 		_setup_faceoff(Vector2.ZERO, "faceoff")
 
+## Aufstellung aus dem Pausenmenü übernehmen.
+func apply_lineup(side: int, new_players: Array, bench: Array) -> void:
+	coach.apply_lineup(side, new_players, bench)
+
 func _make_player(t: int, p: Dictionary) -> SimPlayer:
 	var sp := SimPlayer.new()
 	sp.team = t
@@ -145,10 +149,18 @@ func _on_bounce(k: String, s: float) -> void:
 	if k == "post" and (phase == Phase.PENALTY_SHOT or phase == Phase.SHOOTOUT):
 		ps_dead = true
 	event.emit("bounce", {"kind": k, "strength": s})
+	if k == "post":
+		event.emit("woodwork", {"part": ball.wood_part, "strength": s})
+	elif k == "net_outside":
+		event.emit("net_outside", {"strength": s})
 
 ## Länge des laufenden Drittels auf der Uhr: 20:00, Verlängerung 10:00.
 func period_limit() -> float:
 	return OT_GAME_SEC if overtime and period > PERIODS else PERIOD_GAME_SEC
+
+## Hallenuhr: Zählt je Drittel aufwärts bis 20:00 (Verlängerung 10:00).
+func game_clock() -> float:
+	return clampf(period_limit() - clock, 0.0, period_limit())
 
 # ---------------------------------------------------------------- Hauptschleife
 
@@ -274,7 +286,7 @@ func _contact(a: SimPlayer, b: SimPlayer, speed: float) -> void:
 
 func _tick_play(dt: float) -> void:
 	if not free_play:
-		clock += dt * clock_scale
+		clock -= dt * clock_scale
 		_tick_penalties(dt * clock_scale)
 	if ball.owner != null:
 		poss_time[ball.owner.team] += dt
@@ -284,8 +296,8 @@ func _tick_play(dt: float) -> void:
 	coach.tick(dt)
 	_move_players(dt)
 	_ball_control(dt)
-	if phase == Phase.PLAY and clock >= period_limit() and not free_play:
-		clock = period_limit()
+	if phase == Phase.PLAY and clock <= 0.0 and not free_play:
+		clock = 0.0
 		_end_period()
 
 func _tick_penalties(game_dt: float) -> void:
@@ -655,6 +667,9 @@ func take_ball(p: SimPlayer) -> void:
 	ball.touched_by = "stick"
 	ball.vel = Vector3.ZERO
 	ball.pos.y = SimBall.R
+	# Von außen zugeteilter Ball (Einführung, Tests): Liegt sonst weit weg vom Schläger.
+	if Vector2(ball.pos.x, ball.pos.z).distance_to(p.blade_point()) > 1.2:
+		ball.place(p.blade_point())
 	event.emit("touch", {"player": p})
 
 # ---------------------------------------------------------------- Aktionen
@@ -1215,7 +1230,7 @@ func _tick_setup(dt: float) -> void:
 			p.cmd_face = Vector2(attack_side(p.team), 0)
 		p.step(dt, false)
 		p.stamina = minf(1.0, p.stamina + 0.06 * dt)
-	if (all_there and phase_t > 1.0) or phase_t > 3.4:
+	if (all_there and phase_t > 1.0) or phase_t > 3.4 or (free_play and phase_t > 0.3):
 		coach.finish_changes()
 		for p in players:
 			if p.active:
@@ -1278,7 +1293,7 @@ func _end_period() -> void:
 
 func _next_period() -> void:
 	period += 1
-	clock = 0.0
+	clock = period_limit()
 	coach.on_period_end()
 	attack_dir = [attack_dir[1], attack_dir[0]]
 	for p in players:

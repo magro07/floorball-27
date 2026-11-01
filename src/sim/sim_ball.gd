@@ -3,7 +3,7 @@ extends RefCounted
 ## Luftiger Lochball: 23 g, 72 mm, 26 Löcher. Starker Luftwiderstand, lebhafter Absprung.
 ## Aus 0,5·ρ·Cd·A/m ergeben sich etwa 0,05 1/m: Ein Schuss verliert auf 14 m die Hälfte seines Tempos.
 
-signal bounced(kind: String, strength: float)
+signal bounced(kind: String, strength: float)  ## board, post, floor, net_outside
 signal goal_crossed(side: int)
 signal left_rink(at: Vector2)
 
@@ -15,6 +15,7 @@ const ROLL_C1 := 0.10
 const SUBSTEPS := 3
 const POST_R := 0.025
 
+var wood_part := "post"  ## Letzter Treffer am Gehäuse: post oder bar
 var pos := Vector3(0, R, 0)
 var vel := Vector3.ZERO
 var owner: SimPlayer = null
@@ -190,6 +191,7 @@ func _goal(s: int, prev: Vector3) -> void:
 				if vn < 0.0:
 					vel.x -= n.x * vn * 1.6
 					vel.z -= n.y * vn * 1.6
+					wood_part = "post"
 					bounced.emit("post", -vn)
 				pos.x = gx + n.x * (POST_R + R)
 				pos.z = zs + n.y * (POST_R + R)
@@ -202,6 +204,7 @@ func _goal(s: int, prev: Vector3) -> void:
 			if vn2 < 0.0:
 				vel.x -= n2.x * vn2 * 1.6
 				vel.y -= n2.y * vn2 * 1.6
+				wood_part = "bar"
 				bounced.emit("post", -vn2)
 	# Netz von außen
 	var u2 := (pos.x - gx) * s
@@ -209,6 +212,7 @@ func _goal(s: int, prev: Vector3) -> void:
 		var side := Rink.GOAL_HW + R - absf(pos.z)
 		var back := Rink.GOAL_D + R - u2
 		var top := Rink.GOAL_H + R - pos.y
+		var net_hit := vel.length()
 		if top < side and top < back:
 			pos.y = Rink.GOAL_H + R
 			vel.y = absf(vel.y) * 0.3
@@ -219,3 +223,5 @@ func _goal(s: int, prev: Vector3) -> void:
 			pos.x = gx + s * (Rink.GOAL_D + R)
 			vel.x *= -0.25
 		vel *= 0.6
+		if net_hit > 1.5:
+			bounced.emit("net_outside", net_hit)

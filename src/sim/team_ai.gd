@@ -102,7 +102,7 @@ func _style() -> String:
 	if idx == 0:
 		return "chaos"
 	var margin: int = sim.score[team] - sim.score[1 - team]
-	var late := sim.period >= MatchSim.PERIODS and sim.clock > MatchSim.PERIOD_GAME_SEC * 0.7
+	var late := sim.period >= MatchSim.PERIODS and sim.game_clock() > MatchSim.PERIOD_GAME_SEC * 0.7
 	if late and margin < 0:
 		return "press"
 	if late and margin > 0:
