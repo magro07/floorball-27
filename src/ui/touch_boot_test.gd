@@ -25,13 +25,13 @@ func _touch(p: Vector2, down: bool) -> void:
 	Input.parse_input_event(e)
 
 ## Mit unruhigem Finger: Bewegung über die Tipp-Grenze hinaus, wie sie auf dem Glas vorkommt.
-func _tap(c: Control) -> void:
+func _tap(c: Control, shake := 32.0) -> void:
 	var p := c.get_global_rect().get_center()
 	_touch(p, true)
 	await get_tree().process_frame
 	var d := InputEventScreenDrag.new()
 	d.index = 0
-	d.position = _win(p + Vector2(32, 6))
+	d.position = _win(p + Vector2(shake, 6))
 	Input.parse_input_event(d)
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -86,7 +86,7 @@ func _run() -> void:
 	_ok("Lieblingsteam wird gefragt", host.screen is ScreenTeams)
 	var card: TeamCard = host.screen.cards[2]
 	var pick: String = Game.teams[card.idx].name
-	await _tap(card)
+	await _tap(card, 14.0)  # In Listen scrollt eine größere Bewegung
 	await get_tree().create_timer(6.0).timeout
 	_ok("Lieblingsteam gespeichert", String(Game.settings.favorite_team) == pick, pick)
 	_ok("Einführung startet", host.match_node != null)

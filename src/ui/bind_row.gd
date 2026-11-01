@@ -34,7 +34,7 @@ func _gui_input(e: InputEvent) -> void:
 		Sfx.play("ui_move", -10.0)
 		queue_redraw()
 		accept_event()
-	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+	elif (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT) or (e is InputEventScreenTouch and e.pressed):
 		if action.pad:
 			col = 1 if e.position.x > size.x - PAD_X - 30.0 else 0
 		_on_press()

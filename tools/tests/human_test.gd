@@ -70,14 +70,16 @@ func _scenarios() -> void:
 	sim.take_ball(hc.sel)
 	sim.ball.owner = hc.sel
 	hc.sel.move_cd = 0.0
-	hc.sel.cancel_action()  # Ein misslungener Move davor endet im Stolpern
+	if hc.sel.action == "stumble":  # Ein misslungener Move davor endet im Stolpern
+		hc.sel.cancel_action()
 	_tap(KEY_N)
 	check(kinds.get("move_spin", 0) == 1, "Taste N: spin")
 	_ticks(120)
 	sim.take_ball(hc.sel)
 	sim.ball.owner = hc.sel
 	hc.sel.move_cd = 0.0
-	hc.sel.cancel_action()  # Ein misslungener Move davor endet im Stolpern
+	if hc.sel.action == "stumble":  # Ein misslungener Move davor endet im Stolpern
+		hc.sel.cancel_action()
 	_tap(KEY_P)
 	check(kinds.get("move_tunnel", 0) == 1, "Taste P: tunnel")
 	_ticks(120)
@@ -93,10 +95,22 @@ func _scenarios() -> void:
 	Input.flush_buffered_events()
 	_ticks(30)
 	check(hc.sel.action != "zorro_carry" and sim.ball.owner == hc.sel, "Loslassen legt den Ball ab")
-	hc.sel.move_cd = 0.0
-	key(KEY_O, true)
-	Input.flush_buffered_events()
-	_ticks(30)
+	# Der Anheben darf misslingen, gefragt ist hier nur der Abschluss aus dem Tragen.
+	for i in 6:
+		if sim.ball.owner != hc.sel:
+			sim.take_ball(hc.sel)
+			sim.ball.owner = hc.sel
+		if hc.sel.action == "stumble":
+			hc.sel.cancel_action()
+		hc.sel.move_cd = 0.0
+		key(KEY_O, true)
+		Input.flush_buffered_events()
+		_ticks(30)
+		if hc.sel.action == "zorro_carry":
+			break
+		key(KEY_O, false)
+		Input.flush_buffered_events()
+		_ticks(40)
 	_tap(KEY_K)
 	_ticks(30)
 	check(kinds.get("shot", 0) >= 1, "Schusstaste im Zorro schließt ab")

@@ -39,7 +39,9 @@ func build() -> void:
 			if p.benched:
 				bench.append(p)
 		bench = bench.filter(func(p: SimPlayer) -> bool: return not p.is_keeper() and not p.sent_off)
-		bench.sort_custom(func(a, b): return _rating(a) > _rating(b))
+		if not sim.teams[t].get("lined", false):  # Eine gespeicherte Aufstellung gilt, wie sie gesetzt wurde.
+			bench.sort_custom(func(a, b): return _rating(a) > _rating(b))
+		_keep_career_line(t, bench)
 		var pool := bench.duplicate()
 		var made: Array = [first]
 		for l in 2:
@@ -49,6 +51,18 @@ func build() -> void:
 			made.append(line)
 		lines[t] = made
 		build_special(t)
+
+## Die Karrierefigur bleibt in ihrer gewählten Reihe, auch wenn die Bank stärkere Spieler hat.
+func _keep_career_line(t: int, bench: Array) -> void:
+	var cp: Variant = sim.cfg.get("career_player", null)
+	if not cp is Dictionary or cp.get("real", true) or int(cp.get("team", -1)) != t or int(cp.get("line", 1)) <= 1:
+		return
+	for p: SimPlayer in bench:
+		if p.name_ == str(cp.get("name", "")):
+			bench.erase(p)
+			var at: int = (int(cp.line) - 2) * 5 + int(cp.get("role", 1)) - 1
+			bench.insert(mini(at, bench.size()), p)
+			return
 
 ## Überzahl: Beste Angreifer. Unterzahl: Beste in Zweikampf und Tempo, mit Disziplin. 4 gegen 4: Beste Läufer.
 func build_special(t: int) -> void:

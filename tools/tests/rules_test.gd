@@ -343,6 +343,15 @@ func _interfaces() -> void:
 	var now: SimPlayer = l.roster[0][SimPlayer.Role.C]
 	check(now != old_c and now.active and not old_c.active and now.name_ == new_pl[SimPlayer.Role.C].name, "Aufstellung aus der Pause gilt sofort")
 	check(l.coach.lines[0][1][0] == old_c, "Getauschter sitzt in Reihe 2")
+	var o := _sim(42)
+	o.teams[0]["lined"] = true
+	var seat: Array = o.squad[0].filter(func(p: SimPlayer) -> bool: return p.benched and not p.is_keeper())
+	seat.reverse()
+	for p: SimPlayer in seat:
+		o.squad[0].erase(p)
+		o.squad[0].append(p)
+	o.coach.build()
+	check(o.coach.lines[0][1][0] == seat[0], "Gespeicherte Aufstellung bleibt in ihrer Reihenfolge")
 
 func _init():
 	GS = load("res://src/core/game_state.gd").new()

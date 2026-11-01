@@ -243,6 +243,7 @@ func _apply_saved(t: Dictionary, saved: Dictionary) -> void:
 	t.bench = be
 	t.spare_keepers = sp
 	t.tribune = tr
+	t["lined"] = true
 	t["pp"] = saved.get("pp", [])
 	t["pk"] = saved.get("pk", [])
 
