@@ -265,6 +265,11 @@ func update(dt: float) -> void:
 	if not sel.locked:
 		sel.cmd_move = mv
 		sel.cmd_sprint = _btn("sprint")
+		# Ohne Eingabe bleibt der Ballführer am Ball, statt ihn wegrollen zu lassen.
+		if has_ball and mv.length() < 0.2:
+			var to := Vector2(sim.ball.pos.x, sim.ball.pos.z) - sel.pos
+			if to.length() > 0.75:
+				sel.cmd_move = to.normalized() * 0.75
 	sel.cmd_face = Vector2.ZERO
 	if sim.phase == MatchSim.Phase.SET_PIECE and sel.locked:
 		sel.cmd_face = mv if mv.length() > 0.2 else sel.dir()
