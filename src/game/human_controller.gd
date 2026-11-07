@@ -30,6 +30,7 @@ const TAP_ACTIONS := ["pass", "shot", "lob", "through", "switch", "bank", "line_
 const PAD_FLICK := 0.72
 const PAD_DEAD := 0.16  ## Totzone des linken Sticks
 const PAD_FULL := 0.92  ## Ab hier volles Tempo
+const TOUCH_DEVICE := 7  ## Platform.VIRTUAL_DEVICE; Platform selbst braucht das Autoload Game, das in Tests fehlt
 
 var sim: MatchSim
 var team: int
@@ -160,7 +161,7 @@ func stick() -> Vector2:
 	if pad >= 0:
 		var j := Vector2(Input.get_joy_axis(pad, JOY_AXIS_LEFT_X), Input.get_joy_axis(pad, JOY_AXIS_LEFT_Y))
 		# Der Touch-Stick hat seine eigene Totzone und liefert schon fertige Werte.
-		v += j if pad == Platform.VIRTUAL_DEVICE else pad_curve(j)
+		v += j if pad == TOUCH_DEVICE else pad_curve(j)
 	return v.limit_length(1.0)
 
 ## Runde Totzone mit Neuskalierung: Hinter der Totzone beginnt das Tempo bei null statt bei einem Fünftel,
