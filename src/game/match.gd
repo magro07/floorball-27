@@ -27,6 +27,8 @@ var refs: MatchRefs
 var visuals: Array[PlayerVisual] = []
 var marker: Array[MeshInstance3D] = []
 var meter: Array[Label3D] = []
+var aim_goal: Array[MeshInstance3D] = []  ## Zielkreuz am Tor beim Aufladen eines Schusses
+var aim_pass: Array[MeshInstance3D] = []  ## Ring unter dem Mitspieler, der den Pass bekäme
 var humans: Array[HumanController] = []
 var acc := 0.0
 var demo := false
@@ -131,11 +133,41 @@ func _markers() -> void:
 		l.visible = false
 		add_child(l)
 		meter.append(l)
+		var col := Color("#ffc22e") if i == 0 else Color("#4fd2ff")
+		aim_goal.append(_aim_mesh(0.13, 0.17, col, true))
+		aim_pass.append(_aim_mesh(0.42, 0.48, Color(col, 0.55), false))
+
+## Zielanzeige: dünner Ring, ohne Tiefentest, damit Tornetz und Figuren ihn nicht verdecken.
+func _aim_mesh(inner: float, outer: float, col: Color, upright: bool) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var t := TorusMesh.new()
+	t.inner_radius = inner
+	t.outer_radius = outer
+	t.rings = 32
+	t.ring_segments = 6
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = col
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.no_depth_test = upright
+	mat.render_priority = 1
+	t.material = mat
+	mi.mesh = t
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if upright:
+		mi.rotation.z = PI / 2.0  # Ring steht in der Torebene
+	else:
+		mi.scale.y = 0.2
+	mi.visible = false
+	add_child(mi)
+	return mi
 
 func hide_markers() -> void:
 	for i in 2:
 		marker[i].visible = false
 		meter[i].visible = false
+		aim_goal[i].visible = false
+		aim_pass[i].visible = false
 
 func _humans() -> void:
 	var pads := Input.get_connected_joypads()
@@ -272,6 +304,28 @@ func _sync_figures(dt: float) -> void:
 				var bars := clampi(int(c * 10.0), 0, 12)
 				meter[i].text = "▮".repeat(bars) + "▯".repeat(12 - bars)
 				meter[i].modulate = Color("#ff5a4a") if c > 1.0 else Color("#ffc22e")
+		_show_aim(i, on)
+
+func _show_aim(i: int, on: bool) -> void:
+	aim_goal[i].visible = false
+	aim_pass[i].visible = false
+	if not on or replay.running:
+		return
+	var h := humans[i]
+	var t := h.aim_shot()
+	if t != Vector3.INF:
+		# Etwas vor der Torlinie, Höhe aus der Aufladung; überladen steigt das Kreuz über die Latte.
+		var side := signf(t.x)
+		aim_goal[i].position = Vector3(t.x - side * 0.05, minf(t.y, Rink.GOAL_H + 0.6), t.z)
+		var over := t.y > Rink.GOAL_H
+		(aim_goal[i].mesh as TorusMesh).material.albedo_color.a = 0.45 if over else 0.95
+		aim_goal[i].visible = true
+	var r := h.aim_receiver()
+	if r != null and r.active:
+		var ri := index_of(r)
+		var rp := shown_pos(ri) if ri >= 0 else Vector3(r.pos.x, r.pos.y, 0.0)
+		aim_pass[i].position = Vector3(rp.x, 0.02, rp.y)
+		aim_pass[i].visible = true
 
 ## Ballbezug an der Schaufel: Hält ein Feldspieler den Ball, liefert seine Figur den Punkt am Schläger
 ## (PlayerVisual.blade_anchor(sim_pos) -> Vector3, Figuren-Session). Fehlt die Funktion, gilt die Simulation.

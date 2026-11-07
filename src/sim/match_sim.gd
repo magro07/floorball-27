@@ -757,7 +757,7 @@ func fire(p: SimPlayer, target: Vector3, power: float, kind: String, timing: flo
 	# Stickrichtung: Weicht der Körper vom Ziel ab, zieht der Ball in Richtung des Körpers.
 	var ang := flat.angle()
 	var mis := angle_difference(ang, p.facing)
-	var off := maxf(absf(mis) - 0.3, 0.0)
+	var off := maxf(absf(mis) - float(t.get("tol", 0.3)), 0.0)
 	if t.get("free", false):
 		off = 0.0
 	ang += signf(mis) * minf(off * 0.5 * lerpf(1.0, 0.35, assist), 0.5)

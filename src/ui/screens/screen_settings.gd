@@ -111,6 +111,8 @@ func _game() -> void:
 		"Zieht Schüsse aufs Tor. 0 % heißt: Richtung und Timing liegen ganz bei dir."))
 	_add(OptionRow.percent("Passhilfe", float(s.assist_pass), func(v: float): Game.set_setting("assist_pass", v),
 		"Wie stark Pässe zum Mitspieler in Blickrichtung gezogen werden."))
+	_add(OptionRow.toggle("Zielanzeige", bool(s.get("show_aim", true)), func(b: bool): Game.set_setting("show_aim", b),
+		"Zeigt beim Schuss ein Zielkreuz am Tor und mit Ball einen Ring unter dem Mitspieler, der den Pass bekäme."))
 
 func _video() -> void:
 	var s: Dictionary = Game.settings

@@ -99,7 +99,7 @@ jobs:
             first=$(head -n 1 "$notes")
             if [[ "$first" == "# "* ]]; then
               title=${first#\# }
-              body=$(tail -n +2 "$notes")
+              body=$(tail -n +2 "$notes" | sed '/./,$!d')
             else
               body=$(cat "$notes")
             fi
