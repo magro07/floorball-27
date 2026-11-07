@@ -26,6 +26,8 @@ func _place(at: Vector2, y: float, p: SimPlayer) -> void:
 		at = Rink.push_out_of_goal(at, 0.06)
 	b.pos = Vector3(at.x, y, at.y)
 	b.vel = Vector3(p.vel.x, 0, p.vel.y)
+	b.redirect(0.0)
+	b.roll_spin()
 
 ## Während eines Moves übernimmt die Schaufel den Ball. true: Ball ist versorgt.
 func carry(p: SimPlayer, dt: float) -> bool:
@@ -54,6 +56,8 @@ func _drop(p: SimPlayer, kind: String, speed: float) -> void:
 	b.shot_by = null
 	var out := p.vel * 0.8 + Vector2.from_angle(sim.rng.randf() * TAU) * speed
 	b.vel = Vector3(out.x, sim.rng.randf_range(0.2, 1.0) if b.pos.y > SimBall.R + 0.02 else 0.0, out.y)
+	b.redirect(0.0)
+	b.roll_spin(0.6)
 	b.no_pick_until = sim.time + 0.2
 	p.contact_block_until = sim.time + 0.25
 	p.cancel_action()
@@ -150,6 +154,8 @@ func zorro_down(p: SimPlayer) -> void:
 	p.touch_len = 0.12
 	p.stick_h = 0.3
 	sim.ball.vel = Vector3(p.vel.x, -0.5, p.vel.y)
+	sim.ball.redirect(0.0)
+	sim.ball.roll_spin()
 
 ## Abschluss aus der Hand. Der Ball verlässt die Schaufel unter Kniehöhe (Regel 507.4), steigt danach.
 func zorro_shot(p: SimPlayer, target: Vector3, power: float) -> bool:

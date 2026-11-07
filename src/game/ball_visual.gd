@@ -20,6 +20,9 @@ var turn := Basis.IDENTITY
 var size_k := 1.0
 var rolled := 0.0  ## Gerollte Strecke, treibt das Hoppeln über die Löcher
 var shown := Vector3.ZERO     ## Dargestellte Mitte auf echter Bodenhöhe, für die Wiederholung.
+var vel_shown := Vector3.ZERO  ## Gemessenes Tempo des dargestellten Balls
+var squash := 0.0  ## Stauchung beim Aufprall, klingt in wenigen Hundertstel ab
+var squash_dir := Vector3.UP
 
 func _ready() -> void:
 	top_level = true
@@ -79,18 +82,22 @@ func show_at(p: Vector3, dt: float, cam: Camera3D, sim_spin := Vector3.INF) -> v
 		d = Vector3.ZERO
 	last = p
 	var speed := moved / dt if dt > 0.0 else 0.0
+	_impact(d, dt)
 	var axis := Vector3.UP.cross(d).normalized()
 	var ground := p.y < SimBall.R + 0.03
-	if ground and moved > 0.0005 and axis != Vector3.ZERO:
+	if sim_spin != Vector3.INF and (not ground or sim_spin.length() * SimBall.R > 0.3):
+		# Die Simulation kennt den echten Drall: Rutschen mit Rückdrall, Nachziehen mit Topspin.
+		spin_rate = sim_spin.length()
+		spin_axis = sim_spin.normalized() if spin_rate > 0.01 else spin_axis
+		if ground:
+			rolled += moved
+	elif ground and moved > 0.0005 and axis != Vector3.ZERO:
 		# Nach dem Aufkommen rutscht der Ball kurz, erst dann rollt er sauber.
 		var roll := axis * speed / SimBall.R
 		var now := (spin_axis * spin_rate).lerp(roll, 1.0 - exp(-dt * 16.0))
 		spin_rate = now.length()
 		spin_axis = now.normalized() if spin_rate > 0.01 else axis
 		rolled += moved
-	elif sim_spin != Vector3.INF and not ground and sim_spin.length() > 0.5:
-		spin_rate = sim_spin.length()
-		spin_axis = sim_spin.normalized()
 	elif dt > 0.0:
 		spin_rate *= exp(-dt * 0.8)
 	if dt > 0.0 and spin_rate > 0.01 and spin_axis != Vector3.ZERO:
@@ -100,19 +107,49 @@ func show_at(p: Vector3, dt: float, cam: Camera3D, sim_spin := Vector3.INF) -> v
 	turn = turn.orthonormalized()
 	var dist := cam.global_position.distance_to(p)
 	var k := clampf(dist * 0.078, 1.0, 1.95)
-	size_k = lerpf(size_k, k, 0.25)
+	size_k = lerpf(size_k, k, 1.0 - exp(-17.0 * get_process_delta_time()))
 	var lift := SimBall.R * (size_k - 1.0)
 	# Über die Lochkanten hoppelt der rollende Ball um wenige Millimeter.
 	var hop := 0.0
 	if ground:
 		hop = absf(sin(rolled * 13.0)) * clampf(speed * 0.0006, 0.0, 0.005) * size_k
-	transform = Transform3D(turn.scaled(Vector3.ONE * size_k), p + Vector3(0, lift + hop, 0))
+	transform = Transform3D(_squash_basis() * turn.scaled(Vector3.ONE * size_k), p + Vector3(0, lift + hop, 0))
 	var h := maxf(0.0, p.y - SimBall.R)
 	var spread := 1.0 + h * 1.3
 	shadow.global_position = Vector3(p.x, 0.014, p.z)
 	shadow.scale = Vector3.ONE * size_k * spread
 	shadow_mat.albedo_color.a = 0.62 / (spread * spread * 0.8 + 0.2)
 	_trail(p + Vector3(0, lift, 0), speed, cam)
+
+## Harter Aufprall (Boden, Bande, Pfosten, Schaufel): Der hohle Kunststoffball gibt kurz nach.
+## Gemessen an der Tempoänderung des dargestellten Balls, gilt also auch in der Zeitlupe.
+func _impact(d: Vector3, dt: float) -> void:
+	if dt <= 0.0:
+		return
+	var v := d / dt
+	var dv := v - vel_shown
+	vel_shown = v
+	var hit := dv.length()
+	if hit > 6.0 and v.length() > 1.5 and d != Vector3.ZERO:
+		var amt := clampf((hit - 6.0) * 0.007, 0.0, 0.2)
+		if amt > squash:
+			squash = amt
+			squash_dir = dv.normalized()
+	# Kurzes Nachfedern statt starrer Kugel; in der Zeitlupe sichtbar, im Spieltempo nur ein Zucken.
+	squash *= exp(-dt * 38.0)
+	if squash < 0.002:
+		squash = 0.0
+
+## Volumentreue Stauchung entlang squash_dir.
+func _squash_basis() -> Basis:
+	if squash <= 0.0:
+		return Basis.IDENTITY
+	var n := squash_dir
+	var a := n.cross(Vector3.UP if absf(n.y) < 0.9 else Vector3.RIGHT).normalized()
+	var c := n.cross(a)
+	var frame := Basis(n, a, c)
+	var s := Basis.from_scale(Vector3(1.0 - squash, 1.0 + squash * 0.5, 1.0 + squash * 0.5))
+	return frame * s * frame.transposed()
 
 func _trail(p: Vector3, speed: float, cam: Camera3D) -> void:
 	hist.append(p)

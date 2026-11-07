@@ -2,6 +2,7 @@ extends Node
 ## Entwicklerhilfe für Standbilder und Messungen aus dem echten Spiel. Nur aktiv mit --dev=<ordner>.
 ## --set=camera:tief,quality:1,replays:0  --every=1.5  --goal=8  --save=8  --post=8  --quit=40
 ## --skip-intro  --bench=6  --penalty  --from=20  (Bilder erst ab Sekunde 20)
+## --figstat: Gleichmäßigkeit der Figuren- und Ballbewegung je Bild, sinnvoll mit --fixed-fps 144 oder 50.
 
 var dir := ""
 var every := 0.0
@@ -35,6 +36,12 @@ var scene := ""
 var times := PackedFloat32Array()
 var m: Match
 var box_at := -1.0
+var figstat := false
+var fs_prev := {}  ## Figur oder Ball -> letzte dargestellte Lage
+var fs_last := {}  ## -> letzter Schritt in Metern
+var fs_sum := [0.0, 0.0]  ## Figuren, Ball: Summe der Schritte
+var fs_jerk := [0.0, 0.0]  ## Summe der Schrittänderungen von Bild zu Bild
+var fs_n := 0
 var out_of_room := 0
 
 func _enter_tree() -> void:
@@ -79,6 +86,8 @@ func _enter_tree() -> void:
 			end_at = float(a.substr(6))
 		elif a == "--camstat":
 			stat = true
+		elif a == "--figstat":
+			figstat = true
 		elif a == "--penalty":
 			penalty = true
 		elif a.begins_with("--set="):
@@ -120,6 +129,8 @@ func _process(dt: float) -> void:
 	t += dt
 	if stat:
 		_camstat(dt)
+	if figstat:
+		_figstat()
 	if m.sim.phase == MatchSim.Phase.PLAY:
 		play_t += dt
 	_room_check()
@@ -212,7 +223,37 @@ func _camstat(dt: float) -> void:
 	st_dir = d
 	st_pos = p if live else Vector3.INF
 
+## Ruck der Darstellung: Wie stark schwankt der Weg von Bild zu Bild bei gleichmäßigem Lauf?
+## Ohne Zwischenstände springt eine Figur bei 144 Bildern abwechselnd null und einen ganzen Takt weit.
+func _figstat() -> void:
+	var live: bool = m.director.scene == "live" and m.sim.phase == MatchSim.Phase.PLAY and not m.replay.running
+	if not live:
+		fs_prev.clear()
+		return
+	fs_n += 1
+	for v: PlayerVisual in m.visuals:
+		if v.visible and v.sim_player.vel.length() > 2.5 and v.sim_player.active:
+			_fs_step(v, v.position, 0)
+		else:
+			fs_prev.erase(v)
+	if m.sim.ball.owner == null and m.sim.ball.speed2d() > 3.0:
+		_fs_step(m.ball, m.ball.shown, 1)
+	else:
+		fs_prev.erase(m.ball)
+
+func _fs_step(key: Object, at: Vector3, k: int) -> void:
+	if fs_prev.has(key):
+		var step: float = (at - fs_prev[key]).length()
+		if fs_last.has(key) and step < 1.0:
+			fs_jerk[k] += absf(step - float(fs_last[key]))
+			fs_sum[k] += step
+		fs_last[key] = step
+	fs_prev[key] = at
+
 func _exit_tree() -> void:
+	if figstat:
+		print("FIGSTAT bilder=", fs_n, " ruck_figuren=", snappedf(fs_jerk[0] / maxf(fs_sum[0], 0.001), 0.001),
+			" ruck_ball=", snappedf(fs_jerk[1] / maxf(fs_sum[1], 0.001), 0.001))
 	if stat:
 		print("CAMSTAT mode=", Game.settings.get("camera", "tv"), " frames=", st_frames, " ball_off=", st_off, " ball_rand=", st_edge,
 			" max_grad_s=", snappedf(st_step, 0.1), " max_ruck_grad_s_je_bild=", snappedf(st_jerk, 0.1), " max_augpunkt_m_s=", snappedf(st_eye, 0.1), " tore=", m.sim.score)

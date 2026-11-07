@@ -1,0 +1,86 @@
+# Test-Release: Ein Tag v* baut die Debug-APK und legt dazu einen Vorab-Release an.
+# Die Notizen stehen in docs/releases/<tag>.md, die erste Zeile "# ..." wird der Titel.
+# Ohne eigene Secrets signiert ein bei jedem Lauf neu erzeugter Debug-Schlüssel: Eine ältere,
+# anders signierte Testversion muss vor der Installation entfernt werden.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+env:
+  GODOT_VERSION: 4.7.2
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Godot und Vorlagen laden
+        run: |
+          url=https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable
+          mkdir -p "$RUNNER_TEMP/godot"
+          cd "$RUNNER_TEMP/godot"
+          curl -fsSLO "$url/SHA512-SUMS.txt"
+          curl -fsSLO "$url/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          curl -fsSLO "$url/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          grep -E "Godot_v${GODOT_VERSION}-stable_(linux.x86_64.zip|export_templates.tpz)$" SHA512-SUMS.txt | sha512sum -c -
+          unzip -q "Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          echo "GODOT=$PWD/Godot_v${GODOT_VERSION}-stable_linux.x86_64" >> "$GITHUB_ENV"
+          vorlagen=$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          mkdir -p "$vorlagen"
+          unzip -q -j "Godot_v${GODOT_VERSION}-stable_export_templates.tpz" 'templates/android*' 'templates/version.txt' -d "$vorlagen"
+
+      - name: Projekt importieren
+        run: |
+          "$GODOT" --headless --path . --import
+
+      - name: Ballphysik prüfen
+        run: |
+          "$GODOT" --headless --path . --script tools/tests/ball_test.gd
+
+      - name: APK bauen
+        env:
+          FLOORBALL_CACHE: ${{ runner.temp }}/floorball
+        run: |
+          tools/mobil/export.sh apk build/android
+          test -f build/android/floorball27-debug.apk
+
+      - name: Release anlegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          apk=build/android/floorball27-debug.apk
+          sum=$(sha256sum "$apk" | cut -d' ' -f1)
+          notes=docs/releases/$TAG.md
+          title="Testversion $TAG"
+          body=""
+          if [ -f "$notes" ]; then
+            first=$(head -n 1 "$notes")
+            if [[ "$first" == "# "* ]]; then
+              title=${first#\# }
+              body=$(tail -n +2 "$notes")
+            else
+              body=$(cat "$notes")
+            fi
+          fi
+          {
+            printf '%s\n\n' "$body"
+            echo "Gebaut aus \`${GITHUB_SHA::7}\` vom Tag \`$TAG\`."
+            echo
+            echo "SHA-256 der APK: \`$sum\`"
+          } > "$RUNNER_TEMP/notes.md"
+          cp "$apk" "$RUNNER_TEMP/floorball27-$TAG.apk"
+          gh release create "$TAG" "$RUNNER_TEMP/floorball27-$TAG.apk" --prerelease --verify-tag \
+            --title "$title" --notes-file "$RUNNER_TEMP/notes.md"

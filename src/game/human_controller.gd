@@ -28,6 +28,8 @@ const TAP_ACTIONS := ["pass", "shot", "lob", "through", "switch", "bank", "line_
 	"shot_fake", "zorro", "drag", "spin", "tunnel", "bauer", "backhand"]
 ## Rechter Stick für Moves: oben Zorro, unten Tunnel, zur Seite Drag.
 const PAD_FLICK := 0.72
+const PAD_DEAD := 0.16  ## Totzone des linken Sticks
+const PAD_FULL := 0.92  ## Ab hier volles Tempo
 
 var sim: MatchSim
 var team: int
@@ -157,9 +159,18 @@ func stick() -> Vector2:
 		if _key("down"): v.y += 1
 	if pad >= 0:
 		var j := Vector2(Input.get_joy_axis(pad, JOY_AXIS_LEFT_X), Input.get_joy_axis(pad, JOY_AXIS_LEFT_Y))
-		if j.length() > 0.18:
-			v += j
+		# Der Touch-Stick hat seine eigene Totzone und liefert schon fertige Werte.
+		v += j if pad == Platform.VIRTUAL_DEVICE else pad_curve(j)
 	return v.limit_length(1.0)
+
+## Runde Totzone mit Neuskalierung: Hinter der Totzone beginnt das Tempo bei null statt bei einem Fünftel,
+## kurz vor dem Anschlag ist es voll. Leichtes Antippen lässt so auch langsam gehen und fein zielen.
+static func pad_curve(j: Vector2) -> Vector2:
+	var l := j.length()
+	if l <= PAD_DEAD:
+		return Vector2.ZERO
+	var u := clampf((l - PAD_DEAD) / (PAD_FULL - PAD_DEAD), 0.0, 1.0)
+	return j / l * u
 
 func _btn(name_: String) -> bool:
 	if use_keyboard and _key(name_):
