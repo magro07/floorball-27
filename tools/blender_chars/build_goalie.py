@@ -16,7 +16,7 @@ QUICK = "schnell" in ARGS
 
 def make_mask(head):
     """Helmschale aus dem Kopf aufgeblasen, Gesichtsfeld offen, davor das Gitter."""
-    na, ne = 26, 11
+    na, ne = 40, 17
     V, F, keep = [], [], {}
     for i in range(na):
         a = -180 + 360 * i / na
@@ -29,7 +29,8 @@ def make_mask(head):
     for i in range(na):
         for j in range(ne):
             c = V[idx(i, j)] * 0.25 + V[idx(i + 1, j)] * 0.25 + V[idx(i, j + 1)] * 0.25 + V[idx(i + 1, j + 1)] * 0.25
-            face = c[1] < -0.035 and 1.585 < c[2] < 1.725 and abs(c[0]) < 0.075
+            # Gesichtsfeld als Ellipse: Mit dem Rechteck zackte der Rand in Stufen
+            face = c[1] < -0.030 and (c[0] / 0.080) ** 2 + ((c[2] - 1.655) / 0.074) ** 2 < 1.0
             neck = c[2] < 1.585 and c[1] > -0.045
             if not face and not neck and c[2] > 1.55:
                 F.append((idx(i, j), idx(i + 1, j), idx(i + 1, j + 1), idx(i, j + 1)))
@@ -42,6 +43,16 @@ def make_mask(head):
     bm = bmesh.new(); bm.from_mesh(me)
     bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    # Rand des Gesichtsfelds entlang der Kante glaetten, Treppenstufen verschwinden
+    edge = [v for v in bm.verts if v.is_boundary and v.co.y < -0.02 and v.co.z > 1.57]
+    for _ in range(6):
+        new = {}
+        for v in edge:
+            nb = [e.other_vert(v) for e in v.link_edges if e.is_boundary]
+            if len(nb) == 2:
+                new[v] = v.co * 0.4 + (nb[0].co + nb[1].co) * 0.3
+        for v, c in new.items():
+            v.co = c
     bm.to_mesh(me); bm.free()
     me.update()
     V, N = verts(ob), normals(ob)
@@ -53,13 +64,17 @@ def make_mask(head):
     rim(ob, depth=0.012, inset=0.006)
     # Gitter
     bars = []
+    # Gitter umschliesst das Gesicht und laeuft seitlich bis an die Helmschale, statt flach davor zu stehen
     def face_y(x, z):
-        return -0.097 - 0.018 * (1 - (x / 0.08) ** 2) * (1 - ((z - 1.655) / 0.095) ** 2)
-    for x in (-0.056, -0.034, -0.012, 0.012, 0.034, 0.056):
-        sec = [(x, face_y(x, z), z, 0.0028, 0.0028, 0.0028) for z in (1.575, 1.61, 1.655, 1.70, 1.735)]
+        return -0.104 + 8.2 * x * x - 0.012 * (1 - ((z - 1.655) / 0.095) ** 2)
+    for x in (-0.078, -0.052, -0.026, 0.0, 0.026, 0.052, 0.078):
+        r = 0.0036 if abs(x) > 0.07 else 0.0026
+        sec = [(x, face_y(x, z), z, r, r, r) for z in (1.578, 1.61, 1.655, 1.70, 1.732)]
         bars.append(loft(sec, n=4, sub=1, fwd=(1, 0, 0)))
-    for z in (1.59, 1.625, 1.66, 1.695, 1.73):
-        sec = [(x, face_y(x, z), z, 0.0028, 0.0028, 0.0028) for x in (-0.075, -0.04, 0.0, 0.04, 0.075)]
+    xs = np.linspace(-0.082, 0.082, 9)
+    for z in (1.585, 1.622, 1.66, 1.697, 1.728):
+        r = 0.0034 if z in (1.585, 1.728) else 0.0026
+        sec = [(x, face_y(x, z), z, r, r, r) for x in xs]
         bars.append(loft(sec, n=4, sub=1, fwd=(0, 0, 1)))
     cage = merged("cage", bars)
     uv_flat(ob, UV_MASK, (0, 2))

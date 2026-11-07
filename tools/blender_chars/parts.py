@@ -59,7 +59,35 @@ def _head_grid():
 
 def head_grid_points(m=None):
     az, zz, na, nz = _head_grid()
-    return radial_surface(az, zz, m), na, nz
+    P = radial_surface(az, zz, m)
+    return _smooth_head(P, az, zz, na, nz), na, nz
+
+
+def _smooth_head(P, az, zz, na, nz, iters=5, lam=0.5, mu=-0.53):
+    """Glaettet das Ring-Gitter: Die waagerechten Strahlen treffen Kinn und Kieferunterseite schraeg,
+    das gab eine zackige Kontur und Dellen. Augen, Nase und Mund bleiben fast unberuehrt,
+    Kiefer, Kinnunterseite, Seiten und Hinterkopf werden geglaettet. Gilt fuer jede Formvariante gleich."""
+    # Taubin: abwechselnd glaetten und zurueckschieben, damit der Kopf nicht schrumpft.
+    a = np.abs(np.degrees(az))
+    face = _sm(52, 30, a) * _sm(1.586, 1.600, zz) * _sm(1.726, 1.712, zz)
+    w = (1.0 - 0.95 * face).reshape(nz, na, 1)
+    G = P.reshape(nz, na, 3).copy()
+    for _ in range(iters):
+        for k in (lam, mu):
+            L = (np.roll(G, 1, axis=1) + np.roll(G, -1, axis=1)) * 0.5
+            V = G.copy()
+            V[1:-1] = (G[:-2] + G[2:]) * 0.5
+            V[0] = G[0] * 0.5 + G[1] * 0.5
+            V[-1] = G[-1]
+            N = (L + V) * 0.5
+            G = G + (N - G) * w * k
+    # Kinnunterseite: Dort liegen die Strahlen fast parallel zur Flaeche, die Ringe brauchen mehr Ruhe.
+    low = _sm(1.600, 1.575, zz).reshape(nz, na, 1)
+    for _ in range(8):
+        for k in (lam, mu):
+            L = (np.roll(G, 1, axis=1) + np.roll(G, -1, axis=1)) * 0.5
+            G = G + (L - G) * low * k
+    return G.reshape(-1, 3)
 
 
 def head_mesh():
@@ -111,8 +139,9 @@ def ears(rect):
 
 
 def neck_part():
-    secs = [(0, 0.020, 1.425, 0.066, 0.060, 0.066), (0, 0.014, 1.475, 0.0585, 0.054, 0.062),
-            (0, 0.008, 1.535, 0.0545, 0.050, 0.058), (0, 0.006, 1.60, 0.052, 0.047, 0.056)]
+    # Kraeftiger Hals mit Nackenmuskel: Der Kragen liegt auf, statt um einen duennen Stiel zu schweben.
+    secs = [(0, 0.020, 1.425, 0.074, 0.066, 0.072), (0, 0.016, 1.470, 0.0655, 0.059, 0.067),
+            (0, 0.010, 1.530, 0.0600, 0.054, 0.062), (0, 0.006, 1.60, 0.056, 0.050, 0.058)]
     ob = loft_ob("neck", secs, n=12, sub=1, mat="head", wmode=BODY, rect=(0, 0, 1, 1), cap0=False, cap1=False)
     _set_uv_seam(ob, head_uv_of)
     return ob
@@ -262,6 +291,22 @@ def _flow(style, a, e, rng):
     return [out + jit, out + down * 0.5 + jit]
 
 
+# Wie weit Straehnen vom Schaedel abstehen (0 liegt an, 1 steht senkrecht): Kurze Schnitte liegen an,
+# nur Spikes und die Tolle vorn stehen. Vorher standen alle Straehnen ab und wirkten wie Klumpen.
+STAND = {"crop": 0.12, "spike": 0.55, "quiff": 0.22, "side": 0.1, "messy": 0.3, "long": 0.05, "back": 0.06}
+
+
+def _lay(dirs, out, stand):
+    res = []
+    for d in dirs:
+        d = np.asarray(d, float)
+        t = d - out * (d @ out)
+        n = np.linalg.norm(t)
+        t = t / n if n > 1e-6 else d / np.linalg.norm(d)
+        res.append(t * (1 - stand) + out * stand)
+    return res
+
+
 def hair_locks(style, count, length, width, seed, el=(25, 86), az=(-180, 180), lift=0.003, flat=0.5, rect=None):
     rng = np.random.default_rng(seed)
     specs = []
@@ -275,8 +320,14 @@ def hair_locks(style, count, length, width, seed, el=(25, 86), az=(-180, 180), l
             continue
         L = length * float(rng.uniform(0.72, 1.18))
         W = width * float(rng.uniform(0.75, 1.2))
-        specs.append(lock(p, _flow(style, a, e, rng), L, W, flat=flat))
-    return locks_ob(specs, rect=rect)
+        an, en = np.radians(a), np.radians(e)
+        out = np.array((np.sin(an) * np.cos(en), -np.cos(an) * np.cos(en), np.sin(en)))
+        st = STAND.get(style, 0.3)
+        if style == "quiff":
+            st += 0.45 * _sm(55, 15, abs(a)) * _sm(40, 70, e)  # Tolle vorn steht auf
+        dirs = _lay(_flow(style, a, e, rng), out, st)
+        specs.append(lock(p, dirs, L, W, flat=flat, seg=4))
+    return locks_ob(specs, n=5, rect=rect)
 
 
 def hair_curtain(length, thick, seed, a0=38.0, na=26, ne=5):
@@ -350,15 +401,15 @@ def make_hair(style):
     if style == "buzz":
         return []
     if style == "crop":
-        parts = [hair_cap(0.0095, seed=4, top=0.006), hair_locks("crop", 13, 0.040, 0.024, 11, el=(36, 86), flat=0.62)]
+        parts = [hair_cap(0.0095, seed=4, top=0.006), hair_locks("crop", 22, 0.036, 0.017, 11, el=(36, 86), lift=0.007, flat=0.38)]
     elif style == "spike":
-        parts = [hair_cap(0.0085, seed=5, top=0.006), hair_locks("spike", 16, 0.042, 0.021, 12, el=(42, 88), flat=0.8)]
+        parts = [hair_cap(0.0085, seed=5, top=0.006), hair_locks("spike", 26, 0.034, 0.012, 12, el=(42, 88), lift=0.006, flat=0.55)]
     elif style == "quiff":
-        parts = [hair_cap(0.0090, line_shift=-0.002, seed=6, top=0.006), hair_locks("quiff", 15, 0.060, 0.026, 13, el=(38, 88), flat=0.62)]
+        parts = [hair_cap(0.0090, line_shift=-0.002, seed=6, top=0.006), hair_locks("quiff", 24, 0.055, 0.018, 13, el=(38, 88), lift=0.007, flat=0.4)]
     elif style == "side":
-        parts = [hair_cap(0.0105, seed=7, top=0.008), hair_locks("side", 13, 0.070, 0.027, 14, el=(38, 88), az=(-120, 110), flat=0.55)]
+        parts = [hair_cap(0.0105, seed=7, top=0.008), hair_locks("side", 22, 0.065, 0.019, 14, el=(38, 88), az=(-120, 110), lift=0.008, flat=0.36)]
     elif style == "messy":
-        parts = [hair_cap(0.0115, line_shift=-0.004, seed=8, top=0.008), hair_locks("messy", 18, 0.058, 0.027, 15, el=(26, 86), flat=0.66)]
+        parts = [hair_cap(0.0115, line_shift=-0.004, seed=8, top=0.008), hair_locks("messy", 26, 0.050, 0.018, 15, el=(26, 86), lift=0.009, flat=0.42)]
     elif style == "ponytail":
         parts = [hair_cap(0.0090, seed=9), ponytail()]
     elif style == "bun":
@@ -517,11 +568,11 @@ def shoe(s):
           ( 0.072, 0.033, 0.062, 0.040, 0.046, 2.6),
           ( 0.030, 0.040, 0.066, 0.052, 0.052, 2.8),
           (-0.020, 0.043, 0.064, 0.051, 0.050, 2.9),
-          (-0.075, 0.048, 0.057, 0.041, 0.044, 3.0),
-          (-0.130, 0.051, 0.048, 0.031, 0.036, 3.0),
-          (-0.175, 0.047, 0.041, 0.025, 0.029, 2.8),
-          (-0.208, 0.031, 0.037, 0.018, 0.024, 2.4),
-          (-0.224, 0.010, 0.034, 0.008, 0.016, 2.0)]
+          (-0.075, 0.047, 0.059, 0.045, 0.044, 3.0),
+          (-0.130, 0.049, 0.052, 0.037, 0.036, 2.8),
+          (-0.175, 0.045, 0.046, 0.031, 0.029, 2.6),
+          (-0.208, 0.031, 0.042, 0.023, 0.024, 2.3),
+          (-0.224, 0.011, 0.038, 0.011, 0.016, 2.0)]
     secs = [(X(y), y, z, rx, ru, rd, e) for y, rx, z, ru, rd, e in up]
     upper = loft_ob("shoe_up", secs, n=14, sub=1, mat="body", wmode=FOOT, rect=UV_SHOE, along_u=True, fwd=(0, 0, 1))
     V = verts(upper)
@@ -530,7 +581,8 @@ def shoe(s):
     so = []
     for y, rx, z, *_ in up:
         lift = 0.018 * _sm(-0.16, -0.225, y)       # Zehensprung
-        so.append((X(y), y, 0.0125 + lift, rx * 1.09 + 0.002, 0.0125, 0.0125, 3.2))
+        # Sohle nur knapp breiter als der Schuh: Vorher stand sie wie eine Kufe ueber
+        so.append((X(y), y, 0.0125 + lift, rx * 1.03 + 0.0015, 0.0125, 0.0125, 3.2))
     sole = loft_ob("shoe_sole", so, n=14, sub=1, mat="body", wmode=FOOT, rect=UV_SOLE, along_u=True, fwd=(0, 0, 1))
     V = verts(sole)
     V[:, 2] = np.clip(V[:, 2], 0.0, None)
