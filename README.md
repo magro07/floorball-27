@@ -60,6 +60,10 @@ godot --headless --path . --script tools/tests/human_test.gd
 godot --headless --path . --script tools/tests/modes_test.gd
 ```
 
+```bash
+godot --headless --path . --script tools/tests/aim_test.gd
+```
+
 Rundgang durch Menüs, Partie, Pause, Saison und Einführung (braucht Grafik). `--profil=` legt
 Einstellungen und Spielstand in einen eigenen Ordner, die echten bleiben unberührt:
 
