@@ -491,6 +491,9 @@ func _balance(t: int) -> void:
 		elif not sim.coach.fill_slot(t):
 			break
 		on += 1
+	# Der sechste Feldspieler für den gezogenen Torwart musste raus: Ein anderer kommt für ihn.
+	if on >= al and sim.coach.free_slot(t) == SimPlayer.Role.X:
+		sim.coach.fill_slot(t)
 	if on > al:
 		_shed(t)
 	elif out_count(t) <= 1:
