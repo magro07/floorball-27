@@ -19,7 +19,8 @@ const FLUTTER_FROM := 14.0  ## Ab diesem Tempo flattert der Lochball in der Luft
 const FLUTTER_K := 0.2  ## Querbeschleunigung in m/s² je m/s über FLUTTER_FROM
 const FLUTTER_WAVE := 2.3  ## Bogenmaß je geflogenem Meter
 const SPIN_FADE := 0.9  ## Drall in der Luft klingt so je Sekunde ab
-const ROLL_GRIP := 18.0  ## So schnell geht Gleiten am Boden in Rollen über
+const SLIDE_MU := 0.2  ## Gleitreibung Kunststoff auf Hallenboden: Rutschender Ball bremst, bis er rollt
+const PIVOT_FADE := 5.0  ## Seitendrall am Boden klingt so je Sekunde ab (Bohrreibung)
 
 var wood_part := "post"  ## Letzter Treffer am Gehäuse: post oder bar
 var pos := Vector3(0, R, 0)
@@ -100,6 +101,17 @@ func set_spin(back: float, side: float) -> void:
 	spin = -Vector3.UP.cross(d) * back + Vector3.UP * side
 	flutter = fposmod(pos.x * 7.0 + pos.z * 11.0, TAU)
 
+## Ball rollt sauber ohne zu rutschen, etwa nach einem flachen Pass oder einer Stockberührung.
+## k < 1: Der Kontakt gibt nur einen Teil des Rollens mit, der Rest rutscht erst noch.
+func roll_spin(k := 1.0) -> void:
+	spin = spin.lerp(Vector3(vel.z, 0.0, -vel.x) / R, k)
+
+## Neuer Kontakt mit Stock, Körper oder Torwart: Schlenzerkurve endet, vom Drall bleibt nur ein Rest.
+## Ohne das zog ein abgefälschter Schlenzer noch weiter in die alte Richtung.
+func redirect(spin_keep := 0.25) -> void:
+	curve = Vector2.ZERO
+	spin *= spin_keep
+
 ## Vorhersage der Bodenposition nach t Sekunden, ohne Bande.
 func predict(t: float) -> Vector2:
 	var p := Vector2(pos.x, pos.z)
@@ -138,7 +150,10 @@ func _sub(h: float) -> void:
 			flat *= nv / fs
 			vel.x = flat.x
 			vel.z = flat.y
-		spin = spin.lerp(Vector3(vel.z, 0.0, -vel.x) / R, 1.0 - exp(-ROLL_GRIP * h))
+			# Rollwiderstand bremst Tempo und Drehung gleich: Ein rollender Ball bleibt am Rollen.
+			spin.x *= nv / fs
+			spin.z *= nv / fs
+		_slide(h)
 	pos += vel * h
 	if pos.y < R:
 		pos.y = R
@@ -166,6 +181,22 @@ func _flutter(sp: float, h: float) -> void:
 	var side := Vector3(-vel.z, 0.0, vel.x).normalized()
 	var a := (sp - FLUTTER_FROM) * FLUTTER_K
 	vel += (side * sin(flutter) + Vector3.UP * 0.5 * sin(flutter * 0.6)) * a * h
+
+## Am Boden: Passt der Drall nicht zum Tempo, rutscht der Ball. Die Gleitreibung bremst oder schiebt ihn,
+## bis Kontaktpunkt und Boden gleich schnell sind. Rückdrall lässt einen Lupfer liegen bleiben,
+## Topspin zieht nach dem Aufsetzen nach. Hohlkugel: Trägheit 2/3 m R².
+func _slide(h: float) -> void:
+	var r := Vector3(0.0, -R, 0.0)
+	var surf := vel + spin.cross(r)
+	var slip := Vector2(surf.x, surf.z)
+	var s := slip.length()
+	if s > 0.0005:
+		# Der Schlupf sinkt 2,5-mal so schnell wie das Tempo, daher nie über das Rollen hinaus.
+		var dv := minf(SLIDE_MU * G * h, s / 2.5)
+		var j := Vector3(slip.x, 0.0, slip.y) / s * dv
+		vel -= j
+		spin += r.cross(-j) * 1.5 / (R * R)
+	spin.y *= exp(-PIVOT_FADE * h)
 
 ## Reibung am Kontaktpunkt r: Gleiten wird Drall und umgekehrt. Hohlkugel, also Trägheit 2/3 m R².
 func _grip(r: Vector3, mu: float) -> void:
@@ -199,6 +230,10 @@ func _boards() -> void:
 			curve = Vector2.ZERO
 			air_throw = false
 			_grip(-n * R, 0.1)
+			# Die Fußleiste fasst den Ball unten: Er rollt in die neue Richtung weiter, statt gegen
+			# seinen alten Drall anzurutschen und an der Bande liegen zu bleiben.
+			if pos.y < R + 0.04:
+				roll_spin(0.85)
 			# Die Oberkante wirft den Ball hoch, die Fußleiste lässt ihn leicht hüpfen.
 			if pos.y > Rink.BOARD_H - R * 2.0:
 				vel.y += str * 0.3
@@ -243,6 +278,8 @@ func _woodwork(gx: float, prev: Vector3) -> void:
 			continue
 		pos = Vector3(c.x + n2.x * r, at.y, c.y + n2.y * r)
 		_grip(-n * R, 0.12)
+		if at.y < R + 0.04:
+			roll_spin(0.7)
 		wood_part = "post"
 		bounced.emit("post", hit)
 		return

@@ -75,6 +75,8 @@ Die Version steht nur in `project.godot` unter `application/config/version`. `to
 
 GitHub: Actions, „Android bauen“, Run workflow. Ohne Secrets signiert ein Debug-Schlüssel, der nur für diesen Lauf entsteht.
 
+Test-Release: `.github/workflows/release.yml` läuft bei einem Tag `v*` (etwa `v0.1.0-debug.4`) oder bei einem Push, der `docs/releases/<tag>.md` ändert. Dann nimmt er die höchste Version ohne Release und setzt das Tag selbst. Der Lauf prüft die Ballphysik, baut die Debug-APK und legt einen Vorab-Release mit APK und SHA-256 an. Text und Titel kommen aus `docs/releases/<tag>.md`. Der Debug-Schlüssel entsteht bei jedem Lauf neu, eine ältere Testversion muss vorher vom Telefon.
+
 ## Größe
 
 `tools/mobil/groesse.sh <ordner>` gibt die Größen aus. Stand 0.1.0, nur arm64:

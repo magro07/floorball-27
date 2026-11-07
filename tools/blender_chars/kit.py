@@ -123,7 +123,8 @@ def jersey_folds(V, N, k=1.0):
     a = np.arctan2(x, -y)
     w1 = 1.1 * np.sin(2.3 * a + 6.0 * z + 1.3) + 0.7 * np.sin(4.1 * a - 7.0 * z)
     drape = np.abs(np.sin(2.8 * a + 0.55 * w1)) * 0.80 + np.abs(np.sin(4.9 * a + 1.9 + 0.8 * w1)) * 0.42
-    d = 0.021 * (drape - 0.72) * _sm(1.34, 0.98, z)
+    # Weiche Funktionsfaser: flache Falten, sonst wirkt das Trikot im Spiel fleckig und beulig.
+    d = 0.012 * (drape - 0.72) * _sm(1.34, 0.98, z)
     # Zug von den Achseln nach innen unten
     for s in (1, -1):
         A = np.array((s * 0.17, 0.0, 1.31))
@@ -132,18 +133,18 @@ def jersey_folds(V, N, k=1.0):
         ph = np.arctan2(rz, rx * s)
         fan = np.abs(np.sin(7.5 * ph + 1.1 * np.sin(r * 18) + 0.7 * s))
         e = _sm(0.03, 0.09, r) * (1 - _sm(0.16, 0.32, r)) * (rz < 0.01) * (x * s > -0.03)
-        d += 0.0085 * (fan - 0.6) * e
+        d += 0.0060 * (fan - 0.6) * e
     # Stauchung an der Taille, vor allem seitlich
     wst = np.exp(-((z - 1.10) / 0.075) ** 2)
     roll = np.abs(np.sin(32 * z + 1.7 * np.sin(2.7 * a) + 1.2 * np.sin(5.1 * a + 2)))
-    d += 0.0058 * (roll - 0.62) * wst * (0.45 + 0.55 * np.abs(np.sin(a)))
+    d += 0.0045 * (roll - 0.62) * wst * (0.45 + 0.55 * np.abs(np.sin(a)))
     # Schulterblaetter ziehen quer ueber den Ruecken
     bk = _sm(0.02, 0.09, y) * np.exp(-((z - 1.33) / 0.08) ** 2)
     d += 0.0045 * (np.abs(np.sin(20 * z + 5 * x)) - 0.6) * bk
     return d * k
 
 
-def make_jersey(g, target=2200):
+def make_jersey(g, target=2700):
     p = [loft(TORSO[g], n=36, sub=3)]
     for s in (1, -1):
         p.append(arm_loft(s, SLEEVE[g], n=20, sub=3))

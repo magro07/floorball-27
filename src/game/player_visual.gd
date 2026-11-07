@@ -324,6 +324,8 @@ var _last_pos := Vector2.ZERO
 var _have_last := false
 var _facing := 0.0
 var _yaw := 0.0
+var _yaw_rate := 0.0  ## Drehtempo der dargestellten Figur in rad/s, links positiv
+var _turn_step := 0.0  ## Drehen im Stand: gespieltes Schritttempo, damit die Füße nicht über den Boden gleiten
 var _lean := Vector2.ZERO
 var _transient := false
 var _transient_cool := 0.0
@@ -522,8 +524,13 @@ func _measure(dt: float) -> void:
 	var a := (_vel - old) / dt
 	var l := Vector2(a.dot(Vector2(f.y, -f.x)), a.dot(f))
 	_acc_local = _acc_local.lerp(l, 1.0 - exp(-10.0 * dt))
+	var yaw0 := _yaw
 	_yaw = lerp_angle(_yaw, _facing, 1.0 - exp(-24.0 * dt))
 	rotation.y = _yaw
+	_yaw_rate = lerpf(_yaw_rate, wrapf(_yaw - yaw0, -PI, PI) / dt, 1.0 - exp(-14.0 * dt))
+	# Wer sich im Stand dreht, tippelt: Ab etwa 60 Grad je Sekunde trippeln die Füße mit.
+	var step := clampf((absf(_yaw_rate) - 1.0) * 0.4, 0.0, 1.4) * (1.0 - smoothstep(0.4, 1.4, _vel.length()))
+	_turn_step = lerpf(_turn_step, step, 1.0 - exp(-(16.0 if step > _turn_step else 6.0) * dt))
 	var want := Vector2(clampf(_acc_local.y * 0.016, -0.2, 0.24), clampf(-_acc_local.x * 0.018, -0.24, 0.24))
 	if _mode == 1:
 		want = Vector2(0.0, want.y * 0.4)  # Kniet: Kippt nur in der Seitbewegung
@@ -573,7 +580,7 @@ func _compose(dt: float) -> void:
 			full = _mode != 0 or FULL_BODY.has(cur_anim) or _transient
 			lw = 1.0 if full else 1.0 - smoothstep(0.8, 2.2, speed)
 	if _act == null or lw < 1.0:
-		_locomotion(speed, dt)
+		_locomotion(maxf(speed, _turn_step), dt)
 	if _act != null:
 		_read_clip(_act, _act_t, _tmp_rot, _tmp_pos)
 		if lw >= 1.0:
@@ -637,6 +644,10 @@ func _locomotion(speed: float, dt: float) -> void:
 	if _vel.length() < 0.15:  # Auch für Laufclips auf der Stelle
 		c = 1.0
 		s = 0.0
+		if _turn_step > 0.05 and _in_place <= 0.0:
+			# Drehung im Stand: kleine Schritte zur Seite, in die gedreht wird
+			c = 0.75
+			s = 0.66 * signf(_yaw_rate)
 	var wf := maxf(c, 0.0) ** 2
 	var wb := maxf(-c, 0.0) ** 2
 	var ws := s * s
@@ -708,7 +719,7 @@ func _apply() -> void:
 				look = clampf(wrapf(atan2(d.x, d.y) - _yaw, -PI, PI), -1.2, 1.2)
 		if _act != null:
 			look = 0.0
-	_look = lerpf(_look, look, 0.12)
+	_look = lerpf(_look, look, 1.0 - exp(-7.5 * get_process_delta_time()))
 	for i in _n:
 		_skel.set_bone_pose_rotation(i, _out_rot[i])
 	for b in _pos_bones:

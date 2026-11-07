@@ -1,0 +1,116 @@
+# Test-Release: Baut die Debug-APK und legt dazu einen Vorab-Release an. Auslöser ist ein Tag v*
+# oder ein Push mit neuen Notizen in docs/releases/<tag>.md: Dann gilt die höchste Version ohne
+# Release, und das Tag entsteht auf dem gepushten Commit. Die erste Zeile "# ..." wird der Titel.
+# Ohne eigene Secrets signiert ein bei jedem Lauf neu erzeugter Debug-Schlüssel: Eine ältere,
+# anders signierte Testversion muss vor der Installation entfernt werden.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+    branches: ["**"]
+    paths: ["docs/releases/*.md"]
+
+permissions:
+  contents: write
+
+env:
+  GODOT_VERSION: 4.7.2
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version bestimmen
+        id: ziel
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            echo "tag=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          tag=""
+          for f in $(ls docs/releases/*.md 2>/dev/null | sort -V -r); do
+            t=$(basename "$f" .md)
+            if ! gh release view "$t" >/dev/null 2>&1; then
+              tag=$t
+              break
+            fi
+          done
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          [ -n "$tag" ] && echo "Neuer Release: $tag" || echo "Alle Notizen haben schon einen Release."
+
+      - uses: actions/setup-java@v4
+        if: steps.ziel.outputs.tag != ''
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Godot und Vorlagen laden
+        if: steps.ziel.outputs.tag != ''
+        run: |
+          url=https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable
+          mkdir -p "$RUNNER_TEMP/godot"
+          cd "$RUNNER_TEMP/godot"
+          curl -fsSLO "$url/SHA512-SUMS.txt"
+          curl -fsSLO "$url/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          curl -fsSLO "$url/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          grep -E "Godot_v${GODOT_VERSION}-stable_(linux.x86_64.zip|export_templates.tpz)$" SHA512-SUMS.txt | sha512sum -c -
+          unzip -q "Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          echo "GODOT=$PWD/Godot_v${GODOT_VERSION}-stable_linux.x86_64" >> "$GITHUB_ENV"
+          vorlagen=$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          mkdir -p "$vorlagen"
+          unzip -q -j "Godot_v${GODOT_VERSION}-stable_export_templates.tpz" 'templates/android*' 'templates/version.txt' -d "$vorlagen"
+
+      - name: Projekt importieren
+        if: steps.ziel.outputs.tag != ''
+        run: |
+          "$GODOT" --headless --path . --import
+
+      - name: Ballphysik prüfen
+        if: steps.ziel.outputs.tag != ''
+        run: |
+          "$GODOT" --headless --path . --script tools/tests/ball_test.gd
+
+      - name: APK bauen
+        if: steps.ziel.outputs.tag != ''
+        env:
+          FLOORBALL_CACHE: ${{ runner.temp }}/floorball
+        run: |
+          tools/mobil/export.sh apk build/android
+          test -f build/android/floorball27-debug.apk
+
+      - name: Release anlegen
+        if: steps.ziel.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.ziel.outputs.tag }}
+        run: |
+          apk=build/android/floorball27-debug.apk
+          sum=$(sha256sum "$apk" | cut -d' ' -f1)
+          notes=docs/releases/$TAG.md
+          title="Testversion $TAG"
+          body=""
+          if [ -f "$notes" ]; then
+            first=$(head -n 1 "$notes")
+            if [[ "$first" == "# "* ]]; then
+              title=${first#\# }
+              body=$(tail -n +2 "$notes" | sed '/./,$!d')
+            else
+              body=$(cat "$notes")
+            fi
+          fi
+          {
+            printf '%s\n\n' "$body"
+            echo "Gebaut aus \`${GITHUB_SHA::7}\` (\`$GITHUB_REF_NAME\`)."
+            echo
+            echo "SHA-256 der APK: \`$sum\`"
+          } > "$RUNNER_TEMP/notes.md"
+          cp "$apk" "$RUNNER_TEMP/floorball27-$TAG.apk"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then ziel=(--verify-tag); else ziel=(--target "$GITHUB_SHA"); fi
+          gh release create "$TAG" "$RUNNER_TEMP/floorball27-$TAG.apk" --prerelease "${ziel[@]}" \
+            --title "$title" --notes-file "$RUNNER_TEMP/notes.md"

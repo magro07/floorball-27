@@ -106,8 +106,9 @@ def kit_textures(n=1024):
     e2 = np.exp(-((z - 1.11) / 0.09) ** 2) * (0.35 + 0.65 * sm(0.06, 0.20, np.abs(s)))
     e3 = np.exp(-((np.abs(s) - 0.14) / 0.07) ** 2 - ((z - 1.29) / 0.09) ** 2)
     fold = (fine - 0.6) * 1.1 * e1 + (fine2 - 0.6) * 1.2 * e2 + (fine3 - 0.6) * 0.9 * e3
-    H += np.where(tor, fold * 3.4, 0)
-    D *= np.where(tor, 1 - 0.13 * np.clip(0.6 - fold * 1.2 - 0.35, 0, 1) * (e1 + e2 + e3).clip(0, 1), 1)
+    # Leichte Funktionsfaser: Falten nur angedeutet, sonst wirkt das Trikot im Spiel fleckig
+    H += np.where(tor, fold * 1.7, 0)
+    D *= np.where(tor, 1 - 0.06 * np.clip(0.6 - fold * 1.2 - 0.35, 0, 1) * (e1 + e2 + e3).clip(0, 1), 1)
     # Grossflaechige Stoffunruhe
     D *= 0.965 + 0.05 * fbm(U, V, 9, 11, 3)
     # Naehte: Raglan, Seite, Saum
@@ -150,7 +151,7 @@ def kit_textures(n=1024):
         ph_ = (V - r[1]) / (r[3] - r[1])
         wv = 2.0 * fbm(U, V, 15, 21)
         fl = np.abs(np.sin(44 * t + 7 * np.sin(ph_ * 6.28) + wv)) ** 0.8
-        H += np.where(m, (fl - 0.6) * 2.6 * sm(0.0, 0.05, t), 0)
+        H += np.where(m, (fl - 0.6) * 1.5 * sm(0.0, 0.05, t), 0)
         H -= np.where(m, 1.2 * np.exp(-((t - 0.178) / 0.0026) ** 2), 0)
         D *= np.where(m, 1 - 0.18 * np.exp(-((t - 0.178) / 0.0026) ** 2), 1)
         Z[..., 0] = np.where(m, 1.0, Z[..., 0])
@@ -180,7 +181,7 @@ def kit_textures(n=1024):
         hz = 0.60 + (V - r[1]) / (r[3] - r[1]) * 0.47
         wv = 2.2 * fbm(U, V, 13, 31)
         fl = np.abs(np.sin(40 * x + wv + 4 * np.sin(hz * 7))) ** 0.8
-        H += np.where(m, (fl - 0.6) * 2.4 * sm(0.92, 0.72, hz), 0)
+        H += np.where(m, (fl - 0.6) * 1.4 * sm(0.92, 0.72, hz), 0)
         H += np.where(m, -0.9 * sm(1.018, 1.022, hz) * np.abs(np.sin(U * 2 * np.pi * 260)), 0)
         H -= np.where(m, 1.3 * np.exp(-((hz - 0.668) / 0.0026) ** 2), 0)
         D *= np.where(m, 1 - 0.18 * sm(1.018, 1.022, hz) * 0.0 - 0.16 * np.exp(-((hz - 0.668) / 0.0026) ** 2), 1)

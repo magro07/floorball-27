@@ -38,12 +38,15 @@ def head_field(p, m=None):
     jaw, chin, nose, cheek, brow, lips, fem = [m.get(k, 0.0) for k in MORPHS]
     # jaw: breiter Unterkiefer, chin: langes Kinn, nose: grosse Nase, cheek: volle Wangen,
     # brow: schwere Stirn, lips: volle Lippen, fem: weichere, schmalere Gesichtszuege
-    jx = 0.0565 + 0.0080 * jaw - 0.0060 * fem
+    jx = 0.0595 + 0.0080 * jaw - 0.0060 * fem
     f = _e(p, (0, 0.006, 1.690), (0.0765 - 0.0015 * fem, 0.098, 0.098))
     f = _su(f, _e(p, (0, -0.030, 1.628), (0.0650 - 0.002 * fem + 0.003 * jaw, 0.060, 0.075 + 0.003 * chin)), 0.022)
     f = _su(f, _e(p, (0, -0.018, 1.592 - 0.003 * chin), (jx, 0.066 - 0.002 * fem, 0.038 + 0.002 * jaw)), 0.020)
+    # Unterkieferwinkel: traegt die Gesichtskontur bis zum Kinn, sonst laeuft das Gesicht spitz zu.
+    for s in (1, -1):
+        f = _su(f, _e(p, (s * (0.035 + 0.004 * jaw - 0.004 * fem), -0.040, 1.576 - 0.002 * chin), (0.018, 0.031, 0.019)), 0.018)
     f = _su(f, _e(p, (0, -0.0735 - 0.002 * chin, 1.5665 - 0.006 * chin + 0.003 * fem),
-                  (0.0225 + 0.005 * jaw - 0.004 * fem, 0.0155, 0.0170 + 0.002 * chin)), 0.016)
+                  (0.0265 + 0.005 * jaw - 0.004 * fem, 0.0160, 0.0170 + 0.002 * chin)), 0.018)
     for s in (1, -1):
         f = _su(f, _e(p, (s * 0.046, -0.060 - 0.002 * cheek, 1.650), (0.0255 + 0.004 * cheek, 0.026 + 0.003 * cheek, 0.021 + 0.003 * cheek)), 0.020)
         f = _su(f, _e(p, (s * 0.030, -0.0815 - 0.0025 * brow + 0.002 * fem, 1.7040), (0.030, 0.0095 + 0.002 * brow - 0.0015 * fem, 0.0085 + 0.0015 * brow)), 0.014)

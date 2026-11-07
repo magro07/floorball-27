@@ -477,6 +477,11 @@ func free_slot(t: int) -> int:
 		var p: SimPlayer = sim.roster[t][r]
 		if not p.active or p.boxed or p.gone:
 			return r
+	# Torwart gezogen und der sechste Feldspieler muss raus: Sein Platz wird ebenfalls nachbesetzt.
+	if sim.keeper(t).pulled and sim.roster[t].size() > SimPlayer.Role.X:
+		var x: SimPlayer = sim.roster[t][SimPlayer.Role.X]
+		if x == null or not x.active or x.boxed or x.gone:
+			return SimPlayer.Role.X
 	return -1
 
 ## Regeln 603.4 und 608.2: Der Bestrafte steht nicht auf dem Feld, der Platz wird von der Bank besetzt.

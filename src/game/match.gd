@@ -8,6 +8,9 @@ signal quit_requested
 
 const FIXED_DT := 1.0 / 60.0
 const REC_EVERY := 2
+## Weiter springt in einem Takt niemand: Dann wurde versetzt (Bully, Standard), nicht gelaufen.
+const SNAP_PLAYER := 1.2
+const SNAP_BALL := 2.5
 
 var cfg: Dictionary
 var sim: MatchSim
@@ -24,6 +27,8 @@ var refs: MatchRefs
 var visuals: Array[PlayerVisual] = []
 var marker: Array[MeshInstance3D] = []
 var meter: Array[Label3D] = []
+var aim_goal: Array[MeshInstance3D] = []  ## Zielkreuz am Tor beim Aufladen eines Schusses
+var aim_pass: Array[MeshInstance3D] = []  ## Ring unter dem Mitspieler, der den Pass bekäme
 var humans: Array[HumanController] = []
 var acc := 0.0
 var demo := false
@@ -35,6 +40,11 @@ var waiting_input := false
 var so_wait := 0.0
 var end_shown := false
 var blade_w := 0.0
+## Darstellung zwischen zwei Simulationstakten: Stand vor dem letzten Takt und Anteil bis zum nächsten.
+## Ohne das ruckeln Figuren und Ball auf Bildschirmen mit mehr oder weniger als 60 Bildern je Sekunde.
+var prev_pos := PackedVector3Array()  ## x, z, Blickwinkel je Spieler
+var prev_ball := Vector3.ZERO
+var alpha := 1.0
 
 func _init(config: Dictionary, is_demo := false) -> void:
 	cfg = config
@@ -123,11 +133,41 @@ func _markers() -> void:
 		l.visible = false
 		add_child(l)
 		meter.append(l)
+		var col := Color("#ffc22e") if i == 0 else Color("#4fd2ff")
+		aim_goal.append(_aim_mesh(0.13, 0.17, col, true))
+		aim_pass.append(_aim_mesh(0.42, 0.48, Color(col, 0.55), false))
+
+## Zielanzeige: dünner Ring, ohne Tiefentest, damit Tornetz und Figuren ihn nicht verdecken.
+func _aim_mesh(inner: float, outer: float, col: Color, upright: bool) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var t := TorusMesh.new()
+	t.inner_radius = inner
+	t.outer_radius = outer
+	t.rings = 32
+	t.ring_segments = 6
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = col
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.no_depth_test = upright
+	mat.render_priority = 1
+	t.material = mat
+	mi.mesh = t
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if upright:
+		mi.rotation.z = PI / 2.0  # Ring steht in der Torebene
+	else:
+		mi.scale.y = 0.2
+	mi.visible = false
+	add_child(mi)
+	return mi
 
 func hide_markers() -> void:
 	for i in 2:
 		marker[i].visible = false
 		meter[i].visible = false
+		aim_goal[i].visible = false
+		aim_pass[i].visible = false
 
 func _humans() -> void:
 	var pads := Input.get_connected_joypads()
@@ -165,6 +205,7 @@ func fast_setup() -> void:
 	while sim.phase in [MatchSim.Phase.GOAL, MatchSim.Phase.SETUP] and n < 400:
 		sim.tick(FIXED_DT)
 		n += 1
+	alpha = 1.0
 	_sync_figures(0.0)
 
 # ---------------------------------------------------------------- Rahmen
@@ -174,6 +215,8 @@ func _process(dt: float) -> void:
 		return
 	if director.sim_running():
 		_step_sim(dt)
+	else:
+		alpha = 1.0
 	if director.live_figures():
 		_sync_figures(dt)
 	if not replay.running:
@@ -194,22 +237,53 @@ func _step_sim(dt: float) -> void:
 	acc = minf(acc + dt, 0.1)
 	while acc >= FIXED_DT:
 		acc -= FIXED_DT
+		_remember()
 		sim.tick(FIXED_DT)
 		tick_n += 1
 		if tick_n % REC_EVERY == 0:
 			replay.record()
+	alpha = clampf(acc / FIXED_DT, 0.0, 1.0)
+
+## Stand vor dem Takt merken, damit das Bild zwischen den Takten weich weiterläuft.
+func _remember() -> void:
+	var n := sim.players.size()
+	if prev_pos.size() != n:
+		prev_pos.resize(n)
+	for i in n:
+		var p := sim.players[i]
+		prev_pos[i] = Vector3(p.pos.x, p.pos.y, p.facing)
+	prev_ball = sim.ball.pos
+
+## Dargestellte Lage eines Spielers: zwischen letztem und aktuellem Takt.
+func shown_pos(i: int) -> Vector3:
+	var p := sim.players[i]
+	var now := Vector3(p.pos.x, p.pos.y, p.facing)
+	if alpha >= 1.0 or i >= prev_pos.size():
+		return now
+	var a := prev_pos[i]
+	if Vector2(a.x, a.y).distance_to(p.pos) > SNAP_PLAYER:
+		return now
+	return Vector3(lerpf(a.x, now.x, alpha), lerpf(a.y, now.y, alpha), lerp_angle(a.z, now.z, alpha))
+
+func _shown_ball() -> Vector3:
+	var b := sim.ball.pos
+	if alpha >= 1.0 or prev_ball.distance_to(b) > SNAP_BALL:
+		return b
+	return prev_ball.lerp(b, alpha)
 
 func _show_board() -> void:
 	var c := sim.game_clock()
 	stage.board.show_state(sim.teams[0].abbr, sim.teams[1].abbr, sim.score[0], sim.score[1], "%02d:%02d" % [int(c) / 60, int(c) % 60], str(sim.period))
 
 func _sync_figures(dt: float) -> void:
-	for v in visuals:
+	for i in visuals.size():
+		var v := visuals[i]
 		var p := v.sim_player
 		v.visible = p.active or p.boxed
 		if not v.visible:
 			continue
-		v.pose_at(p.pos, p.facing)
+		var at := shown_pos(i)
+		v.pose_at(Vector2(at.x, at.y), at.z)
 		var want := v.desired_anim(sim.ball.owner == p)
 		v.play(want[0], want[1])
 		v.advance(dt)
@@ -220,21 +294,45 @@ func _sync_figures(dt: float) -> void:
 		meter[i].visible = false
 		if on:
 			var s := humans[i].sel
-			marker[i].position = Vector3(s.pos.x, 0.015, s.pos.y)
+			var si := index_of(s)
+			var sp := shown_pos(si) if si >= 0 else Vector3(s.pos.x, s.pos.y, 0.0)
+			marker[i].position = Vector3(sp.x, 0.015, sp.y)
 			var c := humans[i].charge
 			if c >= 0.0:
 				meter[i].visible = true
-				meter[i].position = Vector3(s.pos.x, 2.25, s.pos.y)
+				meter[i].position = Vector3(sp.x, 2.25, sp.y)
 				var bars := clampi(int(c * 10.0), 0, 12)
 				meter[i].text = "▮".repeat(bars) + "▯".repeat(12 - bars)
 				meter[i].modulate = Color("#ff5a4a") if c > 1.0 else Color("#ffc22e")
+		_show_aim(i, on)
+
+func _show_aim(i: int, on: bool) -> void:
+	aim_goal[i].visible = false
+	aim_pass[i].visible = false
+	if not on or replay.running:
+		return
+	var h := humans[i]
+	var t := h.aim_shot()
+	if t != Vector3.INF:
+		# Etwas vor der Torlinie, Höhe aus der Aufladung; überladen steigt das Kreuz über die Latte.
+		var side := signf(t.x)
+		aim_goal[i].position = Vector3(t.x - side * 0.05, minf(t.y, Rink.GOAL_H + 0.6), t.z)
+		var over := t.y > Rink.GOAL_H
+		(aim_goal[i].mesh as TorusMesh).material.albedo_color.a = 0.45 if over else 0.95
+		aim_goal[i].visible = true
+	var r := h.aim_receiver()
+	if r != null and r.active:
+		var ri := index_of(r)
+		var rp := shown_pos(ri) if ri >= 0 else Vector3(r.pos.x, r.pos.y, 0.0)
+		aim_pass[i].position = Vector3(rp.x, 0.02, rp.y)
+		aim_pass[i].visible = true
 
 ## Ballbezug an der Schaufel: Hält ein Feldspieler den Ball, liefert seine Figur den Punkt am Schläger
 ## (PlayerVisual.blade_anchor(sim_pos) -> Vector3, Figuren-Session). Fehlt die Funktion, gilt die Simulation.
 func _ball_anchor(dt: float) -> Vector3:
 	var b := sim.ball
 	var o := b.owner
-	var p := b.pos
+	var p := _shown_ball()
 	var want := 0.0
 	var a := p
 	if o != null:

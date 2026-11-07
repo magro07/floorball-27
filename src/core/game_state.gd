@@ -87,7 +87,7 @@ static func default_settings() -> Dictionary:
 		"difficulty": 1, "length_idx": 1,
 		"music": 0.7, "sound": 1.0, "sfx": 1.0, "crowd": 0.8,
 		"camera": "tv", "quality": 2, "replays": true,
-		"assist_shot": 0.5, "assist_pass": 0.7,
+		"assist_shot": 0.5, "assist_pass": 0.7, "show_aim": true,
 		"fullscreen": true, "resolution": "1920x1080",
 		"show_radar": true, "show_names": true,
 		"bindings": {"key": DEFAULT_KEYS.duplicate(), "pad": DEFAULT_PADS.duplicate()},

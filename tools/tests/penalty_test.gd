@@ -573,7 +573,9 @@ func _stress() -> void:
 					if p.boxed or p.sent_off or p.gone:
 						boxed_on += 1
 				var al: int = s.box.allowed(t)
-				var n: int = s.ice[t].size() - (1 if s.keeper(t).pulled else 0)
+				# Der sechste Feldspieler zählt erst, wenn der gezogene Torwart wirklich draußen ist.
+				var k: SimPlayer = s.keeper(t)
+				var n: int = s.ice[t].size() - (1 if k.pulled and not k.active else 0)
 				if n > al:
 					over += 1
 				var avail := 0

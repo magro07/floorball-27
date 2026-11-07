@@ -264,6 +264,8 @@ func _save(k: SimPlayer, z: float, y: float, side: int, sp: float, margin: float
 	var spread := lerpf(0.55, 1.5, q) * sim.rng.randf_range(0.6, 1.2)
 	var out := Vector2(-side, lat * spread).normalized() * sp * sim.rng.randf_range(0.2, 0.38)
 	b.vel = Vector3(out.x, sim.rng.randf_range(0.3, 2.2), out.y)
+	b.redirect(0.15)
+	b.roll_spin(0.5)
 	b.pos.x = k.pos.x - side * 0.24
 	b.pos.z = z
 	b.last_touch = k
@@ -298,6 +300,8 @@ func _kick_clear(k: SimPlayer, side: int) -> void:
 	var a := sim.rng.randf_range(-0.8, 0.8)
 	var out := Vector2(-side, 0).rotated(a) * 9.0
 	b.vel = Vector3(out.x, 0.0, out.y)
+	b.redirect(0.0)
+	b.roll_spin()
 	b.last_touch = k
 	b.was_pass = false
 	b.touched_by = "foot"
@@ -329,6 +333,7 @@ func catch_ball(k: SimPlayer) -> void:
 	b.was_pass = false
 	b.touched_by = "keeper"
 	b.vel = Vector3.ZERO
+	b.redirect(0.0)
 	sim.ps_dead = true
 	k.keeper_hold = 0.0
 	k.keeper_track = false
@@ -407,6 +412,9 @@ func _release(k: SimPlayer, at: Vector2, mode: String, m: SimPlayer) -> void:
 		b.pos.y = SimBall.R
 	b.owner = null
 	b.vel = Vector3(cos(ang) * v, vy, sin(ang) * v)
+	b.redirect(0.0)
+	if mode != "throw":
+		b.roll_spin()
 	b.pass_to = m
 	b.last_touch = k
 	b.was_pass = false
