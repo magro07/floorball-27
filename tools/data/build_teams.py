@@ -23,9 +23,9 @@ import strength_model as M  # noqa: E402
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SRC = sorted((ROOT / "tools/data").glob("saisonmanager_2*.txt"))[-1]
 ARCHIVE = ROOT / "tools/data/saisonmanager_archiv.json.gz"
-OUT = ROOT / "assets/data/teams.json"
-HISTORY = ROOT / "assets/data/players_history.json"
-CRESTS = ROOT / "assets/textures"
+OUT = ROOT / "tools/data/echt/teams.json"
+HISTORY = ROOT / "tools/data/echt/players_history.json"
+CRESTS = ROOT / "tools/data/echt/crests"
 BASE_URL = "https://saisonmanager.de/api/storage/blobs/proxy/"
 
 LEAGUES = {

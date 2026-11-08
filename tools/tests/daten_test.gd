@@ -64,7 +64,7 @@ func _check_data(GS) -> void:
 			_check_player(p, t)
 		if String(t.players[0].get("pos", "")) != "G":
 			_fail("%s: erster Spieler ist kein Torhüter" % t.name)
-	var hist: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/data/players_history.json"))
+	var hist: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://tools/data/echt/players_history.json"))
 	if hist == null:
 		_fail("players_history.json nicht lesbar")
 		return
