@@ -234,7 +234,9 @@ def main() -> None:
                 rows.append(q)
             n[part] = rows
         out_teams.append(n)
-        crest(str(t["id"]), c["name"], c["nick"], c["abbr"], t["c1"], t["c2"], c["style"])
+        # Auf dem Band steht der Beiname, wenn der Verein einen trägt, sonst die Stadt
+        band = c["nick"] if c["nick"] in c["name"] else city
+        crest(str(t["id"]), c["name"], band, c["abbr"], t["c1"], t["c2"], c["style"])
     data = {"source": "frei erfunden", "stand": src.get("stand", ""),
             "hinweis": "Vereine, Städte, Hallen und Spieler sind erfunden. Ähnlichkeiten mit echten Vereinen oder Personen sind nicht beabsichtigt.",
             "leagues": LEAGUES, "teams": out_teams}

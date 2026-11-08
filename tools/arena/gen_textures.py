@@ -367,6 +367,8 @@ def panel(i):
     W, H = PW * S, PH * S
     im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
+    if i % 2 == 0:
+        return fh_panel(W, H).resize((PW, PH), Image.LANCZOS)
     if i < len(SPONSORS):
         name, sub, _, _, ic, style = SPONSORS[i]
         fg = "#f2f3f5"
@@ -381,6 +383,48 @@ def panel(i):
         icon(d, ic, cx - tw / 2 - ir * 1.4, H * 0.5, ir, fg, "#101114")
         d.text((cx - tw / 2, H * 0.68), name, font=f, fill=fg, anchor="ls")
     return im.resize((PW, PH), Image.LANCZOS)
+
+
+# ------------------------------------------------------------------- Werbung floorballheroes.net
+FH_LOGO = os.path.join(ROOT, "tools", "arena", "werbung", "floorballheroes_logo.png")
+FH_URL = "floorballheroes.net"
+FH_NAVY, FH_RED = "#032432", "#dd1616"
+
+
+def fh_logo(h, mono=None):
+    """Logo in Höhe h. mono: eine Farbe für die hellen Flächen, die dunklen Linien bleiben frei (Bande)."""
+    im = Image.open(FH_LOGO).convert("RGBA")
+    im = im.resize((int(im.width * h / im.height), int(h)), Image.LANCZOS)
+    if mono is None:
+        return im
+    a = np.asarray(im).astype(np.float32)
+    rgb = a[..., :3]
+    # Navy-Umriss und Löcher: dunkel und bläulich. Alles andere (Ball, Cape) wird Schriftfarbe.
+    dark = np.clip((260 - rgb.sum(axis=2)) / 60, 0, 1) * (rgb[..., 2] >= rgb[..., 0])
+    alpha = a[..., 3] * (1 - dark)
+    out = Image.new("RGBA", im.size, mono)
+    out.putalpha(Image.fromarray(alpha.astype(np.uint8)))
+    return out
+
+
+def fh_panel(W, H):
+    """Bandentafel: Logo und Adresse zweimal, weiß auf Kunststoff wie die anderen Schriftzüge."""
+    im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    lg = fh_logo(H * 0.74, "#f2f3f5")
+    # Zwei Schriftzüge je Tafel: jeder bekommt knapp die halbe Breite
+    size = H * 0.36
+    f = font("BlackItalic", size)
+    tw = d.textlength(FH_URL, font=f)
+    room = W * 0.43 - lg.width * 1.08
+    if tw > room:
+        f = font("BlackItalic", size * room / tw)
+        tw = d.textlength(FH_URL, font=f)
+    for cx in (W * 0.27, W * 0.73):
+        x0 = cx - (tw + lg.width * 1.08) / 2
+        im.alpha_composite(lg, (int(x0), int(H * 0.13)))
+        d.text((x0 + lg.width * 1.08, H * 0.66), FH_URL, font=f, fill="#f2f3f5", anchor="ls")
+    return im
 
 
 def make_boards():
@@ -410,33 +454,33 @@ def make_boards():
 
 # ------------------------------------------------------------------- Banner, LED, Würfel
 # Neutrale Liga-Motive; die Halle ersetzt jedes zweite Banner zur Laufzeit durch das Heimteam.
-BANNERS = [("FLOORBALL", "27", "#0b2345", "#ffffff", "#d6112c"), ("FAIR", "PLAY", "#f4f6fa", "#0b2345", "#0b2345"),
-           ("SPIEL", "TAG", "#d6112c", "#ffffff", "#0b2345"), ("TEAM", "GEIST", "#10151f", "#ffc22e", "#ffc22e"),
-           ("FLOORBALL", "27", "#f4f6fa", "#0b2345", "#d6112c"), ("VOLLE", "HALLE", "#0b2345", "#ffc22e", "#ffc22e"),
-           ("FAIR", "PLAY", "#10151f", "#ffffff", "#d6112c"), ("SPIEL", "TAG", "#1d5fa8", "#ffffff", "#f4f6fa")]
+BANNERS = [(FH_NAVY, "#ffffff", FH_RED), ("#f4f6fa", FH_NAVY, FH_RED), (FH_RED, "#ffffff", FH_NAVY),
+           ("#10151f", "#ffffff", FH_RED), (FH_NAVY, "#ffffff", "#f4f6fa"), ("#f4f6fa", FH_NAVY, FH_NAVY),
+           (FH_RED, "#ffffff", "#f4f6fa"), (FH_NAVY, "#ffc22e", FH_RED)]
 
 
 def make_banners():
+    """Hängende Stoffbanner mit Logo und Adresse von floorballheroes.net."""
     W, H = 256, 704
     atlas = Image.new("RGB", (W * 8, H), (20, 20, 24))
-    for i, (top, low, col, fg, acc) in enumerate(BANNERS):
+    for i, (col, fg, acc) in enumerate(BANNERS):
         b = Image.new("RGBA", (W * 2, H * 2), col)
         d = ImageDraw.Draw(b)
         d.polygon([(0, H * 2), (W * 2, H * 2 - 300), (W * 2, H * 2)], fill=acc)
         d.rectangle((0, 0, W * 2, 26), fill=acc)
-        # Schläger und Lochball als Liga-Motiv
-        cx, cy = W, 400
-        d.line((cx - 170, cy - 210, cx + 90, cy + 170), fill=fg, width=26)
-        d.polygon([(cx + 76, cy + 150), (cx + 196, cy + 170), (cx + 210, cy + 236), (cx + 96, cy + 214)], fill=fg)
-        d.ellipse((cx - 170, cy + 80, cx - 40, cy + 210), fill=fg)
-        for dx, dy in ((-122, 118), (-82, 112), (-138, 158), (-96, 160), (-58, 148), (-110, 190), (-72, 186)):
-            d.ellipse((cx + dx - 9, cy + dy - 9, cx + dx + 9, cy + dy + 9), fill=col)
-        for k, (t, y, size) in enumerate(((top, 860, 150), (low, 1030, 170))):
+        # Logo auf hellem Grund direkt, auf dunklem in einer hellen Scheibe, damit der Umriss steht
+        lg = fh_logo(330)
+        if sum(int(col[k:k + 2], 16) for k in (1, 3, 5)) < 500:
+            d.ellipse((W - 220, 150, W + 220, 590), fill="#f4f6fa")
+        b.alpha_composite(lg, (W - lg.width // 2, 205))
+        for t, y, size in (("FLOORBALL", 820, 104), ("HEROES", 960, 150)):
             f = font("BlackItalic", size)
             tw = d.textlength(t, font=f)
             if tw > W * 2 - 44:
                 f = font("BlackItalic", size * (W * 2 - 44) / tw)
             d.text((W, y), t, font=f, fill=fg, anchor="ms")
+        f = font("ExtraBoldItalic", 46)
+        d.text((W, 1060), FH_URL, font=f, fill=fg, anchor="ms")
         a = np.asarray(b.convert("RGB"), np.float32) / 255
         x = np.linspace(0, 1, W * 2, dtype=np.float32)[None, :, None]
         fold = 1 + 0.05 * np.sin(x * 19 + i) + 0.03 * np.sin(x * 47 + 2 * i)
@@ -455,6 +499,10 @@ def make_signs():
     for i, (name, sub, bg, fg) in enumerate(rows):
         b = Image.new("RGB", (W * 2, H * 2), bg)
         d = ImageDraw.Draw(b)
+        if i % 2 == 0:
+            fh_sign(b, d, W * 2, H * 2, i)
+            atlas.paste(b.resize((W, H), Image.LANCZOS), (0, i * H))
+            continue
         f = font("BlackItalic", 210)
         tw = d.textlength(name, font=f)
         if tw > W * 2 - 120:
@@ -463,6 +511,23 @@ def make_signs():
         d.text((W, H * 1.72), sub, font=font("Bold", 56), fill=fg, anchor="ms")
         atlas.paste(b.resize((W, H), Image.LANCZOS), (0, i * H))
     atlas.save(os.path.join(OUT, "hall_signs.png"), optimize=True)
+
+
+def fh_sign(b, d, W, H, i):
+    """Wandschild floorballheroes.net: Logo links, Name und Adresse rechts."""
+    bg, fg = [("#f4f6fa", FH_NAVY), (FH_NAVY, "#ffffff"), (FH_RED, "#ffffff")][i // 2 % 3]
+    d.rectangle((0, 0, W, H), fill=bg)
+    lg = fh_logo(H * 0.78)
+    if bg != "#f4f6fa":
+        d.ellipse((60, H * 0.06, 60 + H * 0.88, H * 0.94), fill="#f4f6fa")
+    b.paste(lg, (int(60 + H * 0.44 - lg.width / 2), int(H * 0.11)), lg)
+    x = 60 + H * 0.88 + 60
+    f = font("BlackItalic", 190)
+    tw = d.textlength("FLOORBALL HEROES", font=f)
+    if tw > W - x - 50:
+        f = font("BlackItalic", 190 * (W - x - 50) / tw)
+    d.text((x, H * 0.55), "FLOORBALL HEROES", font=f, fill=fg, anchor="ls")
+    d.text((x + 4, H * 0.83), FH_URL, font=font("ExtraBoldItalic", 84), fill=fg if bg != FH_RED else "#ffffff", anchor="ls")
 
 
 # ------------------------------------------------------------------- Materialien
