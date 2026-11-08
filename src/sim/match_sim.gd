@@ -449,6 +449,8 @@ func _dribble_touch(o: SimPlayer, b2: Vector2) -> void:
 	v += Vector2.from_angle(rng.randf() * TAU) * rng.randf() * err
 	ball.vel = Vector3(v.x, 0, v.y)
 	ball.pos.y = SimBall.R
+	ball.redirect(0.0)
+	ball.roll_spin()
 	o.touch_t = t
 	o.touch_len = t
 	event.emit("dribble_touch", {"player": o, "side": o.blade_want})
@@ -595,6 +597,7 @@ func _stick_contact(p: SimPlayer, cp: Vector2, y: float, bv: Vector2) -> void:
 		take_ball(p)
 		ball.vel.x = p.vel.x + bv.x * 0.06
 		ball.vel.z = p.vel.y + bv.y * 0.06
+		ball.roll_spin()
 		p.blade_side = clampf((cp - p.pos).dot(p.left()) / 0.34, -1.2, 1.2)
 		p.touch_t = 0.05
 		p.touch_len = 0.05
@@ -611,6 +614,8 @@ func _miscontrol(p: SimPlayer, bv: Vector2) -> void:
 	var passer := ball.last_touch
 	var out := bv * rng.randf_range(0.3, 0.55) + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.5, 2.5)
 	ball.vel = Vector3(out.x, rng.randf_range(0.0, 0.8), out.y)
+	ball.redirect(0.2)
+	ball.roll_spin(0.6)
 	ball.last_touch = p
 	ball.shot_by = null
 	ball.touched_by = "stick"
@@ -627,6 +632,8 @@ func _deflect(p: SimPlayer, keep: float, how: String) -> void:
 	v.z += rng.randf_range(-6.0, 6.0) * scatter
 	v.y = v.y * 0.6 + rng.randf_range(0.0, 2.0) * scatter
 	ball.vel = v
+	ball.redirect(0.3)
+	ball.roll_spin(0.6)
 	var shooter := ball.shot_by
 	ball.last_touch = p
 	if shooter == null or shooter.team != p.team:
@@ -653,6 +660,8 @@ func _body_contact(p: SimPlayer, cp: Vector2, y: float, bv: Vector2) -> void:
 	var v := r * keep
 	var shooter := ball.shot_by
 	ball.vel = Vector3(v.x, rng.randf_range(0.0, 1.2), v.y)
+	ball.redirect(0.1)
+	ball.roll_spin(0.6)
 	ball.pos.x = p.pos.x + n.x * (BODY_R + 0.04)
 	ball.pos.z = p.pos.y + n.y * (BODY_R + 0.04)
 	ball.last_touch = p
@@ -678,6 +687,7 @@ func take_ball(p: SimPlayer) -> void:
 	ball.was_pass = false
 	ball.touched_by = "stick"
 	ball.vel = Vector3.ZERO
+	ball.redirect(0.0)
 	ball.pos.y = SimBall.R
 	# Von außen zugeteilter Ball (Einführung, Tests): Liegt sonst weit weg vom Schläger.
 	if Vector2(ball.pos.x, ball.pos.z).distance_to(p.blade_point()) > 1.2:
@@ -747,7 +757,10 @@ func fire(p: SimPlayer, target: Vector3, power: float, kind: String, timing: flo
 	# Stickrichtung: Weicht der Körper vom Ziel ab, zieht der Ball in Richtung des Körpers.
 	var ang := flat.angle()
 	var mis := angle_difference(ang, p.facing)
-	var off := maxf(absf(mis) - 0.3, 0.0)
+	# Der Mensch reagiert über den Controller später als die KI, die ihren Körper vorab ausrichtet:
+	# Er zielt mit der Schaufel quer zum Körper. Für die KI bleibt die alte Grenze, ihre Balance gilt weiter.
+	var tol: float = float(t.get("tol", 0.3)) if p.human_control else 0.3
+	var off := maxf(absf(mis) - tol, 0.0)
 	if t.get("free", false):
 		off = 0.0
 	ang += signf(mis) * minf(off * 0.5 * lerpf(1.0, 0.35, assist), 0.5)
@@ -889,7 +902,11 @@ func _release_pass(p: SimPlayer, target: Vector2, power: float, lob: bool, recei
 		v = minf(v, cap)
 	ball.owner = null
 	ball.vel = Vector3(cos(ang) * v, vy, sin(ang) * v)
-	ball.set_spin(v * 5.0 if lob else 0.0, 0.0)
+	ball.curve = Vector2.ZERO
+	if lob:
+		ball.set_spin(v * 5.0, 0.0)
+	else:
+		ball.roll_spin()
 	ball.pass_to = receiver
 	ball.last_touch = p
 	ball.shot_by = null
@@ -929,6 +946,8 @@ func _resolve_tackle(p: SimPlayer) -> void:
 	if o == null:
 		if stick_pt.distance_to(b2) < 0.85 and ball.pos.y < SimPlayer.KNEE:
 			ball.vel = Vector3(p.dir().x * 5.0, 0, p.dir().y * 5.0)
+			ball.redirect(0.0)
+			ball.roll_spin(0.6)
 			ball.last_touch = p
 			ball.shot_by = null
 		return
@@ -972,6 +991,8 @@ func _resolve_tackle(p: SimPlayer) -> void:
 		var push := (p.dir() * 4.0 + Vector2.from_angle(rng.randf() * TAU) * 1.5)
 		ball.vel = Vector3(push.x, 0, push.y)
 		ball.pos.y = SimBall.R
+		ball.redirect(0.0)
+		ball.roll_spin()
 		ball.last_touch = p
 		ball.no_pick_until = time + 0.08
 		o.start_action("stumble", 0.55)
@@ -1288,6 +1309,7 @@ func _tick_faceoff(dt: float) -> void:
 		var d: int = attack_side(wt)
 		var to := Vector2(-d, rng.randf_range(-0.7, 0.7)).normalized() * rng.randf_range(4.5, 7.0)
 		ball.vel = Vector3(to.x, 0, to.y)
+		ball.roll_spin()
 		ball.last_touch = c
 		ball.no_pick_until = time + 0.1
 		set_phase(Phase.PLAY)

@@ -28,6 +28,12 @@ const TAP_ACTIONS := ["pass", "shot", "lob", "through", "switch", "bank", "line_
 	"shot_fake", "zorro", "drag", "spin", "tunnel", "bauer", "backhand"]
 ## Rechter Stick für Moves: oben Zorro, unten Tunnel, zur Seite Drag.
 const PAD_FLICK := 0.72
+const PAD_DEAD := 0.16  ## Totzone des linken Sticks
+const PAD_FULL := 0.92  ## Ab hier volles Tempo
+const AIM_DEAD := 0.12  ## Ab dieser Stickauslenkung quer zum Tor wird gezielt
+const AIM_FULL := 0.8  ## Ab hier zielt der Schuss an den Pfosten
+const AIM_EDGE := 0.62  ## Äußerster Zielpunkt, Abstand von der Tormitte (Pfosten bei 0,8 m)
+const TOUCH_DEVICE := 7  ## Platform.VIRTUAL_DEVICE; Platform selbst braucht das Autoload Game, das in Tests fehlt
 
 var sim: MatchSim
 var team: int
@@ -42,6 +48,10 @@ var keys: Dictionary = DEFAULT_KEYS.duplicate(true)
 var pads: Dictionary = DEFAULT_PAD.duplicate(true)
 var assist_pass := 0.7
 var assist_shot := 0.7
+var show_aim := true  ## Zielkreuz am Tor und Ring unter dem Passempfänger
+var aim_mv := Vector2.ZERO  ## Letzte Stickeingabe, für die Zielanzeige
+## Diese Aktionen drehen den Körper selbst zum Ziel: Die Blickvorgabe bleibt stehen, bis sie vorbei sind.
+const FACE_ACTIONS := ["wrist", "sweep", "slap", "backhand", "one_timer", "pass", "pass_bh", "shot_fake", "zorro_shot"]
 
 var open_moves: Variant = null  ## Karriere: Freigeschaltete Moves, null ohne Grenze
 var move_owner := ""
@@ -81,6 +91,7 @@ func _load_settings() -> void:
 	var st: Dictionary = _game.get("settings")
 	assist_pass = float(st.get("assist_pass", 0.7))
 	assist_shot = float(st.get("assist_shot", 0.7))
+	show_aim = bool(st.get("show_aim", true))
 
 ## cfg.career_player: Rückennummer oder Spielerdaten mit num und name, optional team.
 func _career_player(v: Variant) -> SimPlayer:
@@ -157,9 +168,18 @@ func stick() -> Vector2:
 		if _key("down"): v.y += 1
 	if pad >= 0:
 		var j := Vector2(Input.get_joy_axis(pad, JOY_AXIS_LEFT_X), Input.get_joy_axis(pad, JOY_AXIS_LEFT_Y))
-		if j.length() > 0.18:
-			v += j
+		# Der Touch-Stick hat seine eigene Totzone und liefert schon fertige Werte.
+		v += j if pad == TOUCH_DEVICE else pad_curve(j)
 	return v.limit_length(1.0)
+
+## Runde Totzone mit Neuskalierung: Hinter der Totzone beginnt das Tempo bei null statt bei einem Fünftel,
+## kurz vor dem Anschlag ist es voll. Leichtes Antippen lässt so auch langsam gehen und fein zielen.
+static func pad_curve(j: Vector2) -> Vector2:
+	var l := j.length()
+	if l <= PAD_DEAD:
+		return Vector2.ZERO
+	var u := clampf((l - PAD_DEAD) / (PAD_FULL - PAD_DEAD), 0.0, 1.0)
+	return j / l * u
 
 func _btn(name_: String) -> bool:
 	if use_keyboard and _key(name_):
@@ -229,6 +249,9 @@ func update(dt: float) -> void:
 	var pass_rel := _released("pass", pass_h)
 	var shot_rel := _released("shot", shot_h)
 	var mv := stick()
+	aim_mv = mv
+	if _game != null:
+		show_aim = bool((_game.get("settings") as Dictionary).get("show_aim", true))
 	if career == null:
 		if _take("line_change"):
 			sim.coach.request_change(team)
@@ -288,7 +311,10 @@ func update(dt: float) -> void:
 			var to := Vector2(sim.ball.pos.x, sim.ball.pos.z) - sel.pos
 			if to.length() > 0.75:
 				sel.cmd_move = to.normalized() * 0.75
-	sel.cmd_face = Vector2.ZERO
+	# Schuss und Pass drehen den Körper zum Ziel. Bisher löschte diese Zeile die Vorgabe in jedem Takt,
+	# der Spieler blieb in Laufrichtung und der Ball zog beim Abschlag zur Körperseite weg.
+	if not (sel.action in FACE_ACTIONS):
+		sel.cmd_face = Vector2.ZERO
 	if sim.phase == MatchSim.Phase.SET_PIECE and sel.locked:
 		sel.cmd_face = mv if mv.length() > 0.2 else sel.dir()
 	if has_ball:
@@ -318,6 +344,10 @@ func _call_for_pass() -> void:
 func _no_ball(mv: Vector2) -> void:
 	var incoming := sim.ball.pass_to == sel
 	if incoming:
+		# Annahme: Der Spieler öffnet sich zum Ball, von hinten kommende Pässe springen sonst eher weg.
+		var bp := Vector2(sim.ball.pos.x, sim.ball.pos.z)
+		if bp.distance_to(sel.pos) > 0.8 and sel.action == "" and not sel.ot_armed:
+			sel.cmd_face = bp - sel.pos
 		# Schuss beim ankommenden Pass: Direktabnahme, das Loslassen legt das Timing fest.
 		if _take("shot"):
 			_ot_pending = true
@@ -385,6 +415,7 @@ func _with_ball(dt: float, mv: Vector2, pass_h: bool, shot_h: bool, pass_rel: bo
 			charge = 0.0
 	if charge_kind != "":
 		charge = minf(charge + dt / CHARGE_TIME, 1.15)
+		_face_charge(mv)
 	# Pass während der Schussaufladung: Schussfinte.
 	if charge_kind == "shot" and _move_open("shot_fake") and (_take("pass") or _take("shot_fake")):
 		sim.moves.shot_fake(sel, _shot_target(mv))
@@ -403,6 +434,20 @@ func _with_ball(dt: float, mv: Vector2, pass_h: bool, shot_h: bool, pass_rel: bo
 	elif charge_kind == "" and _take("bank"):
 		_do_bank(mv)
 
+## Beim Aufladen dreht sich der Spieler schon zum Ziel: Er holt sichtbar Richtung Tor oder Mitspieler aus,
+## und beim Abschlag zeigen Körper und Schaufel dorthin, wohin der Ball soll.
+func _face_charge(mv: Vector2) -> void:
+	var to := Vector2.ZERO
+	if charge_kind == "shot":
+		var t := _shot_target(mv)
+		to = Vector2(t.x, t.z) - sel.pos
+	elif charge_kind == "pass":
+		var m := _pass_target(mv if mv.length() > 0.2 else sel.dir())
+		if m != null:
+			to = m.pos - sel.pos
+	if to.length() > 0.5:
+		sel.cmd_face = to
+
 ## Stick quer zur Laufrichtung gibt die Seite an, ohne Eingabe die freie Seite.
 func _lateral(mv: Vector2) -> float:
 	if mv.length() > 0.3:
@@ -418,24 +463,46 @@ func _clear() -> void:
 	charge = -1.0
 	charge_kind = ""
 
+## Ziel am Tor: Der Stick quer zur Angriffsrichtung wählt stufenlos die Stelle zwischen den Pfosten,
+## ohne Eingabe nimmt der Schütze die offene Ecke gegenüber dem Torwart. Die Schusshilfe zieht nur
+## noch leicht zur offenen Ecke, damit gewählte Ziele auch gewählt bleiben.
 func _shot_target(mv: Vector2, high := false) -> Vector3:
 	var side: int = sim.attack_side(team)
 	var k := sim.keeper(1 - team)
 	var z: float
-	var pick := sim.keeper(1 - team).pos.y
+	var pick := k.pos.y
 	var auto := -signf(pick) * 0.5 if absf(pick) > 0.1 else (0.5 if sel.pos.y < 0.0 else -0.5)
-	if absf(mv.y) > 0.25:
-		z = signf(mv.y) * 0.6
+	var aimed := absf(mv.y) > AIM_DEAD
+	if aimed:
+		var u := clampf((absf(mv.y) - AIM_DEAD) / (AIM_FULL - AIM_DEAD), 0.0, 1.0)
+		z = signf(mv.y) * u * AIM_EDGE
 	else:
 		z = auto
-	z = lerpf(z, auto, clampf(assist_shot, 0.0, 1.0) * 0.35 if k.active else 0.0)
+	if k.active:
+		z = lerpf(z, auto, clampf(assist_shot, 0.0, 1.0) * (0.15 if aimed else 0.35))
 	return Vector3(side * Rink.GOAL_X, 0.95 if high else 0.3, z)
+
+## Ziel des laufenden Schusses mit Höhe aus der Aufladung, für die Anzeige am Tor. INF ohne Schuss.
+func aim_shot() -> Vector3:
+	if not show_aim or charge_kind != "shot" or sel == null or sim.ball.owner != sel:
+		return Vector3.INF
+	var t := _shot_target(aim_mv)
+	t.y = _shot_height(charge)
+	return t
+
+## Wer den Pass bekäme, wenn jetzt abgespielt würde. Nur mit Ball und ohne laufenden Schuss.
+func aim_receiver() -> SimPlayer:
+	if not show_aim or sel == null or sim.ball.owner != sel or charge_kind == "shot" or sel.busy():
+		return null
+	return _pass_target(aim_mv if aim_mv.length() > 0.2 else sel.dir())
+
+static func _shot_height(c: float) -> float:
+	return lerpf(0.14, 0.95, clampf(c, 0.0, 1.0)) + maxf(0.0, c - 1.0) * 3.0
 
 ## Schussart aus Haltedauer, Rückhand aus der Lage des Ziels, Abzug beim Loslassen.
 func _do_shot(mv: Vector2, c: float) -> void:
 	var t := _shot_target(mv)
-	var over := maxf(0.0, c - 1.0)
-	t.y = lerpf(0.14, 0.95, clampf(c, 0.0, 1.0)) + over * 3.0
+	t.y = _shot_height(c)
 	var to := Vector2(t.x, t.z) - sel.pos
 	var backhand := to.normalized().dot(-sel.left()) > 0.72 and to.length() < 9.0
 	var space := sim.nearest_opponent(sel) > 2.0

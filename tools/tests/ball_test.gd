@@ -73,5 +73,42 @@ func _init() -> void:
 	_run(up, 0.2)
 	_run(dn, 0.2)
 	_ok("Drall wirkt beim Aufkommen", up.vel.x > dn.vel.x + 0.2, "%.2f zu %.2f" % [up.vel.x, dn.vel.x])
+	# Flacher Pass rollt sauber: Die Vorhersage der KI stimmt mit dem Ball überein.
+	var roll := _ball(Vector3(0, SimBall.R, 0), Vector3(12, 0, 0))
+	roll.roll_spin()
+	_run(roll, 1.0)
+	var want := SimBall.roll_speed_after(12.0, roll.pos.x)
+	_ok("Rollender Pass folgt der Vorhersage", absf(roll.speed2d() - want) < 0.8, "%.2f zu %.2f m/s" % [roll.speed2d(), want])
+	# Ohne Drall rutscht der Ball, bis er rollt, und verliert dabei Tempo.
+	var slide := _ball(Vector3(0, SimBall.R, 3), Vector3(8, 0, 0))
+	var twin := _ball(Vector3(0, SimBall.R, 6), Vector3(8, 0, 0))
+	twin.roll_spin()
+	_run(slide, 1.5)
+	_run(twin, 1.5)
+	var slip := (slide.vel + slide.spin.cross(Vector3(0, -SimBall.R, 0))).length()
+	_ok("Rutschender Ball geht ins Rollen", slip < 0.05 and slide.speed2d() < twin.speed2d() - 0.5, "Schlupf %.3f, %.2f zu %.2f m/s" % [slip, slide.speed2d(), twin.speed2d()])
+	# Lupfer mit Rückdrall bleibt nach dem Aufsetzen eher liegen als einer mit Topspin.
+	var lob_back := _ball(Vector3(0, 0.3, 0), Vector3(9, 4, 0))
+	var lob_top := _ball(Vector3(0, 0.3, 3), Vector3(9, 4, 0))
+	lob_back.set_spin(45.0, 0.0)
+	lob_top.set_spin(-45.0, 0.0)
+	_run(lob_back, 3.0)
+	_run(lob_top, 3.0)
+	_ok("Rückdrall lässt den Lupfer liegen", lob_back.pos.x < lob_top.pos.x - 0.5, "%.2f zu %.2f m" % [lob_back.pos.x, lob_top.pos.x])
+	# Abgefälschter Schlenzer: Die Kurve endet mit der Berührung.
+	var curl := _ball(Vector3(0, 0.5, 0), Vector3(20, 0.5, 0))
+	curl.curve = Vector2(0, 10)
+	_run(curl, 0.05)
+	curl.vel = Vector3(-6, 1, 0)
+	curl.redirect()
+	var z0 := curl.pos.z
+	_run(curl, 0.3)
+	_ok("Abfälschen beendet die Kurve", absf(curl.pos.z - z0 - curl.vel.z * 0.0) < 0.12 and curl.curve == Vector2.ZERO, "%.3f m quer" % absf(curl.pos.z - z0))
+	# Bandenpass: Der rollende Ball kommt von der Bande wieder weg, statt an ihr entlangzurutschen.
+	var bank := _ball(Vector3(0, SimBall.R, Rink.HZ - 3.0), Vector3(8, 0, 8))
+	bank.roll_spin()
+	_run(bank, 0.9)
+	var away := bank.vel.z
+	_ok("Bandenpass kommt von der Bande weg", away < -1.5 and bank.vel.x > 3.0, "quer %.2f, längs %.2f m/s" % [away, bank.vel.x])
 	print("FEHLER %d" % fails)
 	quit(1 if fails > 0 else 0)
